@@ -248,7 +248,7 @@
                         android:textColor="@color/texto_secundario"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Consumo a 100 km/h (Wh/km)"/>
+                        android:text="Consumo ref. a 100 km/h (Wh/km)"/>
                     <EditText
                         android:textColor="@color/texto"
                         android:id="@+id/et_consumo_ev"
@@ -278,6 +278,21 @@
                         android:inputType="numberDecimal"/>
                 </LinearLayout>
             </LinearLayout>
+            <TextView
+                android:textSize="12sp"
+                android:textColor="@color/texto_secundario"
+                android:id="@+id/txt_consumo_real_ev"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="Consumo observado: pendiente de calibrar con un viaje real."/>
+            <Button
+                android:textSize="14sp"
+                android:id="@+id/btn_calibrar_consumo_ev"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:layout_marginTop="4dp"
+                android:text="Calibrar consumo con un viaje real"/>
             <TextView
                 android:textSize="14sp"
                 android:textColor="@color/texto"
@@ -429,6 +444,13 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="Permitir AC lento solo como último recurso"/>
+            <CheckBox
+                android:textColor="@color/texto"
+                android:id="@+id/cb_conservador_ev"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:checked="true"
+                android:text="Plan conservador: añadir +15% de energía al calcular paradas"/>
             <Button
                 android:textSize="17sp"
                 android:id="@+id/btn_calcular_ev"

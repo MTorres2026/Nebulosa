@@ -60,11 +60,13 @@ public class RutaEvActivity extends Activity {
     private boolean anclaSocSet;
     private Button btnCalcular;
     private Button btnCalcularRapido;
+    private Button btnCalibrarConsumo;
     private Button btnSeguimiento;
     private boolean calculando;
     private boolean calcularAlSeleccionar;
     private CheckBox cbAc;
     private CheckBox cbClima;
+    private CheckBox cbConservador;
     private View contenedorMapa;
     private double[] coordDestino;
     private double[] coordIntermedio;
@@ -102,6 +104,7 @@ public class RutaEvActivity extends Activity {
     private Spinner spSalida;
     private Spinner spVehiculo;
     private TextView txtBusqueda;
+    private TextView txtConsumoReal;
     private TextView txtEstado;
     private TextView txtEstadoMapa;
     private TextView txtResumen;
@@ -212,6 +215,9 @@ public class RutaEvActivity extends Activity {
         this.btnSeguimiento = (Button) findViewById(R.id.btn_seguimiento_ev);
         this.cbClima = (CheckBox) findViewById(R.id.cb_clima_ev);
         this.cbAc = (CheckBox) findViewById(R.id.cb_ac_ev);
+        this.cbConservador = (CheckBox) findViewById(R.id.cb_conservador_ev);
+        this.btnCalibrarConsumo = (Button) findViewById(R.id.btn_calibrar_consumo_ev);
+        this.txtConsumoReal = (TextView) findViewById(R.id.txt_consumo_real_ev);
         this.mapa = (MapaRutaView) findViewById(R.id.mapa_ev);
         this.panelFormulario = findViewById(R.id.panel_formulario_ev);
         this.panelResultado = (ScrollView) findViewById(R.id.panel_resultado_ev);
@@ -273,6 +279,12 @@ public class RutaEvActivity extends Activity {
             @Override // android.view.View.OnClickListener
             public final void onClick(View view) {
                 RutaEvActivity.this.m122x2cbda60e(view);
+            }
+        });
+        this.btnCalibrarConsumo.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                mostrarCalibracionConsumo();
             }
         });
         this.btnCalcular.setOnClickListener(new View.OnClickListener() { // from class: com.nebulosa.carlauncher.RutaEvActivity.9
@@ -601,6 +613,8 @@ public class RutaEvActivity extends Activity {
         this.etCapacidad.setText(String.valueOf(sharedPreferencesPrefs.getFloat(Tema.K_EV_CAPACIDAD, i == 1 ? 87.0f : 71.8f)));
         this.etDc.setText(String.valueOf(sharedPreferencesPrefs.getFloat(Tema.K_EV_DC, i == 1 ? 140.0f : 115.0f)));
         this.etConsumo.setText(String.valueOf(sharedPreferencesPrefs.getFloat(Tema.K_EV_CONSUMO, 190.0f)));
+        this.cbConservador.setChecked(sharedPreferencesPrefs.getBoolean(Tema.K_EV_CONSERVADOR, true));
+        actualizarTextoConsumoReal();
         this.etCargaKg.setText(String.valueOf(sharedPreferencesPrefs.getFloat(Tema.K_EV_CARGA_KG, 150.0f)));
         this.etVelMax.setText(String.valueOf(sharedPreferencesPrefs.getInt(Tema.K_EV_VELMAX, 120)));
         this.etMargen.setText(String.valueOf(sharedPreferencesPrefs.getFloat(Tema.K_EV_MARGEN, 5.0f)));
@@ -1118,6 +1132,91 @@ public class RutaEvActivity extends Activity {
         }
     }
 
+    /* v85: calibración honesta del consumo de referencia a partir de un viaje real.
+       No convierte una media mixta en consumo de autopista: pide la velocidad media
+       y la temperatura del viaje usado para calibrar. */
+    private void mostrarCalibracionConsumo() {
+        LinearLayout caja = new LinearLayout(this);
+        caja.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (16 * getResources().getDisplayMetrics().density);
+        caja.setPadding(pad, pad, pad, 0);
+        final EditText etObs = new EditText(this);
+        etObs.setHint("Consumo medio del viaje (kWh/100 km)");
+        etObs.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        float obsPref = Tema.prefs(this).getFloat(Tema.K_EV_CALIB_OBS, Tema.prefs(this).getFloat(Tema.K_EV_CONSUMO_OBS, 18.0f));
+        etObs.setText(String.format(this.es, "%.1f", obsPref));
+        final EditText etVel = new EditText(this);
+        etVel.setHint("Velocidad media real del viaje (km/h)");
+        etVel.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        float velPref = Tema.prefs(this).getFloat(Tema.K_EV_CALIB_VEL, 0.0f);
+        if (velPref > 0.0f) etVel.setText(String.format(this.es, "%.0f", velPref));
+        final EditText etTemp = new EditText(this);
+        etTemp.setHint("Temperatura media aproximada (°C)");
+        etTemp.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL | android.text.InputType.TYPE_NUMBER_FLAG_SIGNED);
+        etTemp.setText(String.format(this.es, "%.0f", Tema.prefs(this).getFloat(Tema.K_EV_CALIB_TEMP, 20.0f)));
+        caja.addView(etObs);
+        caja.addView(etVel);
+        caja.addView(etTemp);
+        new AlertDialog.Builder(this)
+            .setTitle("Calibrar consumo real")
+            .setMessage("Usa un viaje representativo y lo más llano posible. La media de la última semana (más ciudad/carretera) no debe usarse como consumo de autopista si no indicas su velocidad media.")
+            .setView(caja)
+            .setNegativeButton("Cancelar", null)
+            .setPositiveButton("Aplicar", (d, w) -> {
+                double obs = leerNumeroCalibracion(etObs, 5.0d, 60.0d);
+                double vel = leerNumeroCalibracion(etVel, 20.0d, 180.0d);
+                double temp = leerNumeroCalibracion(etTemp, -25.0d, 50.0d);
+                if (Double.isNaN(obs) || Double.isNaN(vel) || Double.isNaN(temp)) {
+                    Toast.makeText(this, "Revisa los tres campos: consumo 5–60, velocidad 20–180, temperatura −25–50.", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                double ref = RutaEvPlanner.referenciaDesdeObservacion(obs * 10.0d, vel, temp);
+                Tema.prefs(this).edit()
+                    .putFloat(Tema.K_EV_CALIB_OBS, (float) obs)
+                    .putFloat(Tema.K_EV_CALIB_VEL, (float) vel)
+                    .putFloat(Tema.K_EV_CALIB_TEMP, (float) temp)
+                    .putFloat(Tema.K_EV_CALIB_REF, (float) ref)
+                    .putLong(Tema.K_EV_CALIB_TS, System.currentTimeMillis())
+                    .putFloat(Tema.K_EV_CONSUMO, (float) ref)
+                    .apply();
+                this.etConsumo.setText(String.format(this.es, "%.0f", ref));
+                actualizarTextoConsumoReal();
+                guardarAjustesSilencioso();
+                Toast.makeText(this, String.format(this.es, "Referencia ajustada a %.0f Wh/km. Recalcula la ruta.", ref), Toast.LENGTH_LONG).show();
+            })
+            .show();
+    }
+
+    private double leerNumeroCalibracion(EditText et, double min, double max) {
+        try {
+            double v = Double.parseDouble(et.getText().toString().trim().replace(',', '.'));
+            return (v < min || v > max) ? Double.NaN : v;
+        } catch (Exception e) {
+            return Double.NaN;
+        }
+    }
+
+    private void actualizarTextoConsumoReal() {
+        if (this.txtConsumoReal == null) {
+            return;
+        }
+        SharedPreferences p = Tema.prefs(this);
+        float obs = p.getFloat(Tema.K_EV_CONSUMO_OBS, 18.0f);
+        float acum = p.getFloat(Tema.K_EV_CONSUMO_ACUM, 20.8f);
+        StringBuilder sb = new StringBuilder();
+        sb.append(String.format(this.es, "Observado reciente: %.1f kWh/100 km (mixto). Acumulado: %.1f kWh/100 km.", obs, acum));
+        long ts = p.getLong(Tema.K_EV_CALIB_TS, 0L);
+        if (ts > 0L) {
+            sb.append(String.format(this.es, " Calibrado el %s: %.1f kWh/100 km a %.0f km/h y %.0f °C → %.0f Wh/km de referencia.",
+                new SimpleDateFormat("dd/MM/yyyy", this.es).format(new Date(ts)),
+                p.getFloat(Tema.K_EV_CALIB_OBS, obs), p.getFloat(Tema.K_EV_CALIB_VEL, 0.0f),
+                p.getFloat(Tema.K_EV_CALIB_TEMP, 20.0f), p.getFloat(Tema.K_EV_CALIB_REF, 190.0f)));
+        } else {
+            sb.append(" Pendiente: calibra con un viaje real indicando su velocidad media.");
+        }
+        this.txtConsumoReal.setText(sb.toString());
+    }
+
     private double leerDouble(EditText editText, String str, double d, double d2) throws Exception {
         try {
             double d3 = Double.parseDouble(editText.getText().toString().trim().replace(',', '.'));
@@ -1161,6 +1260,8 @@ public class RutaEvActivity extends Activity {
         opciones.objetivo = this.spObjetivo.getSelectedItemPosition();
         opciones.usarClima = this.cbClima.isChecked();
         opciones.permitirAcRespaldo = this.cbAc.isChecked();
+        opciones.planConservador = this.cbConservador.isChecked();
+        opciones.incertidumbreConsumo = 0.15d;
         opciones.operadoresEvitar = this.etEvitar.getText().toString().trim();
         return opciones;
     }
@@ -1424,6 +1525,7 @@ public class RutaEvActivity extends Activity {
             editorEdit.putString(Tema.K_EV_EVITAR, this.etEvitar.getText().toString().trim());
             editorEdit.putBoolean(Tema.K_EV_CLIMA, this.cbClima.isChecked());
             editorEdit.putBoolean(Tema.K_EV_AC, this.cbAc.isChecked());
+            editorEdit.putBoolean(Tema.K_EV_CONSERVADOR, this.cbConservador.isChecked());
             editorEdit.putString(Tema.K_EV_ORIGEN_TXT, this.etOrigen.getText().toString().trim());
             editorEdit.putString(Tema.K_EV_INTER_TXT, this.etIntermedio.getText().toString().trim());
             editorEdit.putString(Tema.K_EV_DESTINO_TXT, this.etDestino.getText().toString().trim());
@@ -1512,7 +1614,8 @@ public class RutaEvActivity extends Activity {
         this.mapa.setPlan(resultado, Tema.colorAcento(this));
         int iFloor = (int) Math.floor(((double) resultado.opciones.socInicial) - ((resultado.energiaConducidaKwh * 100.0d) / Math.max(1.0d, resultado.vehiculo.capacidadKwh)));
         long jRound = this.salidaPlanMs + Math.round(resultado.minutosConduccion * 60000.0d);
-        this.txtResumen.setText(String.format(this.es, "Ruta encontrada · %.0f km · Conducir %s\nEnergía estimada %.1f kWh · Sin cargar llegarías aprox. al %d%%\nBuscando cargadores y optimizando paradas…", Double.valueOf(resultado.distanciaKm), duracion(resultado.minutosConduccion), Double.valueOf(resultado.energiaConducidaKwh), Integer.valueOf(iFloor)));
+        double energiaCentralBase = resultado.energiaCentralKwh > 0.0d ? resultado.energiaCentralKwh : resultado.energiaConducidaKwh;
+        this.txtResumen.setText(String.format(this.es, "Ruta encontrada · %.0f km · Conducir %s\nEnergía estimada %.1f kWh (rango %.1f–%.1f) · Sin cargar llegarías aprox. al %d%%\nBuscando cargadores y optimizando paradas…", Double.valueOf(resultado.distanciaKm), duracion(resultado.minutosConduccion), Double.valueOf(energiaCentralBase), Double.valueOf(resultado.energiaMinKwh > 0.0d ? resultado.energiaMinKwh : energiaCentralBase), Double.valueOf(resultado.energiaMaxKwh > 0.0d ? resultado.energiaMaxKwh : energiaCentralBase), Integer.valueOf(iFloor)));
         this.filasPlan.clear();
         ArrayList arrayList = new ArrayList();
         FilaPlan filaPlan = new FilaPlan();
@@ -1552,9 +1655,12 @@ public class RutaEvActivity extends Activity {
         this.anclaSocSet = false;
         this.mapa.setPlan(resultado, Tema.colorAcento(this));
         long jRound = this.salidaPlanMs + Math.round(resultado.minutosTotal() * 60000.0d);
-        double d = resultado.distanciaKm > 0.0d ? (resultado.energiaConducidaKwh * 1000.0d) / resultado.distanciaKm : 0.0d;
+        double energiaMostrar = resultado.energiaCentralKwh > 0.0d ? resultado.energiaCentralKwh : resultado.energiaConducidaKwh;
+        double d = resultado.distanciaKm > 0.0d ? (energiaMostrar * 1000.0d) / resultado.distanciaKm : 0.0d;
+        String banda = resultado.energiaMaxKwh > resultado.energiaMinKwh ? String.format(this.es, " (rango %.1f–%.1f kWh)", resultado.energiaMinKwh, resultado.energiaMaxKwh) : "";
+        String conservador = resultado.factorPlanEnergia > 1.0d ? " · paradas con +" + Math.round((resultado.factorPlanEnergia - 1.0d) * 100.0d) + "%" : "";
         if (resultado.viable) {
-            this.txtResumen.setText(String.format(this.es, "%s → %s · %.0f km · llegada %s\nConducir %s · Cargar %s (%d paradas) · Total %s\nEnergía %.1f kWh · %.0f Wh/km · Batería final %d%% · Desnivel +%.0f/−%.0f m", resultado.origenNombre, resultado.destinoNombre, Double.valueOf(resultado.distanciaKm), hora(jRound), duracion(resultado.minutosConduccion), duracion(resultado.minutosCarga), Integer.valueOf(resultado.paradas.size()), duracion(resultado.minutosTotal()), Double.valueOf(resultado.energiaConducidaKwh), Double.valueOf(d), Integer.valueOf(resultado.socLlegada), Double.valueOf(resultado.subidaM), Double.valueOf(resultado.bajadaM)));
+            this.txtResumen.setText(String.format(this.es, "%s → %s · %.0f km · llegada %s\nConducir %s · Cargar %s (%d paradas) · Total %s\nEnergía %.1f kWh%s · %.0f Wh/km · Batería final %d%%%s · Desnivel +%.0f/−%.0f m", resultado.origenNombre, resultado.destinoNombre, Double.valueOf(resultado.distanciaKm), hora(jRound), duracion(resultado.minutosConduccion), duracion(resultado.minutosCarga), Integer.valueOf(resultado.paradas.size()), duracion(resultado.minutosTotal()), Double.valueOf(energiaMostrar), banda, Double.valueOf(d), Integer.valueOf(resultado.socLlegada), conservador, Double.valueOf(resultado.subidaM), Double.valueOf(resultado.bajadaM)));
         } else {
             this.txtResumen.setText(String.format(this.es, "Sin plan viable · %.0f km · Energía estimada %.1f kWh\nLa ruta directa dejaría la batería en torno al %d%%. Revisa cargadores y reservas.", Double.valueOf(resultado.distanciaKm), Double.valueOf(resultado.energiaConducidaKwh), Integer.valueOf(resultado.socLlegada)));
         }
@@ -1609,6 +1715,16 @@ public class RutaEvActivity extends Activity {
                 filaPlan2.texto = String.format(locale, "%d · %s%s\nLlegada %s con %d%% · Cargar %s (+%.1f kWh) → %d%%\n%s · %s%s · Desvío %.1f km%s", numValueOf, strTitulo, "", hora(jRound), Integer.valueOf(parada.llegadaSoc), duracion(parada.minutosCarga), Double.valueOf(parada.kwh), Integer.valueOf(parada.salidaSoc), str, str3, str2, Double.valueOf(cargador.lateralKm), cargador.direccion.isEmpty() ? "" : "\n" + cargador.direccion);
                 this.filasPlan.add(filaPlan2);
                 arrayList.add(filaPlan2.texto);
+            }
+            if (!parada.alternativas.isEmpty()) {
+                StringBuilder sbAlt = new StringBuilder("\nPlan B cercano:");
+                for (String alt : parada.alternativas) {
+                    sbAlt.append("\n• ").append(alt);
+                }
+                filaPlan2.texto = filaPlan2.texto + sbAlt.toString();
+                if (!arrayList.isEmpty()) {
+                    arrayList.set(arrayList.size() - 1, filaPlan2.texto);
+                }
             }
             resultado2 = resultado;
             arrayList = arrayList;
@@ -1959,9 +2075,6 @@ public class RutaEvActivity extends Activity {
             this.socAncla = i2;
             this.kmAnclaSoc = d;
             this.anclaSocSet = true;
-            /* P1 (A1): persistir el ancla manual para que la pantalla principal
-               pueda estimar batería y autonomía sin OBD (clave nueva). */
-            EstadoBateriaEv.fijarAncla(this, i2);
             if (this.plan != null && !this.seguimiento) {
                 alternarSeguimiento();
             }

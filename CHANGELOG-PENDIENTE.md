@@ -1,3 +1,24 @@
+# Lote v85 (versionCode 85) — COMPILADO y entregado (7-nov-2026)
+
+## v85 · Planificador EV: calibración real, incertidumbre y plan B
+- **Calibración con viaje real.** Nuevo botón «Calibrar consumo con un viaje
+  real». Pide consumo medio (kWh/100 km), velocidad media y temperatura, y
+  convierte ese dato en consumo de referencia a 100 km/h usando el modelo de
+  velocidad/temperatura. No toma una media mixta como si fuera autopista.
+- **Consumo observado visible.** Se muestra el dato reciente del usuario
+  (18 kWh/100 km, mixto) y el acumulado (20,8 kWh/100 km) como contexto; la
+  referencia solo cambia cuando se calibra con un viaje representativo.
+- **Banda de incertidumbre ±15%.** El resumen muestra energía central y rango.
+  Nuevo ajuste «Plan conservador» (ON por defecto): calcula las paradas con
+  +15% de energía, sin ocultar la estimación central.
+- **Plan B por parada.** Cada parada muestra hasta 2 cargadores alternativos
+  cercanos (nombre, potencia y distancia a la parada). Se recuerda que OSM no
+  confirma estado en vivo: verificar en app del operador/Electromaps.
+- **Sin regresiones.** Se restauró la base v84 tras detectar otra reversión del
+  workspace; v84 (P3 + centrado), P2, Drácula II, P1 y los 25 recursos de
+  imagen originales quedan verificados. Firma v2+v3, versionCode 85.
+- APK: `Nebulosa-v85-gps22.apk`.
+
 # Lote v84 (versionCode 84) — COMPILADO y entregado (7-nov-2026)
 
 ## v84 · P3 — Eficiencia (C1, C2, C3) + coche centrado en su carril

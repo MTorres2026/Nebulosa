@@ -40,6 +40,8 @@ public final class RutaEvPlanner {
         public double minutosCarga;
         public double minutosDesdeAnterior;
         public int salidaSoc;
+        /* v85: plan B cercano a la parada (texto listo para mostrar). */
+        public List<String> alternativas = new ArrayList();
     }
 
     private static int codificar(int i, int i2, int i3) {
@@ -120,6 +122,9 @@ public final class RutaEvPlanner {
         public double minutosFijosCarga = 3.0d;
         public boolean permitirAcRespaldo = false;
         public boolean usarClima = true;
+        /* v85: banda de incertidumbre del consumo y plan conservador. */
+        public double incertidumbreConsumo = 0.15d;
+        public boolean planConservador = true;
         public String operadoresEvitar = "";
 
         public Opciones copia() {
@@ -138,6 +143,8 @@ public final class RutaEvPlanner {
             opciones.minutosFijosCarga = this.minutosFijosCarga;
             opciones.permitirAcRespaldo = this.permitirAcRespaldo;
             opciones.usarClima = this.usarClima;
+            opciones.incertidumbreConsumo = this.incertidumbreConsumo;
+            opciones.planConservador = this.planConservador;
             opciones.operadoresEvitar = this.operadoresEvitar;
             return opciones;
         }
@@ -158,6 +165,8 @@ public final class RutaEvPlanner {
             jSONObject.put("fijos", this.minutosFijosCarga);
             jSONObject.put("ac", this.permitirAcRespaldo);
             jSONObject.put("clima", this.usarClima);
+            jSONObject.put("inc", this.incertidumbreConsumo);
+            jSONObject.put("cons", this.planConservador);
             String str = this.operadoresEvitar;
             if (str == null) {
                 str = "";
@@ -185,6 +194,8 @@ public final class RutaEvPlanner {
             opciones.minutosFijosCarga = jSONObject.optDouble("fijos", opciones.minutosFijosCarga);
             opciones.permitirAcRespaldo = jSONObject.optBoolean("ac", opciones.permitirAcRespaldo);
             opciones.usarClima = jSONObject.optBoolean("clima", opciones.usarClima);
+            opciones.incertidumbreConsumo = Math.max(0.0d, Math.min(0.4d, jSONObject.optDouble("inc", opciones.incertidumbreConsumo)));
+            opciones.planConservador = jSONObject.optBoolean("cons", opciones.planConservador);
             opciones.operadoresEvitar = jSONObject.optString("evitar", "");
             return opciones;
         }
@@ -273,6 +284,12 @@ public final class RutaEvPlanner {
         public double destinoLon;
         public double distanciaKm;
         public double energiaConducidaKwh;
+        /* v85: energía central y banda de incertidumbre; la energía usada para
+           planificar puede ser la conservadora (factorPlanEnergia > 1). */
+        public double energiaCentralKwh;
+        public double energiaMinKwh;
+        public double energiaMaxKwh;
+        public double factorPlanEnergia = 1.0d;
         public double minutosCarga;
         public double minutosConduccion;
         public double origenLat;
@@ -355,6 +372,11 @@ public final class RutaEvPlanner {
                 jSONObject2.put("min", parada.minutosCarga);
                 jSONObject2.put("km", parada.kmDesdeAnterior);
                 jSONObject2.put("mind", parada.minutosDesdeAnterior);
+                JSONArray jSONArrayAlt = new JSONArray();
+                for (String alt : parada.alternativas) {
+                    jSONArrayAlt.put(alt);
+                }
+                jSONObject2.put("alt", jSONArrayAlt);
                 jSONArray4.put(jSONObject2);
             }
             jSONObject.put("paradas", jSONArray4);
@@ -368,6 +390,10 @@ public final class RutaEvPlanner {
             jSONObject.put("mincond", this.minutosConduccion);
             jSONObject.put("mincarga", this.minutosCarga);
             jSONObject.put("energia", this.energiaConducidaKwh);
+            jSONObject.put("energiaCentral", this.energiaCentralKwh);
+            jSONObject.put("energiaMin", this.energiaMinKwh);
+            jSONObject.put("energiaMax", this.energiaMaxKwh);
+            jSONObject.put("factorPlan", this.factorPlanEnergia);
             jSONObject.put("socfin", this.socLlegada);
             jSONObject.put("subida", this.subidaM);
             jSONObject.put("bajada", this.bajadaM);
@@ -425,6 +451,12 @@ public final class RutaEvPlanner {
                     parada.minutosCarga = jSONObject2.optDouble("min");
                     parada.kmDesdeAnterior = jSONObject2.optDouble("km");
                     parada.minutosDesdeAnterior = jSONObject2.optDouble("mind");
+                    JSONArray jSONArrayAlt = jSONObject2.optJSONArray("alt");
+                    if (jSONArrayAlt != null) {
+                        for (int ia = 0; ia < jSONArrayAlt.length(); ia++) {
+                            parada.alternativas.add(jSONArrayAlt.optString(ia));
+                        }
+                    }
                     if (parada.cargador != null) {
                         resultado.paradas.add(parada);
                     }
@@ -440,6 +472,10 @@ public final class RutaEvPlanner {
             resultado.minutosConduccion = jSONObject.optDouble("mincond");
             resultado.minutosCarga = jSONObject.optDouble("mincarga");
             resultado.energiaConducidaKwh = jSONObject.optDouble("energia");
+            resultado.energiaCentralKwh = jSONObject.optDouble("energiaCentral", resultado.energiaConducidaKwh);
+            resultado.energiaMinKwh = jSONObject.optDouble("energiaMin", resultado.energiaCentralKwh);
+            resultado.energiaMaxKwh = jSONObject.optDouble("energiaMax", resultado.energiaCentralKwh);
+            resultado.factorPlanEnergia = jSONObject.optDouble("factorPlan", 1.0d);
             resultado.socLlegada = jSONObject.optInt("socfin", -1);
             resultado.subidaM = jSONObject.optDouble("subida");
             resultado.bajadaM = jSONObject.optDouble("bajada");
@@ -669,7 +705,23 @@ public final class RutaEvPlanner {
         Opciones opciones3 = opciones2;
         resultado2.distanciaKm = d2;
         resultado2.minutosConduccion = d6;
-        resultado2.energiaConducidaKwh = d7;
+        /* v85: se conserva la estimación central y se muestra una banda ±incertidumbre.
+           Si el plan es conservador, las paradas se calculan con el extremo alto. */
+        double energiaCentral = d7;
+        double inc = Math.max(0.0d, Math.min(0.4d, opciones3.incertidumbreConsumo));
+        double factorPlan = opciones3.planConservador ? (1.0d + inc) : 1.0d;
+        resultado2.energiaCentralKwh = energiaCentral;
+        resultado2.energiaMinKwh = energiaCentral * (1.0d - inc);
+        resultado2.energiaMaxKwh = energiaCentral * (1.0d + inc);
+        resultado2.factorPlanEnergia = factorPlan;
+        if (factorPlan != 1.0d) {
+            for (PuntoRuta pr : resultado2.ruta) {
+                pr.energiaKwh *= factorPlan;
+            }
+            energiaCentral *= factorPlan;
+            resultado2.avisos.add(String.format(java.util.Locale.US, "Plan conservador: se añade +%.0f%% de energía al calcular las paradas.", inc * 100.0d));
+        }
+        resultado2.energiaConducidaKwh = energiaCentral;
         if (list3 == null || list3.isEmpty()) {
             resultado2.avisos.add("Sin datos de altitud: el cálculo usa solo velocidad y consumo de referencia.");
         }
@@ -714,6 +766,21 @@ public final class RutaEvPlanner {
             }
         }
         return climaPunto;
+    }
+
+    /* v85: factores expuestos para calibrar el consumo de referencia con un viaje real. */
+    public static double factorConsumoVelocidad(double velocidadKmh) {
+        double v = Math.max(5.0d, velocidadKmh);
+        return Math.max(0.45d, Math.min(2.4d, (Math.pow(v / 100.0d, 2.0d) * 0.57d) + 0.38d + ((100.0d / v) * 0.05d)));
+    }
+
+    public static double factorConsumoTemperatura(double temperaturaC) {
+        return factorTemperatura(temperaturaC);
+    }
+
+    public static double referenciaDesdeObservacion(double observadoWhKm, double velocidadMediaKmh, double temperaturaC) {
+        double ref = observadoWhKm / (factorConsumoVelocidad(velocidadMediaKmh) * factorConsumoTemperatura(temperaturaC));
+        return Math.max(70.0d, Math.min(450.0d, ref));
     }
 
     private static double factorTemperatura(double d) {
@@ -821,6 +888,8 @@ public final class RutaEvPlanner {
                 if (listFiltrarCandidatos.isEmpty() && !resultadoOptimizar.paradas.isEmpty()) {
                     resultadoOptimizar.avisos.add("No se han encontrado cargadores útiles junto a la ruta.");
                 }
+                anadirAlternativas(resultadoOptimizar, listFiltrarCandidatos);
+                resultadoOptimizar.avisos.add("OpenStreetMap no confirma si un cargador está libre o averiado en este momento: verifica cada parada en la app del operador o Electromaps y lleva un plan B.");
                 return resultadoOptimizar;
             }
         }
@@ -829,6 +898,35 @@ public final class RutaEvPlanner {
         resultadoCopiarBase.socLlegada = (int) Math.floor(((double) opciones.socInicial) - ((resultadoCopiarBase.energiaConducidaKwh * 100.0d) / Math.max(1.0d, vehiculo.capacidadKwh)));
         resultadoCopiarBase.avisos.add("No he encontrado una combinación viable con los cargadores y reservas elegidos. Prueba a aumentar el desvío, bajar la potencia mínima o reducir las reservas.");
         return resultadoCopiarBase;
+    }
+
+    /* v85: propone hasta 2 cargadores alternativos cercanos a cada parada. */
+    private static void anadirAlternativas(Resultado resultado, List<Cargador> candidatos) {
+        if (resultado == null || candidatos == null) {
+            return;
+        }
+        for (Parada parada : resultado.paradas) {
+            parada.alternativas.clear();
+            if (parada.cargador == null) {
+                continue;
+            }
+            List<Cargador> cerca = new ArrayList();
+            for (Cargador c : candidatos) {
+                if (c == null || c.id.equals(parada.cargador.id) || !c.aptoCoche) {
+                    continue;
+                }
+                double dAlong = Math.abs(c.alongKm - parada.cargador.alongKm);
+                if (dAlong <= 25.0d && c.lateralKm <= Math.max(6.0d, resultado.opciones.maxDesvioKm)) {
+                    cerca.add(c);
+                }
+            }
+            Collections.sort(cerca, (a, b) -> Double.compare(Math.abs(a.alongKm - parada.cargador.alongKm) + a.lateralKm, Math.abs(b.alongKm - parada.cargador.alongKm) + b.lateralKm));
+            for (int i = 0; i < Math.min(2, cerca.size()); i++) {
+                Cargador c = cerca.get(i);
+                String kw = c.potenciaKw > 0.0d ? String.format(java.util.Locale.US, "%.0f kW", c.potenciaKw) : "potencia no indicada";
+                parada.alternativas.add(String.format(java.util.Locale.US, "%s · %s · a %.0f km de la parada", c.titulo(), kw, Math.abs(c.alongKm - parada.cargador.alongKm)));
+            }
+        }
     }
 
     private static Resultado copiarBase(Resultado resultado, Vehiculo vehiculo, Opciones opciones) {
@@ -847,6 +945,10 @@ public final class RutaEvPlanner {
         resultado2.distanciaKm = resultado.distanciaKm;
         resultado2.minutosConduccion = resultado.minutosConduccion;
         resultado2.energiaConducidaKwh = resultado.energiaConducidaKwh;
+        resultado2.energiaCentralKwh = resultado.energiaCentralKwh;
+        resultado2.energiaMinKwh = resultado.energiaMinKwh;
+        resultado2.energiaMaxKwh = resultado.energiaMaxKwh;
+        resultado2.factorPlanEnergia = resultado.factorPlanEnergia;
         resultado2.subidaM = resultado.subidaM;
         resultado2.bajadaM = resultado.bajadaM;
         return resultado2;
@@ -1084,7 +1186,7 @@ public final class RutaEvPlanner {
             nodo2.lateralKm = cargador.lateralKm;
             nodo2.accesoKm = Math.max(d4, cargador.lateralKm) * 1.3d;
             nodo2.accesoMin = (nodo2.accesoKm / 32.0d) * 60.0d;
-            nodo2.accesoKwh = (nodo2.accesoKm * consumoLocalWhKm(resultado4.ruta, cargador.alongKm, vehiculo3.consumoRefWhKm)) / 1000.0d;
+            nodo2.accesoKwh = ((nodo2.accesoKm * consumoLocalWhKm(resultado4.ruta, cargador.alongKm, vehiculo3.consumoRefWhKm)) / 1000.0d) * resultado4.factorPlanEnergia;
             arrayList2.add(nodo2);
             i5++;
             i4 = 1;

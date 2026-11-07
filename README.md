@@ -1,9 +1,10 @@
 # Nebulosa — Código fuente recuperado
 
 > **Estado (7-nov-2026):** el proyecto **compila** y genera un APK firmado
-> (v3.7.42-gps22, versionCode 84). Ver `CHANGELOG-P0.md` (recuperación + fix
+> (v3.7.42-gps22, versionCode 85). Ver `CHANGELOG-P0.md` (recuperación + fix
 > carroza), `CHANGELOG-v80.md` (Drácula II + borrado manual de recientes +
-> limpieza de red/privacidad) y `CHANGELOG-PENDIENTE.md` (v84: P3 eficiencia —
+> limpieza de red/privacidad) y `CHANGELOG-PENDIENTE.md` (v85: planificador EV
+> calibrable, incertidumbre y plan B; v84: P3 eficiencia —
 > bucle de dibujo limitado, HUD cacheado, GPS por contexto — + coche centrado
 > en su carril; v83: P2 seguridad en marcha — bloqueo por movimiento, dictado
 > por voz, tráfico decorativo — sobre v82 que restauró Drácula II/B5/P4 +

@@ -35,6 +35,15 @@ public final class Tema {
     public static final String K_EV_CARGA_KG = "ev_carga_kg";
     public static final String K_EV_CLIMA = "ev_usar_clima";
     public static final String K_EV_CONSUMO = "ev_consumo_ref";
+    /* v85: consumo observado por el usuario (kWh/100 km) y calibración real. */
+    public static final String K_EV_CONSUMO_OBS = "ev_consumo_obs_kwh100";
+    public static final String K_EV_CONSUMO_ACUM = "ev_consumo_acum_kwh100";
+    public static final String K_EV_CALIB_OBS = "ev_calib_obs_kwh100";
+    public static final String K_EV_CALIB_VEL = "ev_calib_vel_kmh";
+    public static final String K_EV_CALIB_TEMP = "ev_calib_temp_c";
+    public static final String K_EV_CALIB_REF = "ev_calib_ref_whkm";
+    public static final String K_EV_CALIB_TS = "ev_calib_ts";
+    public static final String K_EV_CONSERVADOR = "ev_plan_conservador";
     public static final String K_EV_DC = "ev_dc_kw";
     public static final String K_EV_DESTINO_COORD = "ev_destino_coord";
     public static final String K_EV_DESTINO_TXT = "ev_destino_txt";
