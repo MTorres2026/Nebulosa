@@ -1,0 +1,493 @@
+package com.nebulosa.carlauncher;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.Rect;
+import android.util.AttributeSet;
+import android.view.GestureDetector;
+import android.view.MotionEvent;
+import android.view.ScaleGestureDetector;
+import android.view.View;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/* JADX INFO: loaded from: classes.dex */
+public class MapaRutaView extends View {
+    private int acento;
+    private final Map<String, Bitmap> cache;
+    private double centroX;
+    private double centroY;
+    private final ScaleGestureDetector escala;
+    private final ExecutorService executor;
+    private double factorEscala;
+    private final GestureDetector gestos;
+    private boolean iniciado;
+    private double miLat;
+    private double miLon;
+    private boolean pendienteEncaje;
+    private final Set<String> pendientes;
+    private final Paint pincel;
+    private final Paint pincelTexto;
+    private RutaEvPlanner.Resultado plan;
+    private int zoom;
+
+    private static double mundoX(double d, int i) {
+        return ((d + 180.0d) / 360.0d) * 256.0d * ((double) (1 << i));
+    }
+
+    static double access$018(MapaRutaView mapaRutaView, double d) {
+        double d2 = mapaRutaView.centroX + d;
+        mapaRutaView.centroX = d2;
+        return d2;
+    }
+
+    static double access$118(MapaRutaView mapaRutaView, double d) {
+        double d2 = mapaRutaView.centroY + d;
+        mapaRutaView.centroY = d2;
+        return d2;
+    }
+
+    static double access$434(MapaRutaView mapaRutaView, double d) {
+        double d2 = mapaRutaView.factorEscala * d;
+        mapaRutaView.factorEscala = d2;
+        return d2;
+    }
+
+    public MapaRutaView(Context context, AttributeSet attributeSet) {
+        super(context, attributeSet);
+        this.acento = -13722650;
+        this.miLat = Double.NaN;
+        this.miLon = Double.NaN;
+        this.zoom = 6;
+        this.pendienteEncaje = true;
+        this.factorEscala = 1.0d;
+        this.pincel = new Paint(1);
+        this.pincelTexto = new Paint(1);
+        this.executor = Executors.newFixedThreadPool(4);
+        this.cache = Collections.synchronizedMap(new LinkedHashMap<String, Bitmap>(32, 0.75f, true) { // from class: com.nebulosa.carlauncher.MapaRutaView.1
+            @Override // java.util.LinkedHashMap
+            protected boolean removeEldestEntry(Map.Entry<String, Bitmap> entry) {
+                return size() > 90;
+            }
+        });
+        this.pendientes = Collections.synchronizedSet(new HashSet());
+        this.gestos = new GestureDetector(context, new GestureDetector.SimpleOnGestureListener() { // from class: com.nebulosa.carlauncher.MapaRutaView.2
+            @Override // android.view.GestureDetector.SimpleOnGestureListener, android.view.GestureDetector.OnGestureListener
+            public boolean onDown(MotionEvent motionEvent) {
+                return true;
+            }
+
+            @Override // android.view.GestureDetector.SimpleOnGestureListener, android.view.GestureDetector.OnGestureListener
+            public boolean onScroll(MotionEvent motionEvent, MotionEvent motionEvent2, float f, float f2) {
+                MapaRutaView.access$018(MapaRutaView.this, f);
+                MapaRutaView.access$118(MapaRutaView.this, f2);
+                MapaRutaView.this.limitarCentro();
+                MapaRutaView.this.invalidate();
+                return true;
+            }
+
+            @Override // android.view.GestureDetector.SimpleOnGestureListener, android.view.GestureDetector.OnDoubleTapListener
+            public boolean onDoubleTap(MotionEvent motionEvent) {
+                MapaRutaView.this.zoomAlrededor(1, motionEvent.getX(), motionEvent.getY());
+                return true;
+            }
+        });
+        this.escala = new ScaleGestureDetector(context, new ScaleGestureDetector.SimpleOnScaleGestureListener() { // from class: com.nebulosa.carlauncher.MapaRutaView.3
+            @Override // android.view.ScaleGestureDetector.SimpleOnScaleGestureListener, android.view.ScaleGestureDetector.OnScaleGestureListener
+            public boolean onScale(ScaleGestureDetector scaleGestureDetector) {
+                MapaRutaView.access$434(MapaRutaView.this, scaleGestureDetector.getScaleFactor());
+                if (MapaRutaView.this.factorEscala > 1.25d) {
+                    MapaRutaView.this.zoomAlrededor(1, scaleGestureDetector.getFocusX(), scaleGestureDetector.getFocusY());
+                    MapaRutaView.this.factorEscala = 1.0d;
+                } else if (MapaRutaView.this.factorEscala < 0.8d) {
+                    MapaRutaView.this.zoomAlrededor(-1, scaleGestureDetector.getFocusX(), scaleGestureDetector.getFocusY());
+                    MapaRutaView.this.factorEscala = 1.0d;
+                }
+                return true;
+            }
+
+            @Override // android.view.ScaleGestureDetector.SimpleOnScaleGestureListener, android.view.ScaleGestureDetector.OnScaleGestureListener
+            public void onScaleEnd(ScaleGestureDetector scaleGestureDetector) {
+                MapaRutaView.this.factorEscala = 1.0d;
+            }
+        });
+    }
+
+    public void setPlan(RutaEvPlanner.Resultado resultado, int i) {
+        this.plan = resultado;
+        this.acento = i;
+        this.pendienteEncaje = true;
+        if (getWidth() > 0 && getHeight() > 0) {
+            encajar();
+        }
+        invalidate();
+    }
+
+    public void setUbicacion(double d, double d2) {
+        this.miLat = d;
+        this.miLon = d2;
+        invalidate();
+    }
+
+    public void zoomMas() {
+        zoomAlrededor(1, getWidth() / 2.0f, getHeight() / 2.0f);
+    }
+
+    public void zoomMenos() {
+        zoomAlrededor(-1, getWidth() / 2.0f, getHeight() / 2.0f);
+    }
+
+    public void centrarEnMi() {
+        if (Double.isNaN(this.miLat) || Double.isNaN(this.miLon)) {
+            return;
+        }
+        this.centroX = mundoX(this.miLon, this.zoom);
+        this.centroY = mundoY(this.miLat, this.zoom);
+        this.iniciado = true;
+        invalidate();
+    }
+
+    public void encajar() {
+        RutaEvPlanner.Resultado resultado = this.plan;
+        if (resultado == null || resultado.ruta == null || this.plan.ruta.isEmpty() || getWidth() <= 0 || getHeight() <= 0) {
+            return;
+        }
+        double dMin = 90.0d;
+        double dMax = -90.0d;
+        double dMin2 = 180.0d;
+        double dMax2 = -180.0d;
+        for (RutaEvPlanner.PuntoRuta puntoRuta : this.plan.ruta) {
+            dMin = Math.min(dMin, puntoRuta.lat);
+            dMax = Math.max(dMax, puntoRuta.lat);
+            dMin2 = Math.min(dMin2, puntoRuta.lon);
+            dMax2 = Math.max(dMax2, puntoRuta.lon);
+        }
+        for (RutaEvPlanner.Parada parada : this.plan.paradas) {
+            if (parada.cargador != null) {
+                dMin = Math.min(dMin, parada.cargador.lat);
+                dMax = Math.max(dMax, parada.cargador.lat);
+                dMin2 = Math.min(dMin2, parada.cargador.lon);
+                dMax2 = Math.max(dMax2, parada.cargador.lon);
+            }
+        }
+        for (int i = 17; i >= 3; i--) {
+            double dAbs = Math.abs(mundoX(dMax2, i) - mundoX(dMin2, i));
+            double dAbs2 = Math.abs(mundoY(dMin, i) - mundoY(dMax, i));
+            if (dAbs <= ((double) getWidth()) * 0.88d && dAbs2 <= ((double) getHeight()) * 0.86d) {
+                this.zoom = i;
+                this.centroX = (mundoX(dMin2, i) + mundoX(dMax2, this.zoom)) / 2.0d;
+                this.centroY = (mundoY(dMin, this.zoom) + mundoY(dMax, this.zoom)) / 2.0d;
+                this.iniciado = true;
+                this.pendienteEncaje = false;
+                limitarCentro();
+                invalidate();
+            }
+        }
+        this.zoom = 3;
+        this.centroX = (mundoX(dMin2, 3) + mundoX(dMax2, this.zoom)) / 2.0d;
+        this.centroY = (mundoY(dMin, this.zoom) + mundoY(dMax, this.zoom)) / 2.0d;
+        this.iniciado = true;
+        this.pendienteEncaje = false;
+        limitarCentro();
+        invalidate();
+    }
+
+    @Override // android.view.View
+    protected void onSizeChanged(int i, int i2, int i3, int i4) {
+        super.onSizeChanged(i, i2, i3, i4);
+        if (!this.iniciado) {
+            this.centroX = mundoX(-3.7d, this.zoom);
+            this.centroY = mundoY(40.3d, this.zoom);
+            this.iniciado = true;
+        }
+        if (this.pendienteEncaje) {
+            encajar();
+        }
+    }
+
+    @Override // android.view.View
+    public boolean onTouchEvent(MotionEvent motionEvent) {
+        return this.escala.onTouchEvent(motionEvent) || this.gestos.onTouchEvent(motionEvent) || super.onTouchEvent(motionEvent);
+    }
+
+    @Override // android.view.View
+    protected void onDraw(Canvas canvas) {
+        super.onDraw(canvas);
+        this.pincel.setStyle(Paint.Style.FILL);
+        this.pincel.setColor(-2299666);
+        canvas.drawRect(0.0f, 0.0f, getWidth(), getHeight(), this.pincel);
+        if (this.iniciado) {
+            dibujarTeselas(canvas);
+            RutaEvPlanner.Resultado resultado = this.plan;
+            if (resultado != null && resultado.ruta != null && !this.plan.ruta.isEmpty()) {
+                dibujarRuta(canvas);
+                dibujarCargadores(canvas);
+                dibujarExtremo(canvas, this.plan.origenLat, this.plan.origenLon, -14498466, "A");
+                dibujarExtremo(canvas, this.plan.destinoLat, this.plan.destinoLon, -1096636, "B");
+                for (int i = 0; i < this.plan.paradas.size(); i++) {
+                    RutaEvPlanner.Cargador cargador = this.plan.paradas.get(i).cargador;
+                    if (cargador != null) {
+                        dibujarExtremo(canvas, cargador.lat, cargador.lon, this.acento, String.valueOf(i + 1));
+                    }
+                }
+            } else {
+                this.pincelTexto.setColor(-13418155);
+                this.pincelTexto.setTextSize(dp(17.0f));
+                this.pincelTexto.setTextAlign(Paint.Align.CENTER);
+                canvas.drawText("Calcula una ruta para verla aquí", getWidth() / 2.0f, getHeight() / 2.0f, this.pincelTexto);
+            }
+            if (!Double.isNaN(this.miLat) && !Double.isNaN(this.miLon)) {
+                float[] fArrPantalla = pantalla(this.miLat, this.miLon);
+                this.pincel.setStyle(Paint.Style.FILL);
+                this.pincel.setColor(-1);
+                canvas.drawCircle(fArrPantalla[0], fArrPantalla[1], dp(10.0f), this.pincel);
+                this.pincel.setColor(-14326805);
+                canvas.drawCircle(fArrPantalla[0], fArrPantalla[1], dp(7.0f), this.pincel);
+            }
+            dibujarAtribucion(canvas);
+        }
+    }
+
+    private void dibujarTeselas(Canvas canvas) {
+        Bitmap bitmapTesela;
+        double width = this.centroX - (((double) getWidth()) / 2.0d);
+        double height = this.centroY - (((double) getHeight()) / 2.0d);
+        double d = 256.0d;
+        int iFloor = (int) Math.floor(width / 256.0d);
+        int iFloor2 = (int) Math.floor((((double) getWidth()) + width) / 256.0d);
+        int iFloor3 = (int) Math.floor(height / 256.0d);
+        int iFloor4 = (int) Math.floor((((double) getHeight()) + height) / 256.0d);
+        int i = 1 << this.zoom;
+        while (iFloor <= iFloor2) {
+            int i2 = iFloor3;
+            while (i2 <= iFloor4) {
+                if (i2 >= 0 && i2 < i && (bitmapTesela = tesela(this.zoom, ((iFloor % i) + i) % i, i2)) != null) {
+                    canvas.drawBitmap(bitmapTesela, (float) ((((double) iFloor) * d) - width), (float) ((((double) i2) * d) - height), this.pincel);
+                }
+                i2++;
+                width = width;
+                d = 256.0d;
+            }
+            iFloor++;
+            d = 256.0d;
+        }
+    }
+
+    private void dibujarRuta(Canvas canvas) {
+        Path path = new Path();
+        int iMax = Math.max(1, this.plan.ruta.size() / 1800);
+        boolean z = true;
+        for (int i = 0; i < this.plan.ruta.size(); i += iMax) {
+            RutaEvPlanner.PuntoRuta puntoRuta = this.plan.ruta.get(i);
+            float[] fArrPantalla = pantalla(puntoRuta.lat, puntoRuta.lon);
+            if (z) {
+                path.moveTo(fArrPantalla[0], fArrPantalla[1]);
+                z = false;
+            } else {
+                path.lineTo(fArrPantalla[0], fArrPantalla[1]);
+            }
+        }
+        RutaEvPlanner.PuntoRuta puntoRuta2 = this.plan.ruta.get(this.plan.ruta.size() - 1);
+        float[] fArrPantalla2 = pantalla(puntoRuta2.lat, puntoRuta2.lon);
+        path.lineTo(fArrPantalla2[0], fArrPantalla2[1]);
+        this.pincel.setStyle(Paint.Style.STROKE);
+        this.pincel.setStrokeJoin(Paint.Join.ROUND);
+        this.pincel.setStrokeCap(Paint.Cap.ROUND);
+        this.pincel.setColor(-419430401);
+        this.pincel.setStrokeWidth(dp(8.0f));
+        canvas.drawPath(path, this.pincel);
+        this.pincel.setColor(this.acento);
+        this.pincel.setStrokeWidth(dp(4.5f));
+        canvas.drawPath(path, this.pincel);
+    }
+
+    private void dibujarCargadores(Canvas canvas) {
+        if (this.zoom < 6 || this.plan.candidatos == null) {
+            return;
+        }
+        this.pincel.setStyle(Paint.Style.FILL);
+        for (RutaEvPlanner.Cargador cargador : this.plan.candidatos) {
+            float[] fArrPantalla = pantalla(cargador.lat, cargador.lon);
+            float f = fArrPantalla[0];
+            if (f >= -20.0f && fArrPantalla[1] >= -20.0f && f <= getWidth() + 20 && fArrPantalla[1] <= getHeight() + 20) {
+                this.pincel.setColor(-1325400065);
+                canvas.drawCircle(fArrPantalla[0], fArrPantalla[1], dp(5.5f), this.pincel);
+                this.pincel.setColor(-10193781);
+                canvas.drawCircle(fArrPantalla[0], fArrPantalla[1], dp(3.8f), this.pincel);
+            }
+        }
+    }
+
+    private void dibujarExtremo(Canvas canvas, double d, double d2, int i, String str) {
+        float[] fArrPantalla = pantalla(d, d2);
+        this.pincel.setStyle(Paint.Style.FILL);
+        this.pincel.setColor(-1);
+        canvas.drawCircle(fArrPantalla[0], fArrPantalla[1], dp(15.0f), this.pincel);
+        this.pincel.setColor(i);
+        canvas.drawCircle(fArrPantalla[0], fArrPantalla[1], dp(12.5f), this.pincel);
+        this.pincelTexto.setColor(-1);
+        this.pincelTexto.setTextSize(dp(12.0f));
+        this.pincelTexto.setTextAlign(Paint.Align.CENTER);
+        this.pincelTexto.setFakeBoldText(true);
+        canvas.drawText(str, fArrPantalla[0], fArrPantalla[1] - ((this.pincelTexto.descent() + this.pincelTexto.ascent()) / 2.0f), this.pincelTexto);
+    }
+
+    private void dibujarAtribucion(Canvas canvas) {
+        this.pincelTexto.setFakeBoldText(false);
+        this.pincelTexto.setTextSize(dp(10.0f));
+        this.pincelTexto.setTextAlign(Paint.Align.RIGHT);
+        float fMeasureText = this.pincelTexto.measureText("© OpenStreetMap contributors") + dp(12.0f);
+        this.pincel.setStyle(Paint.Style.FILL);
+        this.pincel.setColor(-1325400065);
+        canvas.drawRect(new Rect((int) (getWidth() - fMeasureText), (int) (getHeight() - dp(20.0f)), getWidth(), getHeight()), this.pincel);
+        this.pincelTexto.setColor(-13418155);
+        canvas.drawText("© OpenStreetMap contributors", getWidth() - dp(6.0f), getHeight() - dp(6.0f), this.pincelTexto);
+    }
+
+    private Bitmap tesela(final int i, final int i2, final int i3) {
+        final String str = i + "_" + i2 + "_" + i3;
+        Bitmap bitmap = this.cache.get(str);
+        if (bitmap != null) {
+            return bitmap;
+        }
+        if (!this.pendientes.add(str)) {
+            return null;
+        }
+        this.executor.execute(new Runnable() { // from class: com.nebulosa.carlauncher.MapaRutaView.4
+            @Override // java.lang.Runnable
+            public void run() {
+                Bitmap bitmapDecodeByteArray;
+                try {
+                    File file = new File(MapaRutaView.this.getContext().getCacheDir(), "osm_tiles");
+                    if (!file.exists()) {
+                        file.mkdirs();
+                    }
+                    File file2 = new File(file, str + ".png");
+                    if (!file2.exists() || file2.length() <= 0) {
+                        bitmapDecodeByteArray = null;
+                    } else {
+                        FileInputStream fileInputStream = new FileInputStream(file2);
+                        bitmapDecodeByteArray = BitmapFactory.decodeStream(fileInputStream);
+                        fileInputStream.close();
+                    }
+                    if (bitmapDecodeByteArray == null) {
+                        HttpURLConnection httpURLConnection = (HttpURLConnection) new URL("https://tile.openstreetmap.org/" + i + "/" + i2 + "/" + i3 + ".png").openConnection();
+                        httpURLConnection.setConnectTimeout(10000);
+                        httpURLConnection.setReadTimeout(10000);
+                        httpURLConnection.setRequestProperty("User-Agent", Tema.USER_AGENT);
+                        InputStream inputStream = httpURLConnection.getInputStream();
+                        ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
+                        byte[] bArr = new byte[8192];
+                        while (true) {
+                            int i4 = inputStream.read(bArr);
+                            if (i4 < 0) {
+                                break;
+                            } else {
+                                byteArrayOutputStream.write(bArr, 0, i4);
+                            }
+                        }
+                        inputStream.close();
+                        httpURLConnection.disconnect();
+                        byte[] byteArray = byteArrayOutputStream.toByteArray();
+                        bitmapDecodeByteArray = BitmapFactory.decodeByteArray(byteArray, 0, byteArray.length);
+                        if (bitmapDecodeByteArray != null) {
+                            FileOutputStream fileOutputStream = new FileOutputStream(file2);
+                            fileOutputStream.write(byteArray);
+                            fileOutputStream.close();
+                        }
+                    }
+                    if (bitmapDecodeByteArray != null) {
+                        MapaRutaView.this.cache.put(str, bitmapDecodeByteArray);
+                    }
+                } catch (Exception unused) {
+                } finally {
+                    MapaRutaView.this.pendientes.remove(str);
+                    MapaRutaView.this.postInvalidate();
+                }
+            }
+        });
+        return null;
+    }
+
+    public void zoomAlrededor(int i, float f, float f2) {
+        int iMax = Math.max(3, Math.min(18, this.zoom + i));
+        if (iMax == this.zoom || getWidth() <= 0) {
+            return;
+        }
+        double width = this.centroX - (((double) getWidth()) / 2.0d);
+        double d = f;
+        double height = this.centroY - (((double) getHeight()) / 2.0d);
+        double d2 = f2;
+        double dPow = Math.pow(2.0d, iMax - this.zoom);
+        this.zoom = iMax;
+        this.centroX = (((width + d) * dPow) - d) + (((double) getWidth()) / 2.0d);
+        this.centroY = (((height + d2) * dPow) - d2) + (((double) getHeight()) / 2.0d);
+        limitarCentro();
+        invalidate();
+    }
+
+    public void limitarCentro() {
+        double d = ((double) (1 << this.zoom)) * 256.0d;
+        this.centroY = Math.max(0.0d, Math.min(d, this.centroY));
+        while (true) {
+            double d2 = this.centroX;
+            if (d2 >= 0.0d) {
+                break;
+            } else {
+                this.centroX = d2 + d;
+            }
+        }
+        while (true) {
+            double d3 = this.centroX;
+            if (d3 < d) {
+                return;
+            } else {
+                this.centroX = d3 - d;
+            }
+        }
+    }
+
+    private float[] pantalla(double d, double d2) {
+        double dMundoX = (mundoX(d2, this.zoom) - this.centroX) + (((double) getWidth()) / 2.0d);
+        double dMundoY = (mundoY(d, this.zoom) - this.centroY) + (((double) getHeight()) / 2.0d);
+        double d3 = ((double) (1 << this.zoom)) * 256.0d;
+        while (dMundoX < (-d3) / 2.0d) {
+            dMundoX += d3;
+        }
+        while (dMundoX > ((double) getWidth()) + (d3 / 2.0d)) {
+            dMundoX -= d3;
+        }
+        return new float[]{(float) dMundoX, (float) dMundoY};
+    }
+
+    private static double mundoY(double d, int i) {
+        double radians = Math.toRadians(Math.max(-85.05112878d, Math.min(85.05112878d, d)));
+        return ((1.0d - (Math.log(Math.tan(radians) + (1.0d / Math.cos(radians))) / 3.141592653589793d)) / 2.0d) * ((double) (1 << i)) * 256.0d;
+    }
+
+    private float dp(float f) {
+        return f * getResources().getDisplayMetrics().density;
+    }
+
+    @Override // android.view.View
+    protected void onDetachedFromWindow() {
+        this.executor.shutdownNow();
+        super.onDetachedFromWindow();
+    }
+}

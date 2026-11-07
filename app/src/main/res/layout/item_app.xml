@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:background="@drawable/card"
+    android:padding="12dp"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+    <FrameLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content">
+        <ImageView
+            android:id="@+id/itemIcon"
+            android:layout_width="56dp"
+            android:layout_height="56dp"/>
+        <TextView
+            android:textSize="18sp"
+            android:textColor="@color/estrella"
+            android:layout_gravity="end|top"
+            android:id="@+id/itemStar"
+            android:visibility="gone"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="★"/>
+    </FrameLayout>
+    <TextView
+        android:textSize="14sp"
+        android:textColor="@color/texto"
+        android:ellipsize="end"
+        android:gravity="center"
+        android:id="@+id/itemLabel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="7dp"
+        android:maxLines="2"/>
+</LinearLayout>

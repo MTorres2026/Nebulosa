@@ -1,0 +1,32 @@
+# === Secretos de firma: NUNCA subir ===
+keystore.properties
+app/keystore/
+*.keystore
+*.jks
+
+# === Artefactos de build ===
+build/
+app/build/
+.gradle/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+bin/
+gen/
+out/
+
+# === Configuración local de cada máquina ===
+local.properties
+
+# === IDE / sistema ===
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# === Logs / temporales ===
+*.log
+*.tmp

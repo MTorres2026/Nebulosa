@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="acento">#ff6ee7ff</color>
+    <color name="acento2">#ffa78bfa</color>
+    <color name="circulo_icono">#593a2a6b</color>
+    <color name="estrella">#ffffd166</color>
+    <color name="texto">#fff5f3ff</color>
+    <color name="texto_secundario">#ffb9b3d9</color>
+</resources>

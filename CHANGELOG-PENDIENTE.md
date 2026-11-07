@@ -1,0 +1,163 @@
+# Lote v84 (versionCode 84) — COMPILADO y entregado (7-nov-2026)
+
+## v84 · P3 — Eficiencia (C1, C2, C3) + coche centrado en su carril
+- **Coche centrado en su carril (petición del usuario).** En
+  `PantallaConduccionView.onDraw` el coche ya no va a un 0.60 fijo del ancho
+  (que lo pegaba al borde derecho de la calzada); ahora se sitúa en
+  `roadX(0.75, t, ancho)`, el centro del carril derecho a la altura del coche.
+  Sigue centrado también en las curvas.
+- **C1 · Bucle de dibujo limitado.** `doFrame` ya no repinta a 60 fps siempre:
+  ~30 fps en marcha, ~2 fps parado (y ~10 fps si hubo un toque reciente, para
+  que la transición de botones se vea fluida). Los eventos (setDatos, toques,
+  temporizadores de la navegación) siguen repintando al instante vía
+  `invalidate()`. Nuevo campo `ultimoDibujo3743`. Menos CPU con el coche parado.
+- **C2 · Textos del HUD cacheados.** La velocidad y el límite solo se
+  reformatean en `setDatos` cuando cambia el valor, no en cada fotograma
+  (`txtVelocidadHud`, `txtLimiteHud`). Se eliminan llamadas `dp()` huérfanas y
+  el cálculo de temperatura del HUD que nunca se dibujaba (resto del
+  descompilador).
+- **C3 · GPS por contexto.** Nuevo `ajustarRitmoGps()`: el GPS va a 250 ms solo
+  cuando la pantalla de conducción está visible y el coche se mueve; en la
+  pantalla principal o parado baja a 1000 ms / 5 m. El listener solo se
+  re-registra cuando cambia el contexto (campo `gpsRapidoActivo`).
+- **C4 omitido** (recomprimir imágenes: arriesga los sprites ya aprobados).
+- **No se toca** el ocultado de botones por debajo de 15 km/h (intencional).
+- Sin regresiones: P2 (B1/B2/B4), Drácula II, B5, P4, P1 y las 25 imágenes
+  idénticas byte a byte a v83 (CRC). Firma v2+v3, versionCode 84.
+- APK: `Nebulosa-v84-gps22.apk`.
+
+# Lote v83 (versionCode 83) — COMPILADO y entregado (7-nov-2026)
+
+## v83 · P2 — Seguridad y usabilidad en marcha (B1, B2, B4)
+- **B1 · Bloqueo por movimiento.** Nuevo punto único `enMarcha()` en
+  `NavegacionEscena3741` (umbral ~5 km/h con histéresis: entra ≥6, sale ≤4).
+  `buscarDestino()` en marcha abre un diálogo simplificado SIN teclado ni
+  EditText: Casa y Trabajo grandes (64 dp, 18 sp), hasta 4 recientes grandes y
+  botón de micrófono. Con el coche parado, el diálogo completo de siempre.
+  `MainActivity.actualizarInterfaz` mantiene la velocidad de la escena al día.
+- **B2 · Dictado por voz.** `RecognizerIntent.ACTION_RECOGNIZE_SPEECH` en
+  español (es-ES). Se comprueba con `resolveActivity` que exista reconocedor;
+  si no lo hay, se oculta el micrófono y se muestra «Detén el coche para
+  escribir». El resultado se reenvía vía `MainActivity.onActivityResult`
+  (código 7416) → busca el lugar y muestra resultados en botones grandes.
+- **B4 · Tráfico decorativo.** Nuevo interruptor en Ajustes «Tráfico decorativo
+  en la pantalla de conducción», **ON por defecto** (decisión del usuario).
+  Si se desactiva, `trafico()` no se dibuja; el resto de la escena no cambia.
+  Clave nueva `trafico_decorativo_v1`.
+- **B3 omitido** (el usuario rechazó el rediseño de botones). **B5 ya estaba.**
+- **No se toca** el ocultado de botones por debajo de 15 km/h (intencional).
+- Sin regresiones: Drácula II, B5, P4, P1 y los 7 sprites limpios verificados
+  en el DEX/recursos. Firma v2+v3, versionCode 83.
+- APK: `Nebulosa-v83-gps22.apk`.
+
+## v82 · (incluido en v83) Corrección: restaurado el contenido de v80 que se había perdido
+- Al compilar v81 se detectó que el fuente de trabajo había retrocedido a una
+  base anterior a v80: faltaban **Drácula II (fondo 11)**, **B5 (borrado manual
+  de recientes)** y **P4 (User-Agent único)**. El usuario lo reportó
+  («no implementaste Drácula 2»).
+- Restaurado desde `Nebulosa-fuente-v80.zip` (fuente authoritative de v80):
+  - `Tema`: FONDO_DRACULA_II=11, FONDOS/NOMBRES_FONDO con «Drácula II»,
+    esDracula/esDraculaCamino, USER_AGENT, mapeo del fondo 11.
+  - `MainActivity`: wiring Drácula II (setModoTrasero, geometría trasera
+    560×554, gravity 81, bottomMargin −20) + escena integrada.
+  - `CarreteraAnimadaView`: modo trasero + sprite carroza_trasera_transparente.
+  - `NavegacionEscena3741`: B5 (✕ por fila, Borrar todo, Deshacer 4 s).
+  - `AjustesActivity`: esDracula + Acerca de v80.
+  - `GpsConduccion3718`, `MapaRutaView`, `MiniMapaRuta3741`, `RutaEvApi`,
+    `DestinosNavegacion3742`, `Principal3718`: USER_AGENT (P4).
+  - Recurso `fondo_dracula_ii_camino_seal.jpg`.
+- P1 (A1–A8) y los 7 sprites limpios se reaplicaron/conservaron intactos.
+- Verificado en el DEX: esDraculaCamino/setModoTrasero, borrarReciente,
+  USER_AGENT, EstadoBateriaEv, tipo_vehiculo_v1, escanearPidsSoportados,
+  neumaticosDisponibles, modoTrasero. 16 jpgs (fondo Drácula II presente),
+  7 sprites limpios (CRC coincide), firma v2+v3, versionCode 82.
+- APK: `Nebulosa-v82-gps22.apk`. Instala encima de v80/v81 sin perder datos.
+
+## v81 · (incluido en v82) arreglo de sprites + P1 datos EV reales
+APK previo: `Nebulosa-v81-gps22.apk` (le faltaba el contenido v80; usar v82).
+
+## P1 — Datos reales de vehículo eléctrico (A1–A8)
+
+### A1 · Batería y autonomía reales en pantalla principal
+- Prioridad: SOC real por OBD (PID 015B válido, no demo) → estimación por ancla
+  manual persistida (prefijo "~") → "--" si no hay ningún dato.
+- El ancla manual del planificador EV («Batería actual») ahora se persiste en
+  claves nuevas (`ev_soc_ancla_pct`, `ev_soc_ancla_m_total`, `ev_soc_ancla_ts`);
+  la estimación descuenta los km recorridos desde el ancla con la capacidad y
+  el consumo de referencia configurados. Antes el ancla era solo memoria RAM.
+- Autonomía = SOC × capacidad / consumo; respeta km/mi. Etiquetas «Batería» /
+  «Autonomía». En combustión la etiqueta pasa a «Combustible» (antes decía
+  «Batería EV» incluso para litros, corregido).
+- Nueva clase `EstadoBateriaEv.java`; nunca usa datos de demo.
+
+### A2 · Tipo de vehículo en Ajustes
+- Nuevo ajuste «Tipo de vehículo»: Eléctrico (por defecto) / Combustión
+  (clave nueva `tipo_vehiculo_v1`).
+- En eléctrico: fuera widgets RPM y Refrigerante, fuera gauges térmicos de la
+  pantalla OBD, fuera carga/mariposa/MAP/MAF/admisión del widget Voltaje (se
+  sustituyen por batería/autonomía/capacidad/consumo), fuera PIDs térmicos y de
+  combustible en la rotación OBD, y oculto el ajuste de Depósito (litros).
+- En combustión: comportamiento anterior intacto.
+
+### A3 · Diagnóstico de PIDs soportados
+- Al conectar: escaneo de máscaras 0100/0120/0140/0160; solo se piden PIDs
+  soportados (si el adaptador no responde al escaneo, comportamiento anterior).
+- Resultado guardado en `obd_pids_soportados_v1` y visible en OBD →
+  «Diagnóstico de PIDs soportados» (✓/✗ por PID).
+- Lista de extensión configurable (`obd_pids_extra_v1`, CSV de códigos 01XX):
+  se piden en rotación y se muestra la respuesta cruda, sin decodificar.
+- NO se inventa ningún PID propietario de BYD.
+
+### A4 · Neumáticos solo con datos reales
+- La fila de presiones y el botón «Neumáticos» de la pantalla de conducción se
+  ocultan si no hay presión real por OBD (conectado y no demo). El resto de
+  botones ocupa el hueco; la escena no cambia en nada más.
+
+### A5 · Marchas simuladas eliminadas
+- Fuera el indicador P/R/N/D que encendía D por velocidad: no hay dato real.
+
+### A6 · Repostajes → Cargas (EV)
+- En eléctrico la pantalla es «Cargas»: kWh, €/kWh, tipo (Casa AC / Público AC /
+  Rápida DC) y odómetro; resumen con coste del mes, total y kWh/100 km entre
+  cargas con odómetro.
+- Formato nuevo aditivo con prefijo `E;`; los registros antiguos de litros se
+  conservan intactos y se muestran como «Histórico de combustible». En modo
+  combustión la pantalla funciona exactamente como antes.
+
+### A7 · Consumo del viaje
+- Panel Viaje: «Consumo: X Wh/km · Últ. 5 km: Y Wh/km» (n/d sin batería).
+- Los viajes guardados añaden SOC inicio/fin (campos 7–8, aditivos; -1 = n/d) y
+  el Historial muestra «· X Wh/km» en los viajes nuevos. Viajes antiguos intactos.
+
+### A8 · Demo siempre visible
+- Chip «⚠ OBD · DEMO» en color de aviso; aviso también en la pantalla OBD.
+  Los datos de demo nunca alimentan batería/autonomía ni neumáticos.
+
+### Verificación offline (criterios de aceptación del encargo)
+- EV sin OBD: sin widgets/gauges térmicos, presiones ocultas, batería "-- %",
+  autonomía "--" (nada de "-- bar" ni datos inventados).
+- Ancla + capacidad + consumo → número de autonomía en km (o mi).
+- Preferencias nuevas cargan con valores por defecto seguros; ninguna clave
+  existente cambia de nombre ni de formato.
+
+## Sprites (incluido en v81, aprobado por el usuario)
+
+### Sprite de la carroza oblicua — eliminar halo blanco de recorte
+- Afecta a `carroza_oblicua_parada.webp` y a los 6 fotogramas
+  `carroza_oblicua_galope_0..5.webp` (tema Drácula original).
+- Problema: el recorte original arrastraba un borde blanco (matte) alrededor de
+  patas, cascos, cola y contorno; se veía como un filo blanco sobre el fondo.
+- Solución: descontaminación de borde en `herramientas/limpiar_borde_carroza.py`
+  (varias pasadas hasta dejar el contorno limpio):
+  1. Deshace la mezcla con blanco en píxeles semitransparentes.
+  2. Oscurece hebras/bordes neutros claros cercanos al fondo (cola, patas,
+     contorno) para eliminar el filo blanco sin borrar riendas/tirantes.
+  3. Elimina la última línea opaca clara del contorno (retoque mínimo de alpha
+     en el borde, sin cambiar la silueta global ni las dimensiones).
+- No toca `carroza_trasera_transparente.webp` (Drácula II, aprobado).
+- Originales respaldados en `nebulosa_src/sprites_oblicuos_originales/`.
+- Verificación offline: píxeles brillantes (>150) en el anillo de borde:
+  parada 2731 → 12; galope_0 3721 → 8. WebP sin pérdida.
+- Vistas previas en `conceptos/carroza_borde_antes_despues.png`,
+  `conceptos/carroza_limpia_detalle_patas.png` y `conceptos/carroza_limpia_sola.png`.
+- Estado: **aplicado al fuente, pendiente de compilar** con el próximo lote.

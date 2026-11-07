@@ -1,0 +1,67 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Firma: las credenciales se leen de `keystore.properties` (NO se sube a git).
+// Si no existe (p. ej. un clon limpio del repo), el release se genera sin firmar
+// y cada quien debe aportar su propio keystore. Ver keystore.properties.example.
+def keystorePropsFile = rootProject.file("keystore.properties")
+def keystoreProps = new Properties()
+def hayKeystore = keystorePropsFile.exists()
+if (hayKeystore) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
+
+android {
+    namespace 'com.nebulosa.carlauncher'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.nebulosa.carlauncher"
+        minSdk 24
+        targetSdk 34
+        versionCode 84
+        versionName "3.7.42-gps22"
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+
+    signingConfigs {
+        if (hayKeystore) {
+            release {
+                // Keystore NUEVO generado el 6-nov-2026 (el original de gps20 no se conservó).
+                // GUARDAR el .keystore: sin él no se pueden publicar actualizaciones encima.
+                storeFile file(keystoreProps['storeFile'])
+                storePassword keystoreProps['storePassword']
+                keyAlias keystoreProps['keyAlias']
+                keyPassword keystoreProps['keyPassword']
+                // El APK original gps20 estaba firmado v2+v3 (no v1). Igualamos.
+                enableV1Signing false
+                enableV2Signing true
+                enableV3Signing true
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (hayKeystore) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+}
+
+dependencies {
+    // Sin dependencias externas: la app solo usa el SDK de Android
+    // (org.json viene incluido en la plataforma).
+}

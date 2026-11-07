@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="vertical"
+    android:background="@drawable/bg_nebula"
+    android:padding="14dp"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <LinearLayout
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+        <Button
+            android:id="@+id/btn_volver_v"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minWidth="88dp"
+            android:text="← Inicio"/>
+        <TextView
+            android:textSize="19sp"
+            android:textStyle="bold"
+            android:textColor="@color/texto"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:text="Historial de viajes"
+            android:layout_weight="1"
+            android:layout_marginStart="12dp"/>
+    </LinearLayout>
+    <TextView
+        android:textSize="15sp"
+        android:textColor="@color/texto"
+        android:id="@+id/resumen_viajes"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:text="—"
+        style="@style/Carta"/>
+    <ListView
+        android:id="@+id/lista_viajes"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="8dp"
+        android:layout_weight="1"/>
+</LinearLayout>

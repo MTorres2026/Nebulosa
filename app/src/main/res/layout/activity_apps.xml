@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="vertical"
+    android:background="@drawable/bg_nebula"
+    android:padding="14dp"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <LinearLayout
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+        <Button
+            android:id="@+id/btnVolver"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minWidth="88dp"
+            android:text="← Inicio"/>
+        <EditText
+            android:textSize="18sp"
+            android:textColor="@color/texto"
+            android:textColorHint="@color/texto_secundario"
+            android:id="@+id/buscador"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:hint="Buscar app…"
+            android:singleLine="true"
+            android:layout_weight="1"
+            android:inputType="text"
+            android:imeOptions="actionSearch"
+            android:layout_marginStart="12dp"/>
+    </LinearLayout>
+    <GridView
+        android:gravity="center"
+        android:id="@+id/gridApps"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="10dp"
+        android:horizontalSpacing="10dp"
+        android:verticalSpacing="10dp"
+        android:columnWidth="132dp"
+        android:numColumns="auto_fit"
+        android:layout_weight="1"/>
+</LinearLayout>
