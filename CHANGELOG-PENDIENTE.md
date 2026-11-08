@@ -1,3 +1,20 @@
+# Lote v95 (versionCode 95) — PENDIENTE DE PROBAR EN EL COCHE
+
+## v95 · El panel flotante se recoloca al girar la pantalla
+Reporte del usuario (v94): *«al darle a la última opción, en el teléfono se pone
+en vertical, no se cambia, y se ve en una posición rara; creo que era por estar
+en vertical en vez de horizontal»*.
+
+- **Ancho recalculado con la pantalla actual**: el panel flotante se creaba con
+  el ancho de la pantalla en ese instante y una ventana flotante **no** se
+  redimensiona sola. Ahora `ajustarAnchoFlotante()` lee el tamaño real de la
+  pantalla (`getCurrentWindowMetrics` en Android 11+ y `getRealMetrics` antes) y
+  recoloca la columna con `updateViewLayout` si cambia; se llama en cada refresco
+  (700 ms) y en `onConfigurationChanged`.
+- En vertical usa el **46 %** del ancho y en horizontal el **38 %**, con tope de
+  560 dp, así en el teléfono en vertical entra todo.
+- El contenido del panel va dentro de un **ScrollView**: si la pantalla es baja
+  (o hay mucho texto de maniobra) se puede desplazar y no se cortan los botones.
 # Lote v94 (versionCode 94) — PENDIENTE DE PROBAR EN EL COCHE
 
 ## v94 · Menú de Mapas claro y «al lado» sin callejones sin salida

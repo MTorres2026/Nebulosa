@@ -6,6 +6,7 @@ import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
@@ -26,6 +27,7 @@ import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import java.text.SimpleDateFormat;
@@ -70,7 +72,8 @@ public class NavegacionGeneralActivity extends Activity {
     private boolean flotante;
     private boolean gpsFlotanteLanzado;
     private boolean flotanteVisible;
-    private LinearLayout panelFlotante;
+    private ScrollView panelFlotante;
+    private int anchoFlotanteAplicado;
     private TextView flotDestino;
     private TextView flotDist;
     private TextView flotInstr;
@@ -151,9 +154,22 @@ public class NavegacionGeneralActivity extends Activity {
                 return;
             }
             if (panelFlotante == null) {
-                panelFlotante = construirPanelFlotante();
+                ScrollView marco = new ScrollView(this);
+                marco.setFillViewport(true);
+                marco.setBackgroundColor(0xF20E1620);
+                marco.addView(construirPanelFlotante(),
+                        new ScrollView.LayoutParams(ScrollView.LayoutParams.MATCH_PARENT,
+                                ScrollView.LayoutParams.WRAP_CONTENT));
+                panelFlotante = marco;
             }
-            int ancho = (int) (getResources().getDisplayMetrics().widthPixels * 0.36f);
+            /* v95: el ancho se calcula con la pantalla actual (no con la de
+               cuando se creó el panel) y se acota en dp, para que al girar el
+               teléfono o al abrir el GPS en vertical la columna no quede
+               descuadrada. */
+            int anchoPantalla = getResources().getDisplayMetrics().widthPixels;
+            int altoPantalla = getResources().getDisplayMetrics().heightPixels;
+            float fraccion = anchoPantalla < altoPantalla ? 0.46f : 0.38f;
+            int ancho = Math.min((int) (anchoPantalla * fraccion), Math.round(560.0f * getResources().getDisplayMetrics().density));
             int tipo = Build.VERSION.SDK_INT >= 26
                     ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                     : WindowManager.LayoutParams.TYPE_PHONE;
@@ -169,11 +185,57 @@ public class NavegacionGeneralActivity extends Activity {
             lp.x = 0;
             lp.y = 0;
             gestor.addView(panelFlotante, lp);
+            anchoFlotanteAplicado = ancho;
             flotanteVisible = true;
             volcarFlotante();
         } catch (Throwable t) {
             flotanteVisible = false;
             Toast.makeText(this, "No se pudo mostrar el panel flotante", 1).show();
+        }
+    }
+
+    /* v95: la ventana flotante conserva el tamaño con el que se creó. Como el
+       GPS real puede ponerse en vertical (en el teléfono), se recalcula el ancho
+       con la pantalla de ahora y se recoloca sin parpadeo. */
+    private void ajustarAnchoFlotante() {
+        if (!flotanteVisible || panelFlotante == null) {
+            return;
+        }
+        try {
+            WindowManager gestor = (WindowManager) getSystemService(WINDOW_SERVICE);
+            if (gestor == null) {
+                return;
+            }
+            int anchoPantalla;
+            int altoPantalla;
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.view.WindowMetrics metricas = gestor.getCurrentWindowMetrics();
+                anchoPantalla = metricas.getBounds().width();
+                altoPantalla = metricas.getBounds().height();
+            } else {
+                android.util.DisplayMetrics dm = new android.util.DisplayMetrics();
+                gestor.getDefaultDisplay().getRealMetrics(dm);
+                anchoPantalla = dm.widthPixels;
+                altoPantalla = dm.heightPixels;
+            }
+            float fraccion = anchoPantalla < altoPantalla ? 0.46f : 0.38f;
+            int ancho = Math.min((int) (anchoPantalla * fraccion),
+                    Math.round(560.0f * getResources().getDisplayMetrics().density));
+            if (Math.abs(ancho - anchoFlotanteAplicado) <= Math.max(4, anchoFlotanteAplicado / 50)) {
+                return;
+            }
+            ViewGroup.LayoutParams actuales = panelFlotante.getLayoutParams();
+            if (actuales instanceof WindowManager.LayoutParams) {
+                WindowManager.LayoutParams lp = (WindowManager.LayoutParams) actuales;
+                lp.width = ancho;
+                lp.height = WindowManager.LayoutParams.MATCH_PARENT;
+                lp.gravity = Gravity.START | Gravity.TOP;
+                lp.x = 0;
+                lp.y = 0;
+                gestor.updateViewLayout(panelFlotante, lp);
+                anchoFlotanteAplicado = ancho;
+            }
+        } catch (Throwable unused) {
         }
     }
 
@@ -207,7 +269,7 @@ public class NavegacionGeneralActivity extends Activity {
         int acento = Tema.colorAcento(this);
         LinearLayout raiz = new LinearLayout(this);
         raiz.setOrientation(LinearLayout.VERTICAL);
-        raiz.setBackgroundColor(0xF20E1620);
+        raiz.setBackgroundColor(0x00000000);
         int pad = Math.round(12.0f * densidad);
         raiz.setPadding(pad, pad, pad, pad);
 
@@ -279,6 +341,7 @@ public class NavegacionGeneralActivity extends Activity {
         if (!flotanteVisible) {
             return;
         }
+        ajustarAnchoFlotante();
         try {
             if (flotDestino != null && txtDestino != null) {
                 flotDestino.setText(txtDestino.getText());
@@ -791,6 +854,17 @@ public class NavegacionGeneralActivity extends Activity {
         } catch (Throwable unused) {
         }
         finish();
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration nueva) {
+        super.onConfigurationChanged(nueva);
+        /* v95: al cambiar de orientación las ventanas flotantes conservan el
+           tamaño anterior: se rehace el panel con las medidas nuevas. */
+        if (flotante && flotanteVisible) {
+            quitarPanelFlotante();
+            crearPanelFlotante();
+        }
     }
 
     @Override
