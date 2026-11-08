@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- ID presente en el R original del APK; jadx no lo exportó.
+         Lo usa Principal3718.actualizarSplit (findViewById). -->
+    <item name="tarjeta_split_principal" type="id"/>
+
     <!-- v107: HUD del mapa 3D (velocidad, límite y radar) -->
     <item name="hud_mapa_nav" type="id"/>
     <item name="hud_velocidad" type="id"/>
