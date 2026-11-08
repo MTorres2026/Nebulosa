@@ -655,12 +655,8 @@ public class MainActivity extends Activity {
                 MainActivity.this.m63lambda$onCreate$8$comnebulosacarlauncherMainActivity(view);
             }
         });
-        findViewById(R.id.chip_ajustes).setOnClickListener(new View.OnClickListener() { // from class: com.nebulosa.carlauncher.MainActivity.13
-            @Override // android.view.View.OnClickListener
-            public final void onClick(View view) {
-                MainActivity.this.m64lambda$onCreate$9$comnebulosacarlauncherMainActivity(view);
-            }
-        });
+        /* v110: el chip «Ajustes» se quitó de la fila (el usuario quiere el del
+           dock); el acceso queda solo en el dock de abajo. */
         findViewById(R.id.pag_antes).setOnClickListener(new View.OnClickListener() { // from class: com.nebulosa.carlauncher.MainActivity.14
             @Override // android.view.View.OnClickListener
             public final void onClick(View view) {

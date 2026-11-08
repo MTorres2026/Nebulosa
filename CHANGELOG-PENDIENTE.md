@@ -1,21 +1,15 @@
-# Por arreglar (anotado por el usuario, 08/11)
+# Lote v110 (versionCode 110) — PENDIENTE DE PROBAR
 
-## Ajustes repetido en la pantalla de inicio
-El usuario: *«El botón de ajustes está repetido en la pantalla inicial»*.
+## v110 · Un solo botón de Ajustes (se queda el del dock)
+El usuario: *«El botón de ajustes está repetido en la pantalla inicial»* y después
+*«Que se quede el dock de abajo del todo»*.
 
-Causa localizada: hay **dos** entradas a los ajustes.
-1. `chip_ajustes` («Ajustes») en la fila de chips del layout
-   (`activity_main.xml`, junto a *Vehículo* y *3D OFF*).
-2. Botón «Ajustes» del dock, creado en código
-   (`MainActivity.crearDock`, `anadirBotonDock(..., "Ajustes", ...)`, junto a
-   *OBD*, *Viajes*, *Noche*, *Split*).
-
-Arreglo (elegir uno, no compilado todavía):
-- **A)** quitar el del dock y dejar el chip (el chip está más a la vista).
-- **B)** quitar el chip y dejar el del dock (la fila de chips se acorta).
-
-No se toca nada más: los demás botones (Vehículo, 3D, OBD, Viajes, Noche, Split)
-no están repetidos.
+- Se quita el chip **«Ajustes»** de la fila de chips del layout (junto a *Vehículo*
+  y *3D OFF*) y también su enganche en `MainActivity`, que si no se quedaba con un
+  `findViewById` a null.
+- El acceso a Ajustes queda solo en el **dock de abajo**, junto a *OBD*, *Viajes*,
+  *Noche* y *Split*.
+- La fila de arriba se acorta y gana sitio. Nada más cambia.
 
 # Lote v109 (versionCode 109) — PENDIENTE DE PROBAR
 
