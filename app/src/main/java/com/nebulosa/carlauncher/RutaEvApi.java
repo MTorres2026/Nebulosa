@@ -94,6 +94,55 @@ public final class RutaEvApi {
         return salida;
     }
 
+    /* v114: «¿dónde estoy?». Dirección legible del punto exacto del GPS. */
+    public static String direccion(double lat, double lon) throws Exception {
+        if (!Double.isFinite(lat) || !Double.isFinite(lon)) {
+            return "";
+        }
+        JSONArray features = getJson("https://photon.komoot.io/reverse?lat=" + num(lat)
+                + "&lon=" + num(lon) + "&limit=1&lang=es", 12000).optJSONArray("features");
+        if (features == null || features.length() == 0) {
+            return "";
+        }
+        JSONObject propiedades = features.optJSONObject(0) == null ? null
+                : features.optJSONObject(0).optJSONObject("properties");
+        if (propiedades == null) {
+            return "";
+        }
+        String nombre = propiedades.optString("name", "");
+        String calle = propiedades.optString("street", "");
+        String numero = propiedades.optString("housenumber", "");
+        String ciudad = propiedades.optString("city", "");
+        String municipio = propiedades.optString("district", "");
+        String provincia = propiedades.optString("state", "");
+        String postal = propiedades.optString("postcode", "");
+        StringBuilder linea = new StringBuilder();
+        if (nombre != null && !nombre.isEmpty() && (calle == null || calle.isEmpty())) {
+            linea.append(nombre);
+        } else if (calle != null && !calle.isEmpty()) {
+            linea.append(calle);
+            if (numero != null && !numero.isEmpty()) {
+                linea.append(' ').append(numero);
+            }
+        }
+        StringBuilder resto = new StringBuilder();
+        String poblacion = ciudad != null && !ciudad.isEmpty() ? ciudad
+                : (municipio != null && !municipio.isEmpty() ? municipio : provincia);
+        if (poblacion != null && !poblacion.isEmpty() && !poblacion.equalsIgnoreCase(linea.toString())) {
+            if (postal != null && !postal.isEmpty()) {
+                resto.append(postal).append(' ');
+            }
+            resto.append(poblacion);
+        }
+        if (linea.length() == 0) {
+            return resto.toString();
+        }
+        if (resto.length() == 0) {
+            return linea.toString();
+        }
+        return linea + ", " + resto;
+    }
+
     /** Photon: una sola consulta por etiqueta de OSM, muy estable. */
     private static List<PuntoCercano> cercanosPhoton(double lat, double lon, String tipo, int radioM) throws Exception {
         List<PuntoCercano> salida = new ArrayList<PuntoCercano>();

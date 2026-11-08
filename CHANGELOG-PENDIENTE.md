@@ -1,3 +1,21 @@
+# Lote v114 (versionCode 114) — PENDIENTE DE PROBAR
+
+## v114 · Botón «Dónde estoy» (posición real, no una ciudad supuesta)
+El usuario: *«¿no sería conveniente un botón de localización de dónde estoy, y no dar
+por hecho que estoy en una ciudad… el GPS que calcula dónde estoy en el punto exacto
+para salir de ruta?»*.
+
+- Botón **«Dónde estoy»** en la fila del mapa 3D (se queda azul mientras está abierto).
+- Ficha con: **coordenadas** a 6 decimales, **precisión ±X m**, velocidad y altitud,
+  **dirección legible** (calle y número, código postal y ciudad) sacada de Photon en
+  español, y el aviso de que la ruta se calcula **desde ese punto del GPS**, no desde
+  una ciudad.
+- Si aún no hay fix: lo dice claro («todavía no tengo posición del GPS»), en vez de
+  inventarse un sitio.
+- Se actualiza sola al moverte (más de 15 m) o cada 4 s, sin parpadear, y la
+  dirección se vuelve a pedir solo si te alejas más de 40 m.
+- `RutaEvApi.direccion(lat, lon)`: Photon `/reverse?limit=1&lang=es`.
+
 # Lote v113 (versionCode 113) — PENDIENTE DE PROBAR
 
 ## v113 · Las señales se ven en el mapa (iconos) y salen solas al conducir

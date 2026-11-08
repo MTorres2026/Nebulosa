@@ -129,6 +129,7 @@ final class AyudasConduccion {
         for (String[] tipo : TIPOS) {
             filaBotones.addView(pastilla(tipo[1], tipo[0]));
         }
+        filaBotones.addView(pastilla("Dónde estoy", "donde"));
         filaBotones.addView(pastilla("Radar aquí", "aqui"));
         senalesAuto = actividad.getSharedPreferences("nav_ayudas", Context.MODE_PRIVATE)
                 .getBoolean("senales_auto", true);
@@ -173,6 +174,8 @@ final class AyudasConduccion {
             public void onClick(View v) {
                 if ("aqui".equals(tipo)) {
                     guardarRadarAqui();
+                } else if ("donde".equals(tipo)) {
+                    alternarDondeEstoy();
                 } else {
                     alternar(tipo);
                 }
@@ -224,6 +227,7 @@ final class AyudasConduccion {
     }
 
     private void apagar() {
+        dondeAbierto = false;
         String anterior = tipoActivo;
         tipoActivo = "";
         ultimos = new ArrayList<RutaEvApi.PuntoCercano>();
@@ -248,6 +252,9 @@ final class AyudasConduccion {
                     encendido = tipo[0].equals(tipoActivo);
                 }
             }
+            if (texto.startsWith("Dónde")) {
+                encendido = dondeAbierto;
+            }
             if (encendido) {
                 boton.setBackground(redondo(0xFF2F6FD0, 0xFF4FC3F7));
                 boton.setTextColor(0xFFFFFFFF);
@@ -269,6 +276,138 @@ final class AyudasConduccion {
             // sin GPS
         }
         return null;
+    }
+
+    /* v114: «¿dónde estoy?». Enseña el punto exacto del GPS, su precisión y la
+       dirección, para no dar por hecho que estás en el centro de una ciudad. */
+    private boolean dondeAbierto;
+    private double dondePintadoLat = Double.NaN;
+    private double dondePintadoLon = Double.NaN;
+    private long dondePintadoMs;
+    private double dondeLat = Double.NaN;
+    private double dondeLon = Double.NaN;
+    private String dondeDireccion = "";
+    private boolean dondeConsultando;
+
+    private void alternarDondeEstoy() {
+        if (dondeAbierto) {
+            dondeAbierto = false;
+            panel.setVisibility(View.GONE);
+            pintarBotones();
+            return;
+        }
+        apagar();
+        dondeAbierto = true;
+        pintarBotones();
+        pintarDondeEstoy();
+    }
+
+    private void pintarDondeEstoy() {
+        Location aqui = ubicacion();
+        panelLista.removeAllViews();
+        panel.setVisibility(View.VISIBLE);
+        if (aqui == null) {
+            panelTitulo.setText("Todavía no tengo posición del GPS");
+            textoPanel("Espera unos segundos. Si sigue así, mira que el GPS esté encendido "
+                    + "y con vista al cielo (debajo de un parking no hay señal).", 0xFF9FB0C4);
+            return;
+        }
+        panelTitulo.setText("Estás aquí");
+        textoPanel(String.format(java.util.Locale.US, "%.6f, %.6f",
+                aqui.getLatitude(), aqui.getLongitude()), 0xFFF2F5F8);
+        StringBuilder detalles = new StringBuilder();
+        if (aqui.hasAccuracy()) {
+            detalles.append("Precisión ±").append(Math.round(aqui.getAccuracy())).append(" m");
+        }
+        if (aqui.hasSpeed()) {
+            if (detalles.length() > 0) {
+                detalles.append(" · ");
+            }
+            detalles.append(Math.round(aqui.getSpeed() * 3.6f)).append(" km/h");
+        }
+        if (aqui.hasAltitude()) {
+            if (detalles.length() > 0) {
+                detalles.append(" · ");
+            }
+            detalles.append(Math.round(aqui.getAltitude())).append(" m de altitud");
+        }
+        if (detalles.length() > 0) {
+            textoPanel(detalles.toString(), 0xFF9FB0C4);
+        }
+        if (dondeDireccion == null || dondeDireccion.length() == 0) {
+            textoPanel("Buscando la calle…", 0xFF9FB0C4);
+        } else {
+            textoPanel(dondeDireccion, 0xFF4FC3F7);
+        }
+        textoPanel("La ruta siempre se calcula desde este punto del GPS, no desde "
+                + "una ciudad supuesta.", 0xFF9FB0C4);
+        pedirDireccion(aqui);
+    }
+
+    private void pedirDireccion(Location aqui) {
+        if (dondeConsultando) {
+            return;
+        }
+        boolean mismoSitio = !Double.isNaN(dondeLat)
+                && (float) RutaEvApi.distanciaMetros(dondeLat, dondeLon,
+                aqui.getLatitude(), aqui.getLongitude()) < 40.0f;
+        if (mismoSitio && dondeDireccion != null && dondeDireccion.length() > 0) {
+            return;
+        }
+        dondeConsultando = true;
+        final double lat = aqui.getLatitude();
+        final double lon = aqui.getLongitude();
+        hilo.execute(new Runnable() {
+            @Override
+            public void run() {
+                String direccion = "";
+                try {
+                    direccion = RutaEvApi.direccion(lat, lon);
+                } catch (Exception ignorada) {
+                    // sin red: se queda lo que hubiera
+                }
+                final String resultado = direccion;
+                manejador.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        dondeConsultando = false;
+                        if (resultado == null || resultado.length() == 0) {
+                            return;
+                        }
+                        dondeLat = lat;
+                        dondeLon = lon;
+                        dondeDireccion = resultado;
+                        if (dondeAbierto) {
+                            pintarDondeEstoySinPedir();
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    /** Repinta la ficha con la dirección ya sabida (sin volver a pedirla). */
+    private void pintarDondeEstoySinPedir() {
+        Location aqui = ubicacion();
+        if (aqui == null) {
+            return;
+        }
+        panelLista.removeAllViews();
+        panelTitulo.setText("Estás aquí");
+        textoPanel(String.format(java.util.Locale.US, "%.6f, %.6f",
+                aqui.getLatitude(), aqui.getLongitude()), 0xFFF2F5F8);
+        textoPanel(dondeDireccion, 0xFF4FC3F7);
+        textoPanel("La ruta siempre se calcula desde este punto del GPS, no desde "
+                + "una ciudad supuesta.", 0xFF9FB0C4);
+    }
+
+    private void textoPanel(String texto, int color) {
+        TextView vista = new TextView(actividad);
+        vista.setText(texto);
+        vista.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        vista.setTextColor(color);
+        vista.setPadding(0, dp(3), 0, dp(3));
+        panelLista.addView(vista);
     }
 
     /** Mantener pulsado «Señales»: se pintan solas mientras conduces, o no. */
@@ -334,6 +473,18 @@ final class AyudasConduccion {
             autoSenales(aqui);
         } catch (Throwable ignorado) {
             // nada
+        }
+        if (dondeAbierto) {
+            /* se repinta solo si te has movido o cada 4 s: así no parpadea */
+            boolean movido = Double.isNaN(dondePintadoLat)
+                    || (float) RutaEvApi.distanciaMetros(dondePintadoLat, dondePintadoLon,
+                    aqui.getLatitude(), aqui.getLongitude()) > 15.0f;
+            if (movido || System.currentTimeMillis() - dondePintadoMs > 4000L) {
+                dondePintadoLat = aqui.getLatitude();
+                dondePintadoLon = aqui.getLongitude();
+                dondePintadoMs = System.currentTimeMillis();
+                pintarDondeEstoy();
+            }
         }
         if (tipoActivo.length() == 0) {
             return;

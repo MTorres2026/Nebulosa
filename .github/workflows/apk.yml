@@ -11,8 +11,8 @@ permissions:
   contents: write
 
 env:
-  APK_NAME: Nebulosa-v113-senales.apk
-  RELEASE_TAG: v113
+  APK_NAME: Nebulosa-v114-aqui.apk
+  RELEASE_TAG: v114
 
 jobs:
   apk:
@@ -123,11 +123,11 @@ jobs:
         run: |
           gh release view "$RELEASE_TAG" >/dev/null 2>&1 || gh release create "$RELEASE_TAG" \
             --target "$GITHUB_SHA" \
-            --title "Nebulosa $RELEASE_TAG · 3.7.53-senales" \
-            --notes "Las señales se ven en el mapa: iconos dibujados (STOP, ceda, semáforo, badén), radares, cargadores, gasolineras y aparcamientos con su icono en lugar de un punto. Las señales aparecen solas mientras conduces (500 m, se refrescan cada 400 m recorridos); mantener pulsado el botón Señales las activa o desactiva.
+            --title "Nebulosa $RELEASE_TAG · 3.7.54-aqui" \
+            --notes "Botón Dónde estoy en el mapa 3D: coordenadas exactas, precisión en metros, altitud y velocidad, y la dirección (calle, número y ciudad) del punto del GPS, para no dar por hecho que estás en el centro de una ciudad. Recuerda que la ruta se calcula siempre desde ese punto real.
 
-          versionCode 113 · versionName 3.7.53-senales · minSdk 24 · target 34
-          Firma estable de Nebulosa: se instala encima de la v112 sin desinstalar."
+          versionCode 114 · versionName 3.7.54-aqui · minSdk 24 · target 34
+          Firma estable de Nebulosa: se instala encima de la v113 sin desinstalar."
           gh release upload "$RELEASE_TAG" "out/${{ env.APK_NAME }}" --clobber
 
       # Además se publica como etiqueta git: así el APK se puede traer por git
@@ -138,6 +138,6 @@ jobs:
           git config user.email "ci@nebulosa.local"
           cp "out/${{ env.APK_NAME }}" "./$APK_NAME"
           git add -f "$APK_NAME"
-          git commit -qm "APK v113 (artefacto de compilacion)"
+          git commit -qm "APK v114 (artefacto de compilacion)"
           git tag -f "apk-$RELEASE_TAG"
           git push -f origin "refs/tags/apk-$RELEASE_TAG"
