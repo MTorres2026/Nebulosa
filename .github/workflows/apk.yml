@@ -3,6 +3,8 @@ name: Compilar APK
 # Compila el APK a petición (Actions → Compilar APK → Run workflow) y lo deja
 # como artefacto descargable y en la etiqueta `apk-vNN`.
 on:
+  push:
+    branches: [ arena/203e4db6-nebulosa ]
   workflow_dispatch:
 
 permissions:
