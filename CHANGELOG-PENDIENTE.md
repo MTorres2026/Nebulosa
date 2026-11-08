@@ -1,3 +1,29 @@
+# Lote v94 (versionCode 94) — PENDIENTE DE PROBAR EN EL COCHE
+
+## v94 · Menú de Mapas claro y «al lado» sin callejones sin salida
+Reporte del usuario (v93): *«Al darle a la opción del navegador (Waze y todo
+eso), lo primero que aparece es el navegador completo, la pantalla completa, no
+la pantalla dividida»*.
+
+- **Menú nuevo, 3 opciones en orden de utilidad**:
+  1. **Mapa 3D de Nebulosa + instrucciones** (`nav_mapas_modo = 2`).
+  2. **GPS real del coche (Waze, Maps, BYD…) al lado** (`nav_mapas_modo = 3`).
+  3. **GPS a pantalla completa** (`nav_mapas_modo = 1`).
+  Debajo, «Elegir la app de GPS del coche…» y «Recordar elección».
+- **La opción 2 ya no se queda en «GPS a pantalla completa»**: primero pide a
+  Android la **pantalla dividida real** (panel como ventana primaria);
+  - si la concede → el GPS del coche entra en la otra mitad;
+  - si no → el panel **no pregunta nada**: se pasa solo al modo flotante, abre
+    el GPS del coche a pantalla completa y deja el panel como **columna fija de
+    la izquierda** (fondo opaco, ya no es una tarjeta translúcida).
+- **Arreglado un resto de la v90**: el diálogo de respaldo aún llamaba a
+  `abrirGpsEmbebido()` (ActivityView, que no existe en el SDK público) y podía
+  dejar la pantalla sin hacer nada. Ahora ese camino está eliminado y, si el
+  panel flotante falla, se ofrece abrir el GPS, reintentar el panel o volver al
+  mapa 3D.
+- La nota del permiso «Mostrar sobre otras apps» se muestra solo cuando hace
+  falta.
+
 # Lote v93 (versionCode 93) — PENDIENTE DE PROBAR EN EL COCHE
 
 ## v93 · Ruta visible, cámara más cerca y elegir el GPS del coche

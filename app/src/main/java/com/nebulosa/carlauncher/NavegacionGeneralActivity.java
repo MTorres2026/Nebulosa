@@ -207,7 +207,7 @@ public class NavegacionGeneralActivity extends Activity {
         int acento = Tema.colorAcento(this);
         LinearLayout raiz = new LinearLayout(this);
         raiz.setOrientation(LinearLayout.VERTICAL);
-        raiz.setBackgroundResource(R.drawable.card);
+        raiz.setBackgroundColor(0xF20E1620);
         int pad = Math.round(12.0f * densidad);
         raiz.setPadding(pad, pad, pad, pad);
 
@@ -726,64 +726,62 @@ public class NavegacionGeneralActivity extends Activity {
                                 "No se pudo abrir el GPS al lado", 1).show();
                     }
                 } else {
-                    ofrecerAlternativas();
+                    /* v94: sin pantalla dividida no se pregunta nada: se abre el
+                       GPS del coche a pantalla completa con el panel encima. */
+                    Toast.makeText(NavegacionGeneralActivity.this,
+                            "Este equipo no parte la pantalla: abro el GPS con el panel encima", 1).show();
+                    abrirPanelFlotante();
                 }
             }
         }, 800L);
     }
 
+    /* v94: panel flotante = la misma pantalla, pero solo el panel, encima del
+       GPS real que se abre a pantalla completa. */
+    private void abrirPanelFlotante() {
+        try {
+            Intent intent = new Intent(this, NavegacionGeneralActivity.class);
+            intent.putExtra("flotante", true);
+            startActivity(intent);
+        } catch (Throwable t) {
+            ofrecerAlternativas();
+            return;
+        }
+        finish();
+    }
+
+    /* Solo si lo anterior falla: opciones sencillas, sin tecnicismos. */
     private void ofrecerAlternativas() {
         final String nombre = SplitGps.nombreGps(this);
-        final boolean puedeEmbeber = Build.VERSION.SDK_INT >= 30;
-        String[] opciones;
-        if (puedeEmbeber) {
-            opciones = new String[]{
-                    "Abrir " + nombre + " a pantalla completa",
-                    "Probar " + nombre + " dentro de Nebulosa (experimental)",
-                    "Volver al mapa propio de Nebulosa",
-                    "Seguir solo con las instrucciones"
-            };
-        } else {
-            opciones = new String[]{
-                    "Abrir " + nombre + " a pantalla completa",
-                    "Volver al mapa propio de Nebulosa",
-                    "Seguir solo con las instrucciones"
-            };
-        }
+        String[] opciones = new String[]{
+                "Abrir " + nombre + " a pantalla completa",
+                "Intentar el panel flotante otra vez",
+                "Volver al mapa 3D de Nebulosa"
+        };
         new AlertDialog.Builder(this)
-                .setTitle("Este equipo no abre dos ventanas")
-                .setMessage("Android no ha dejado \u00ab" + nombre + "\u00bb al lado del panel."
-                        + (puedeEmbeber ? "\n\nPuedo intentar meterlo dentro de Nebulosa (experimental): si se ve en negro, usa la primera opción." : ""))
+                .setTitle("No se puede abrir el panel")
+                .setMessage("No he podido poner el panel encima de " + nombre
+                        + ". Comprueba en Ajustes, Apps, Nebulosa que esta activado"
+                        + " «Mostrar sobre otras apps».")
                 .setItems(opciones, new android.content.DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(android.content.DialogInterface dialogInterface, int i) {
-                        int completo = 0;
-                        int embebido = puedeEmbeber ? 1 : -1;
-                        int propio = puedeEmbeber ? 2 : 1;
-                        if (i == completo) {
+                        if (i == 0) {
                             abrirMapasExterno();
-                        } else if (i == embebido) {
-                            abrirGpsEmbebido();
-                        } else if (i == propio) {
+                        } else if (i == 1) {
+                            try {
+                                startActivity(new Intent(NavegacionGeneralActivity.this, NavegacionGeneralActivity.class)
+                                        .putExtra("flotante", true));
+                                finish();
+                            } catch (Throwable unused) {
+                            }
+                        } else if (i == 2) {
                             abrirMapaPropio();
                         }
                     }
                 })
                 .setNegativeButton("Cerrar", null)
                 .show();
-    }
-
-    /* Misma pantalla, pero con la app de mapas dentro del panel derecho. */
-    private void abrirGpsEmbebido() {
-        try {
-            Intent intent = new Intent(this, NavegacionGeneralActivity.class);
-            intent.putExtra("gps_embebido", true);
-            startActivity(intent);
-        } catch (Throwable t) {
-            Toast.makeText(this, "No se pudo abrir el GPS dentro de Nebulosa", 1).show();
-            return;
-        }
-        finish();
     }
 
     /* Vuelve a la vista dividida de Nebulosa con su mapa propio. */

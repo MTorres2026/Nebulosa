@@ -2759,56 +2759,51 @@ public class MainActivity extends Activity {
             return;
         }
         if (modo == 4) {
-            abrirGpsRealDividido();
+            abrirGpsConPanel();
             return;
         }
         LinearLayout raiz = new LinearLayout(this);
         raiz.setOrientation(LinearLayout.VERTICAL);
         int pad = dp(18);
         raiz.setPadding(pad, pad, pad, pad);
-        android.widget.Button completo = new android.widget.Button(this);
-        completo.setText("GPS pantalla completa");
-        completo.setTextSize(18.0f);
+        /* v94: el orden importa. Primero la vista con el mapa 3D de Nebulosa;
+           después el GPS real del coche; y al final el GPS solo. */
+        android.widget.Button propio = new android.widget.Button(this);
+        propio.setText("1 · Mapa 3D de Nebulosa + instrucciones");
+        propio.setTextSize(18.0f);
         android.widget.Button real = new android.widget.Button(this);
-        real.setText("GPS real (Waze, Maps…) + panel de Nebulosa encima");
+        real.setText("2 · GPS real del coche (Waze, Maps, BYD…) al lado");
         real.setTextSize(18.0f);
+        android.widget.Button completo = new android.widget.Button(this);
+        completo.setText("3 · GPS a pantalla completa");
+        completo.setTextSize(18.0f);
         android.widget.Button elegir = new android.widget.Button(this);
         elegir.setText("Elegir la app de GPS del coche…");
-        elegir.setTextSize(18.0f);
-        android.widget.Button alLado = new android.widget.Button(this);
-        alLado.setText("GPS real al lado (pantalla dividida de Android)");
-        alLado.setTextSize(18.0f);
-        android.widget.Button dividido = new android.widget.Button(this);
-        dividido.setText("Mapa 3D de Nebulosa + instrucciones");
-        dividido.setTextSize(18.0f);
+        elegir.setTextSize(15.0f);
         final android.widget.CheckBox recordar = new android.widget.CheckBox(this);
         recordar.setText("Recordar elección");
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        raiz.addView(completo, lp);
+        raiz.addView(propio, new LinearLayout.LayoutParams(-1, -2));
         LinearLayout.LayoutParams lpReal = new LinearLayout.LayoutParams(-1, -2);
         lpReal.topMargin = dp(10);
         raiz.addView(real, lpReal);
+        LinearLayout.LayoutParams lpCompleto = new LinearLayout.LayoutParams(-1, -2);
+        lpCompleto.topMargin = dp(10);
+        raiz.addView(completo, lpCompleto);
         LinearLayout.LayoutParams lpElegir = new LinearLayout.LayoutParams(-1, -2);
-        lpElegir.topMargin = dp(10);
+        lpElegir.topMargin = dp(14);
         raiz.addView(elegir, lpElegir);
-        LinearLayout.LayoutParams lpLado = new LinearLayout.LayoutParams(-1, -2);
-        lpLado.topMargin = dp(10);
-        raiz.addView(alLado, lpLado);
-        LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(-1, -2);
-        lp2.topMargin = dp(10);
-        raiz.addView(dividido, lp2);
         LinearLayout.LayoutParams lp3 = new LinearLayout.LayoutParams(-1, -2);
-        lp3.topMargin = dp(12);
+        lp3.topMargin = dp(10);
         raiz.addView(recordar, lp3);
         final AlertDialog dlg = new AlertDialog.Builder(this).setTitle("Mapas").setView(raiz).create();
-        completo.setOnClickListener(new View.OnClickListener() {
+        propio.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
                 if (recordar.isChecked()) {
-                    Tema.prefs(MainActivity.this).edit().putInt("nav_mapas_modo", 1).apply();
+                    Tema.prefs(MainActivity.this).edit().putInt("nav_mapas_modo", 2).apply();
                 }
                 dlg.dismiss();
-                abrirMapas();
+                abrirNavegacionDividida();
             }
         });
         real.setOnClickListener(new View.OnClickListener() {
@@ -2821,31 +2816,21 @@ public class MainActivity extends Activity {
                 abrirGpsConPanel();
             }
         });
+        completo.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                if (recordar.isChecked()) {
+                    Tema.prefs(MainActivity.this).edit().putInt("nav_mapas_modo", 1).apply();
+                }
+                dlg.dismiss();
+                abrirMapas();
+            }
+        });
         elegir.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
                 dlg.dismiss();
                 elegirAppGps();
-            }
-        });
-        alLado.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                if (recordar.isChecked()) {
-                    Tema.prefs(MainActivity.this).edit().putInt("nav_mapas_modo", 4).apply();
-                }
-                dlg.dismiss();
-                abrirGpsRealDividido();
-            }
-        });
-        dividido.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                if (recordar.isChecked()) {
-                    Tema.prefs(MainActivity.this).edit().putInt("nav_mapas_modo", 2).apply();
-                }
-                dlg.dismiss();
-                abrirNavegacionDividida();
             }
         });
         dlg.show();
@@ -2928,44 +2913,26 @@ public class MainActivity extends Activity {
         return info.activityInfo.packageName;
     }
 
-    /* v90: la opción que funciona en cualquier equipo. Abre esta pantalla en
-       modo «flotante» (panel encima) y, si falta el permiso de dibujar sobre
-       otras apps, lo pide una sola vez antes de continuar. */
+    /* v94: primer intento, pantalla dividida de Android (panel como ventana
+       primaria y el GPS del coche al lado). Si el equipo no la admite, el propio
+       panel se pasa solo a «flotante»: GPS a pantalla completa con las
+       instrucciones encima, sin preguntar nada. */
     private void abrirGpsConPanel() {
         try {
-            if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
-                new AlertDialog.Builder(this)
-                        .setTitle("Permiso para el panel")
-                        .setMessage("Para ver las instrucciones de Nebulosa encima de Waze o Google Maps "
-                                + "hace falta el permiso de mostrar sobre otras apps. Se concede una sola vez.")
-                        .setPositiveButton("Conceder", new DialogInterface.OnClickListener() {
-                            @Override
-                            public void onClick(DialogInterface dialogInterface, int i) {
-                                try {
-                                    startActivityForResult(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                            Uri.parse("package:" + getPackageName())), REQ_OVERLAY_NAV);
-                                } catch (Throwable t) {
-                                    Toast.makeText(MainActivity.this,
-                                            "Abre Ajustes, Apps, Nebulosa y activa Mostrar sobre otras apps", 1).show();
-                                }
-                            }
-                        })
-                        .setNegativeButton("Cancelar", null)
-                        .show();
+            if (SplitGps.abrirPanelDividido(this)) {
                 return;
             }
+        } catch (Throwable unused) {
+        }
+        try {
             Intent intent = new Intent(this, (Class<?>) NavegacionGeneralActivity.class);
-            intent.putExtra("flotante", true);
+            intent.putExtra(SplitGps.EXTRA_SOLO_PANEL, true);
             startActivity(intent);
         } catch (Throwable t) {
             Toast.makeText(this, "No se pudo abrir el panel de navegación", 1).show();
         }
     }
 
-    /* v90: «Nebulosa + GPS real». El panel de Nebulosa se abre como ventana
-       primaria (izquierda) y el propio panel pide la app de mapas de siempre
-       (Waze/Maps/Magic Earth) en la otra mitad. Si el equipo no admite dos
-       ventanas, el panel lo dice y ofrece alternativas. */
     private void abrirGpsRealDividido() {
         try {
             if (SplitGps.abrirPanelDividido(this)) {
