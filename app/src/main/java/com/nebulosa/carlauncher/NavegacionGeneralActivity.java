@@ -152,6 +152,31 @@ public class NavegacionGeneralActivity extends Activity {
                 Toast.makeText(NavegacionGeneralActivity.this, "Mapa centrado en el coche", 0).show();
             }
         });
+        /* v89: zoom manual sobre el mapa (48dp, pensado para el coche). */
+        Button btnMas = (Button) findViewById(R.id.btn_nav_mas);
+        if (btnMas != null) {
+            btnMas.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    try {
+                        mapa.zoomMas();
+                    } catch (Throwable unused) {
+                    }
+                }
+            });
+        }
+        Button btnMenos = (Button) findViewById(R.id.btn_nav_menos);
+        if (btnMenos != null) {
+            btnMenos.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    try {
+                        mapa.zoomMenos();
+                    } catch (Throwable unused) {
+                    }
+                }
+            });
+        }
         btnGps.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {

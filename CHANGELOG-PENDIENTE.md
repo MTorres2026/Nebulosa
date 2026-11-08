@@ -1,3 +1,30 @@
+# Lote v89 (versionCode 89) — PENDIENTE DE PROBAR EN EL COCHE
+
+## v89 · Cámara de navegación tipo Waze/Google Maps
+Reporte del usuario con captura (v88): *«Pensaba que el GPS sería como Maps o
+Waze, con la flecha de cerca en la carretera, no tan lejos»*. La vista seguía
+mostrando demasiado mapa alrededor del coche y una flecha pequeña.
+
+- **Mapa girado al rumbo** (`MapaRutaView.rotarMapa`): el mapa se dibuja en un
+  `Canvas` rotado `-rumbo` alrededor del coche, así la carretera por la que se
+  circula queda **hacia arriba**, como en un navegador. Al arrastrar/pellizcar
+  (o fuera de la navegación) vuelve a verse con el norte arriba.
+- **Coche abajo**: la cámara lo coloca al **72 %** de la altura (antes 66 %), de
+  modo que se ve más carretera por delante que a la espalda.
+- **Zoom de navegación real**: `ZOOM_NAV = 17` (calle). Antes se usaba
+  `max(zoom, 16)`, que dejaba el mapa en una vista casi general. Ahora, mientras
+  se sigue al coche y el usuario no haya hecho zoom a mano, **cada actualización
+  del GPS vuelve a fijar el zoom 17** (antes se quedaba corto).
+- **Flecha más grande y quieta**: chevron de 27dp (antes 18dp) con halo; si el
+  mapa va girado, apunta siempre hacia arriba.
+- **Brújula «N»** en la esquina del mapa para saber dónde queda el norte.
+- **Botones «+» / «−»** sobre el mapa (48dp) para cambiar el zoom con el dedo
+  gordo; el zoom manual se respeta hasta que se pulsa «Vamos» o «Centrar», que
+  devuelven la cámara de navegación (`iniciarNavegacion`/`centrarEnCoche`).
+- **Teselas extra al girar**: `dibujarTeselas` pide un margen igual a la mitad de
+  la diferencia entre la diagonal y el lado corto, para que no aparezcan huecos
+  en las esquinas al rotar.
+
 # Firma estable (a partir de la v88 de este lote)
 
 - El APK ya **no se firma con la clave de depuración**: se firma con un keystore
