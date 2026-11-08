@@ -2194,6 +2194,38 @@ public class NavegacionEscena3741 {
         dialog.dismiss();
     }
 
+    /* v108: cancelar la ruta activa desde el panel. */
+    public void cancelarDestino() {
+        try {
+            borrarRuta();
+        } catch (Throwable unused) {
+        }
+    }
+
+    /* v108: Casa y Trabajo (un toque para ir, pulsación larga para guardar). */
+    public RutaEvApi.Lugar favorito(String clave) {
+        try {
+            return this.destinos.favorito(clave);
+        } catch (Throwable unused) {
+            return null;
+        }
+    }
+
+    public boolean guardarFavoritoAqui(String clave) {
+        try {
+            Location ubicacion = this.gps.ultima();
+            if (ubicacion == null) {
+                return false;
+            }
+            String nombre = "casa".equals(clave) ? "Casa" : "Trabajo";
+            this.destinos.setFavorito(clave, DestinosNavegacion3742.lugar(
+                    ubicacion.getLatitude(), ubicacion.getLongitude(), nombre, ""));
+            return true;
+        } catch (Throwable unused) {
+            return false;
+        }
+    }
+
     /* v99: últimos destinos para el buscador del panel. */
     public java.util.List<RutaEvApi.Lugar> recientes() {
         try {

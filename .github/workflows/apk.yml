@@ -11,8 +11,8 @@ permissions:
   contents: write
 
 env:
-  APK_NAME: Nebulosa-v107-mapa1.apk
-  RELEASE_TAG: v107
+  APK_NAME: Nebulosa-v108-gps43.apk
+  RELEASE_TAG: v108
 
 jobs:
   apk:
@@ -123,11 +123,11 @@ jobs:
         run: |
           gh release view "$RELEASE_TAG" >/dev/null 2>&1 || gh release create "$RELEASE_TAG" \
             --target "$GITHUB_SHA" \
-            --title "Nebulosa $RELEASE_TAG · 3.7.47-mapa1" \
+            --title "Nebulosa $RELEASE_TAG · 3.7.48-gps43" \
             --notes "Nebulosa + GPS real: el panel de instrucciones se abre como ventana primaria y la app de mapas de siempre (Waze, Google Maps, Magic Earth…) va en la otra mitad con la pantalla dividida de Android. Si el equipo no admite dos ventanas, el panel avisa y ofrece abrirlo a pantalla completa, meterlo dentro de Nebulosa (ActivityView, Android 11+) o volver al mapa propio.
 
-          versionCode 107 · versionName 3.7.47-mapa1 · minSdk 24 · target 34
-          Firma estable de Nebulosa: se instala encima de la v106 sin desinstalar."
+          versionCode 108 · versionName 3.7.48-gps43 · minSdk 24 · target 34
+          Firma estable de Nebulosa: se instala encima de la v107 sin desinstalar."
           gh release upload "$RELEASE_TAG" "out/${{ env.APK_NAME }}" --clobber
 
       # Además se publica como etiqueta git: así el APK se puede traer por git

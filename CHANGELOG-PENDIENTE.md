@@ -1,3 +1,21 @@
+# Lote v108 (versionCode 108) — PENDIENTE DE PROBAR
+
+## v108 · Ideas aprovechadas del MainActivity de Claude
+Revisado el fichero que pasó el usuario. Se ha traído lo que aporta de verdad a
+nuestro panel:
+
+- **Casa y Trabajo**: dos botones en el panel flotante. Un toque → pone el
+  destino guardado y arranca la ruta; **pulsación larga** → guarda la posición
+  actual como Casa o Trabajo (`DestinosNavegacion3742.setFavorito`). Si no hay
+  guardado, lo dice en vez de no hacer nada.
+- **Cancelar ruta**: botón en el mismo renglón (`escena.cancelarDestino()` →
+  `borrarRuta`), con aviso y refresco del panel.
+- **Aviso sonoro de velocidad**: si vas más de 5 km/h por encima del límite de
+  la vía (el del OSM que ya usa el HUD), suena un pitido corto
+  (`ToneGenerator.TONE_PROP_BEEP2`), con espera de 10 s. Se activa y desactiva
+  **manteniendo pulsada la pastilla de velocidad** (`nav_aviso_limite`).
+- **Búsqueda a prueba de respuestas viejas**: contador `busquedaId`, como en el
+  fichero de Claude, para que una búsqueda lenta no pise a la siguiente.
 # Lote v107 (versionCode 107) — PENDIENTE DE PROBAR
 
 ## v107 · Menú de Mapas más corto y señales en el mapa 3D

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    android:versionCode="107"
-    android:versionName="3.7.47-mapa1">
+    android:versionCode="108"
+    android:versionName="3.7.48-gps43">
     <uses-sdk
         android:minSdkVersion="24"
         android:targetSdkVersion="34"/>

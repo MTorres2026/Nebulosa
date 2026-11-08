@@ -88,6 +88,8 @@ public class NavegacionGeneralActivity extends Activity {
     private TextView hudLimite;
     private TextView hudRadar;
     private android.graphics.drawable.GradientDrawable fondoLimite;
+    private long ultimoPitidoMs;
+    private int busquedaId;
     private TextView flotVelocidad;
     private Button flotVoz;
     private LinearLayout cajaBusqueda;
@@ -353,6 +355,13 @@ public class NavegacionGeneralActivity extends Activity {
             hudVelocidad.setBackground(fondoVel);
             int padVel = Math.round(12.0f * densidad);
             hudVelocidad.setPadding(padVel, Math.round(6.0f * densidad), padVel, Math.round(6.0f * densidad));
+            hudVelocidad.setOnLongClickListener(new View.OnLongClickListener() {
+                @Override
+                public boolean onLongClick(View v) {
+                    alternarAvisoLimite();
+                    return true;
+                }
+            });
             hud.addView(hudVelocidad, new LinearLayout.LayoutParams(-2, -2));
 
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2);
@@ -372,6 +381,7 @@ public class NavegacionGeneralActivity extends Activity {
             float velocidad = escena != null ? escena.velocidadKmh() : 0.0f;
             hudVelocidad.setText(Math.round(velocidad) + " km/h");
             int limite = Tema.prefs(this).getInt("nav_limite_kmh", -1);
+            avisarExceso(velocidad, limite);
             if (limite > 0) {
                 hudLimite.setText(String.valueOf(limite));
                 hudLimite.setVisibility(View.VISIBLE);
@@ -392,6 +402,42 @@ public class NavegacionGeneralActivity extends Activity {
             }
         } catch (Throwable unused) {
         }
+    }
+
+    /* v108: un pitido si vas por encima del límite (como mucho cada 10 s). Se
+       activa/desactiva manteniendo pulsada la pastilla de velocidad. */
+    private void avisarExceso(float velocidad, int limite) {
+        if (limite <= 0 || velocidad <= limite + 5.0f) {
+            return;
+        }
+        if (!Tema.prefs(this).getBoolean("nav_aviso_limite", true)) {
+            return;
+        }
+        long ahora = android.os.SystemClock.elapsedRealtime();
+        if (ahora - ultimoPitidoMs <= 10000L) {
+            return;
+        }
+        ultimoPitidoMs = ahora;
+        try {
+            final android.media.ToneGenerator tono = new android.media.ToneGenerator(3, 80);
+            tono.startTone(android.media.ToneGenerator.TONE_PROP_BEEP2, 250);
+            handler.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        tono.release();
+                    } catch (Throwable unused) {
+                    }
+                }
+            }, 400L);
+        } catch (Throwable unused) {
+        }
+    }
+
+    private void alternarAvisoLimite() {
+        boolean activo = !Tema.prefs(this).getBoolean("nav_aviso_limite", true);
+        Tema.prefs(this).edit().putBoolean("nav_aviso_limite", activo).apply();
+        Toast.makeText(this, activo ? "Aviso de velocidad activado" : "Aviso de velocidad silenciado", 0).show();
     }
 
     private void aplicarModoCompacto(int ancho, int anchoPantalla) {
@@ -502,6 +548,17 @@ public class NavegacionGeneralActivity extends Activity {
         control.addView(botonControl("Ancho ＋", 4, false), pesoControl(densidad));
         control.addView(botonControl("◧ Lado", 0, true), pesoControl(densidad));
         raiz.addView(control, lpControl);
+
+        /* v108: Casa, Trabajo y cancelar ruta, a un toque. */
+        LinearLayout atajos = new LinearLayout(this);
+        atajos.setOrientation(LinearLayout.HORIZONTAL);
+        atajos.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams lpAtajos = new LinearLayout.LayoutParams(-1, -2);
+        lpAtajos.topMargin = Math.round(4.0f * densidad);
+        atajos.addView(botonAtajo("Casa", "casa", false), pesoControl(densidad));
+        atajos.addView(botonAtajo("Trabajo", "trabajo", false), pesoControl(densidad));
+        atajos.addView(botonAtajo("Cancelar", null, true), pesoControl(densidad));
+        raiz.addView(atajos, lpAtajos);
 
         flotDestino = textoFlotante(14.0f, true, 0xFFE8ECF2);
         raiz.addView(flotDestino, new LinearLayout.LayoutParams(-1, -2));
@@ -791,6 +848,82 @@ public class NavegacionGeneralActivity extends Activity {
         return boton;
     }
 
+    private Button botonAtajo(String texto, final String clave, final boolean cancelar) {
+        Button boton = new Button(this);
+        boton.setText(texto);
+        boton.setTextSize(11.0f);
+        boton.setAllCaps(false);
+        boton.setMinHeight(0);
+        boton.setMinimumHeight(0);
+        boton.setPadding(0, 0, 0, 0);
+        boton.setBackgroundResource(R.drawable.boton_nebulosa);
+        boton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (cancelar) {
+                    cancelarRuta();
+                } else {
+                    irAFavorito(clave);
+                }
+            }
+        });
+        if (!cancelar) {
+            boton.setOnLongClickListener(new View.OnLongClickListener() {
+                @Override
+                public boolean onLongClick(View v) {
+                    guardarFavoritoAqui(clave);
+                    return true;
+                }
+            });
+        }
+        return boton;
+    }
+
+    private void irAFavorito(String clave) {
+        if (escena == null) {
+            Toast.makeText(this, "La navegación no está disponible", 0).show();
+            return;
+        }
+        RutaEvApi.Lugar lugar = null;
+        try {
+            lugar = escena.favorito(clave);
+        } catch (Throwable unused) {
+        }
+        if (lugar == null) {
+            Toast.makeText(this, "Aún no hay " + ("casa".equals(clave) ? "Casa" : "Trabajo")
+                    + " guardado: mantén pulsado el botón cuando estés allí", 1).show();
+            return;
+        }
+        elegirLugarPanel(lugar);
+    }
+
+    private void guardarFavoritoAqui(String clave) {
+        if (escena == null) {
+            return;
+        }
+        boolean ok = false;
+        try {
+            ok = escena.guardarFavoritoAqui(clave);
+        } catch (Throwable unused) {
+        }
+        Toast.makeText(this, ok
+                ? ("Guardado como " + ("casa".equals(clave) ? "Casa" : "Trabajo"))
+                : "Sin posición del GPS todavía", 1).show();
+    }
+
+    private void cancelarRuta() {
+        if (escena == null) {
+            return;
+        }
+        try {
+            escena.cancelarDestino();
+        } catch (Throwable unused) {
+        }
+        cerrarBuscadorEnPanel();
+        volcarFlotante();
+        Toast.makeText(this, "Ruta cancelada", 0).show();
+    }
+
     private LinearLayout.LayoutParams pesoControl(float densidad) {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Math.round(34.0f * densidad), 1.0f);
         lp.rightMargin = Math.round(4.0f * densidad);
@@ -818,6 +951,7 @@ public class NavegacionGeneralActivity extends Activity {
         if (campoBusqueda == null || listaBusqueda == null) {
             return;
         }
+        final int idBusqueda = ++busquedaId;
         final String texto = campoBusqueda.getText().toString().trim();
         if (texto.isEmpty()) {
             return;
@@ -869,6 +1003,9 @@ public class NavegacionGeneralActivity extends Activity {
                 runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
+                        if (idBusqueda != busquedaId) {
+                            return;
+                        }
                         pintarResultadosPanel(lista, error);
                     }
                 });
