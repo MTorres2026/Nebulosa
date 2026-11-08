@@ -8,6 +8,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.PixelFormat;
 import android.graphics.RectF;
 import android.location.Location;
 import android.location.LocationListener;
@@ -17,11 +18,14 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 import java.text.SimpleDateFormat;
@@ -57,10 +61,20 @@ public class NavegacionGeneralActivity extends Activity {
     /* v90: modo «GPS real a la derecha»: este panel ocupa su mitad y la app de
        mapas de siempre (Waze/Maps/Magic Earth) va en la otra ventana. */
     private boolean soloPanel;
-    /* v90: «GPS dentro de Nebulosa» (ActivityView, API 30+). La app de mapas de
-       siempre se dibuja en la mitad derecha de esta misma pantalla. */
-    private boolean gpsEmbebido;
-    private GpsEmbebido vistaEmbebida;
+    /* v90: panel flotante de Nebulosa ENCIMA del GPS real (Waze/Maps/Magic
+       Earth) a pantalla completa. Es lo que sí funciona en cualquier equipo:
+       no hace falta que Android sepa partir la pantalla, solo permiso de
+       «mostrar sobre otras apps» (una vez). */
+    private boolean flotante;
+    private boolean gpsFlotanteLanzado;
+    private boolean flotanteVisible;
+    private LinearLayout panelFlotante;
+    private TextView flotDestino;
+    private TextView flotDist;
+    private TextView flotInstr;
+    private TextView flotSig;
+    private TextView flotResumen;
+    private VistaManiobra flotManiobra;
     private boolean gpsAlLadoLanzado;
     private boolean chequeoSplitHecho;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -68,9 +82,223 @@ public class NavegacionGeneralActivity extends Activity {
         @Override // java.lang.Runnable
         public void run() {
             actualizarPanel();
+            volcarFlotante();
             handler.postDelayed(this, 700L);
         }
     };
+
+
+    /* v90: arranca el modo «GPS real a pantalla completa + panel encima». */
+    private void arrancarModoFlotante() {
+        if (gpsFlotanteLanzado) {
+            return;
+        }
+        gpsFlotanteLanzado = true;
+        handler.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (isFinishing()) {
+                    return;
+                }
+                if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(NavegacionGeneralActivity.this)) {
+                    gpsFlotanteLanzado = false;
+                    pedirPermisoFlotante();
+                    return;
+                }
+                crearPanelFlotante();
+                if (flotanteVisible) {
+                    abrirMapasExterno();
+                }
+            }
+        }, 600L);
+    }
+
+    private void pedirPermisoFlotante() {
+        new AlertDialog.Builder(this)
+                .setTitle("Permiso para el panel")
+                .setMessage("Para poner las instrucciones de Nebulosa encima de "
+                        + SplitGps.nombreGps(this) + " necesito el permiso de mostrar sobre otras apps. "
+                        + "Se concede una sola vez.")
+                .setPositiveButton("Conceder", new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface dialogInterface, int i) {
+                        try {
+                            startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                    Uri.parse("package:" + getPackageName())));
+                        } catch (Throwable t) {
+                            Toast.makeText(NavegacionGeneralActivity.this,
+                                    "Abre Ajustes, Apps, Nebulosa y activa Mostrar sobre otras apps", 1).show();
+                        }
+                    }
+                })
+                .setNegativeButton("Ahora no", null)
+                .show();
+    }
+
+    /* Construye el panel (una sola vez) y lo pone como ventana flotante. */
+    private void crearPanelFlotante() {
+        if (!flotante || flotanteVisible) {
+            return;
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
+                return;
+            }
+            WindowManager gestor = (WindowManager) getSystemService(WINDOW_SERVICE);
+            if (gestor == null) {
+                return;
+            }
+            if (panelFlotante == null) {
+                panelFlotante = construirPanelFlotante();
+            }
+            int ancho = (int) (getResources().getDisplayMetrics().widthPixels * 0.36f);
+            int tipo = Build.VERSION.SDK_INT >= 26
+                    ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                    : WindowManager.LayoutParams.TYPE_PHONE;
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                    ancho,
+                    WindowManager.LayoutParams.MATCH_PARENT,
+                    tipo,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                            | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                            | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                    PixelFormat.TRANSLUCENT);
+            lp.gravity = Gravity.START | Gravity.TOP;
+            lp.x = 0;
+            lp.y = 0;
+            gestor.addView(panelFlotante, lp);
+            flotanteVisible = true;
+            volcarFlotante();
+        } catch (Throwable t) {
+            flotanteVisible = false;
+            Toast.makeText(this, "No se pudo mostrar el panel flotante", 1).show();
+        }
+    }
+
+    private void quitarPanelFlotante() {
+        if (!flotanteVisible || panelFlotante == null) {
+            return;
+        }
+        try {
+            WindowManager gestor = (WindowManager) getSystemService(WINDOW_SERVICE);
+            if (gestor != null) {
+                gestor.removeView(panelFlotante);
+            }
+        } catch (Throwable unused) {
+        }
+        flotanteVisible = false;
+    }
+
+    private TextView textoFlotante(float sp, boolean negrita, int color) {
+        TextView vista = new TextView(this);
+        vista.setTextSize(sp);
+        if (negrita) {
+            vista.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        }
+        vista.setTextColor(color);
+        vista.setMaxLines(2);
+        return vista;
+    }
+
+    private LinearLayout construirPanelFlotante() {
+        float densidad = getResources().getDisplayMetrics().density;
+        int acento = Tema.colorAcento(this);
+        LinearLayout raiz = new LinearLayout(this);
+        raiz.setOrientation(LinearLayout.VERTICAL);
+        raiz.setBackgroundResource(R.drawable.card);
+        int pad = Math.round(12.0f * densidad);
+        raiz.setPadding(pad, pad, pad, pad);
+
+        flotDestino = textoFlotante(14.0f, true, 0xFFE8ECF2);
+        raiz.addView(flotDestino, new LinearLayout.LayoutParams(-1, -2));
+
+        flotManiobra = new VistaManiobra(this);
+        LinearLayout.LayoutParams lpManiobra = new LinearLayout.LayoutParams(-1, Math.round(130.0f * densidad));
+        lpManiobra.topMargin = Math.round(4.0f * densidad);
+        raiz.addView(flotManiobra, lpManiobra);
+
+        flotDist = textoFlotante(26.0f, true, acento);
+        raiz.addView(flotDist, new LinearLayout.LayoutParams(-1, -2));
+
+        flotInstr = textoFlotante(16.0f, true, 0xFFE8ECF2);
+        flotInstr.setMaxLines(3);
+        raiz.addView(flotInstr, new LinearLayout.LayoutParams(-1, -2));
+
+        flotSig = textoFlotante(12.5f, false, 0xFF93A0B4);
+        flotSig.setMaxLines(2);
+        raiz.addView(flotSig, new LinearLayout.LayoutParams(-1, -2));
+
+        flotResumen = textoFlotante(12.5f, true, acento);
+        raiz.addView(flotResumen, new LinearLayout.LayoutParams(-1, -2));
+
+        LinearLayout fila = new LinearLayout(this);
+        fila.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams lpFila = new LinearLayout.LayoutParams(-1, -2);
+        lpFila.topMargin = Math.round(6.0f * densidad);
+
+        Button destino = new Button(this);
+        destino.setText("Destino");
+        destino.setTextSize(13.0f);
+        destino.setMinHeight(0);
+        destino.setMinimumHeight(0);
+        destino.setPadding(0, 0, 0, 0);
+        destino.setBackgroundResource(R.drawable.boton_nebulosa);
+        destino.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                abrirBusqueda();
+            }
+        });
+        fila.addView(destino, new LinearLayout.LayoutParams(0, Math.round(44.0f * densidad), 1.0f));
+
+        Button volver = new Button(this);
+        volver.setText("Nebulosa");
+        volver.setTextSize(13.0f);
+        volver.setMinHeight(0);
+        volver.setMinimumHeight(0);
+        volver.setPadding(0, 0, 0, 0);
+        volver.setBackgroundResource(R.drawable.boton_nebulosa);
+        volver.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                quitarPanelFlotante();
+                finish();
+            }
+        });
+        LinearLayout.LayoutParams lpVolver = new LinearLayout.LayoutParams(0, Math.round(44.0f * densidad), 1.0f);
+        lpVolver.leftMargin = Math.round(6.0f * densidad);
+        fila.addView(volver, lpVolver);
+        raiz.addView(fila, lpFila);
+        return raiz;
+    }
+
+    /* Copia lo que ya se pinta en el panel de la actividad al panel flotante. */
+    private void volcarFlotante() {
+        if (!flotanteVisible) {
+            return;
+        }
+        try {
+            if (flotDestino != null && txtDestino != null) {
+                flotDestino.setText(txtDestino.getText());
+            }
+            if (flotDist != null && txtDist != null) {
+                flotDist.setText(txtDist.getText());
+            }
+            if (flotInstr != null && txtInstruccion != null) {
+                flotInstr.setText(txtInstruccion.getText());
+            }
+            if (flotSig != null && txtSiguiente != null) {
+                flotSig.setText(txtSiguiente.getText());
+            }
+            if (flotResumen != null && txtResumen != null) {
+                flotResumen.setText(txtResumen.getText());
+            }
+            if (flotManiobra != null && maniobra != null) {
+                flotManiobra.setManiobra(maniobra.codigo(), maniobra.exit(), maniobra.texto());
+            }
+        } catch (Throwable unused) {
+        }
+    }
 
     private final LocationListener listener = new LocationListener() {
         @Override
@@ -109,7 +337,7 @@ public class NavegacionGeneralActivity extends Activity {
         }
         setContentView(R.layout.activity_navegacion_general);
         soloPanel = getIntent() != null && getIntent().getBooleanExtra(SplitGps.EXTRA_SOLO_PANEL, false);
-        gpsEmbebido = getIntent() != null && getIntent().getBooleanExtra("gps_embebido", false);
+        flotante = getIntent() != null && getIntent().getBooleanExtra("flotante", false);
         if (soloPanel) {
             /* Sin mapa propio: el mapa es la app de GPS real, en la otra mitad.
                El panel se estira a todo el ancho de su ventana. */
@@ -125,9 +353,6 @@ public class NavegacionGeneralActivity extends Activity {
             }
         }
         mapa = (MapaRutaView) findViewById(R.id.mapa_nav);
-        if (gpsEmbebido) {
-            arrancarGpsEmbebido();
-        }
         txtDestino = (TextView) findViewById(R.id.nav_destino);
         txtDist = (TextView) findViewById(R.id.nav_dist);
         txtInstruccion = (TextView) findViewById(R.id.nav_instruccion);
@@ -402,6 +627,10 @@ public class NavegacionGeneralActivity extends Activity {
         if (soloPanel) {
             comprobarPantallaDividida();
         }
+        if (flotante) {
+            quitarPanelFlotante();
+            arrancarModoFlotante();
+        }
     }
 
     /* v90: si venimos del modo «GPS real a la derecha», comprobamos que Android
@@ -504,6 +733,12 @@ public class NavegacionGeneralActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        if (flotante) {
+            /* Detrás del GPS: el panel flotante tiene que seguir actualizándose,
+               así que no se para el bucle ni se suelta el GPS. */
+            crearPanelFlotante();
+            return;
+        }
         handler.removeCallbacks(refresco);
         desregistrarGps();
     }
@@ -512,13 +747,7 @@ public class NavegacionGeneralActivity extends Activity {
     protected void onDestroy() {
         handler.removeCallbacks(refresco);
         desregistrarGps();
-        if (vistaEmbebida != null) {
-            try {
-                vistaEmbebida.liberar();
-            } catch (Throwable unused) {
-            }
-            vistaEmbebida = null;
-        }
+        quitarPanelFlotante();
         if (escena != null) {
             try {
                 escena.cerrar();
@@ -527,32 +756,6 @@ public class NavegacionGeneralActivity extends Activity {
             escena = null;
         }
         super.onDestroy();
-    }
-
-    /* v90: mete la app de GPS real en la mitad derecha con ActivityView. Solo
-       desde Android 11 (API 30); si el equipo no lo admite, se avisa y se
-       vuelve al mapa propio, nunca se queda en negro. */
-    private void arrancarGpsEmbebido() {
-        try {
-            if (Build.VERSION.SDK_INT < 30) {
-                throw new IllegalStateException("ActivityView necesita Android 11 o superior");
-            }
-            ViewGroup contenedor = (ViewGroup) findViewById(R.id.contenedor_mapa_nav);
-            if (contenedor == null) {
-                throw new IllegalStateException("sin contenedor de mapa");
-            }
-            if (mapa != null) {
-                mapa.setVisibility(View.GONE);
-            }
-            vistaEmbebida = new GpsEmbebido(this, contenedor, SplitGps.intentGps(this));
-            vistaEmbebida.arrancar();
-        } catch (Throwable t) {
-            gpsEmbebido = false;
-            if (mapa != null) {
-                mapa.setVisibility(View.VISIBLE);
-            }
-            Toast.makeText(this, "Este equipo no puede mostrar el GPS dentro de Nebulosa: uso el mapa propio", 1).show();
-        }
     }
 
     @Override
@@ -672,6 +875,18 @@ public class NavegacionGeneralActivity extends Activity {
 
         VistaManiobra(Context context) {
             super(context);
+        }
+
+        int codigo() {
+            return this.codigo;
+        }
+
+        int exit() {
+            return this.exit;
+        }
+
+        String texto() {
+            return this.texto == null ? "" : this.texto;
         }
 
         void setManiobra(int codigo, int exit, String texto) {

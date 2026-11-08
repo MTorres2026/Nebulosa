@@ -1,61 +1,31 @@
 # Lote v90 (versionCode 90) — PENDIENTE DE PROBAR EN EL COCHE
 
-## v90 · El GPS de verdad (Waze/Maps/Magic Earth) a la derecha
+## v90 · El GPS de verdad (Waze/Maps/Magic Earth) con el panel de Nebulosa al lado
 Reporte del usuario (v89): *«No es lo que quiero. Pensaba que podría tener el GPS
 (Waze o el que sea) en la derecha, el de todas la vida, no uno del juguete»*.
-El mapa propio de Nebulosa no vale: tiene que ser la app de navegación real.
 
-- **Nuevo modo «Nebulosa + GPS real a la derecha»** en el diálogo del botón
-  Mapas (y en `nav_mapas_modo = 3`). Ya no dibuja nuestro mapa: pide a Android
-  una **ventana dividida de verdad** (`SplitGps`): el panel de instrucciones de
-  Nebulosa como ventana primaria (izquierda) y la app de mapas del coche en la
-  otra mitad, con su mapa, su zoom, su voz y sus botones.
-  - Intento 1: `ActivityOptions.setLaunchWindowingMode` (API oculta, por
-    reflexión) con `FLAG_ACTIVITY_LAUNCH_ADJACENT`.
-  - Intento 2: ventanas libres con `setLaunchBounds` (42 % izquierda / 58 %
-    derecha de la pantalla).
-- **La app de mapas es la de siempre**: la elegida en Ajustes → App de
-  navegación; si no hay ninguna, Google Maps, Waze, Magic Earth, OsmAnd o Sygic.
-- **Si el equipo no permite dos ventanas**, el panel no se queda a medias ni en
-  negro: detecta `isInMultiWindowMode() == false` a los 800 ms y ofrece
-  - abrir esa app a pantalla completa,
-  - **meterla dentro de Nebulosa** con `ActivityView` (Android 11 o superior,
-    experimental: la app se dibuja en la mitad derecha de esta pantalla),
-  - volver al mapa propio,
-  - o seguir solo con las instrucciones.
-- `NavegacionGeneralActivity` admite ahora `solo_panel` (sin mapa propio, panel a
-  todo el ancho de su ventana) y `gps_embebido` (`ActivityView`). Se quita
-  `screenOrientation="landscape"` de esa actividad para que Android la deje
-  redimensionar en pantalla dividida.
-- El mapa propio sigue disponible como tercera opción del diálogo, con la cámara
-  tipo navegador de la v89.
+El diálogo del botón **Mapas** pasa a tener cuatro opciones:
 
-# Lote v89 (versionCode 89) — PENDIENTE DE PROBAR EN EL COCHE
-
-## v89 · Cámara de navegación tipo Waze/Google Maps
-Reporte del usuario con captura (v88): *«Pensaba que el GPS sería como Maps o
-Waze, con la flecha de cerca en la carretera, no tan lejos»*. La vista seguía
-mostrando demasiado mapa alrededor del coche y una flecha pequeña.
-
-- **Mapa girado al rumbo** (`MapaRutaView.rotarMapa`): el mapa se dibuja en un
-  `Canvas` rotado `-rumbo` alrededor del coche, así la carretera por la que se
-  circula queda **hacia arriba**, como en un navegador. Al arrastrar/pellizcar
-  (o fuera de la navegación) vuelve a verse con el norte arriba.
-- **Coche abajo**: la cámara lo coloca al **72 %** de la altura (antes 66 %), de
-  modo que se ve más carretera por delante que a la espalda.
-- **Zoom de navegación real**: `ZOOM_NAV = 17` (calle). Antes se usaba
-  `max(zoom, 16)`, que dejaba el mapa en una vista casi general. Ahora, mientras
-  se sigue al coche y el usuario no haya hecho zoom a mano, **cada actualización
-  del GPS vuelve a fijar el zoom 17** (antes se quedaba corto).
-- **Flecha más grande y quieta**: chevron de 27dp (antes 18dp) con halo; si el
-  mapa va girado, apunta siempre hacia arriba.
-- **Brújula «N»** en la esquina del mapa para saber dónde queda el norte.
-- **Botones «+» / «−»** sobre el mapa (48dp) para cambiar el zoom con el dedo
-  gordo; el zoom manual se respeta hasta que se pulsa «Vamos» o «Centrar», que
-  devuelven la cámara de navegación (`iniciarNavegacion`/`centrarEnCoche`).
-- **Teselas extra al girar**: `dibujarTeselas` pide un margen igual a la mitad de
-  la diferencia entre la diagonal y el lado corto, para que no aparezcan huecos
-  en las esquinas al rotar.
+1. **GPS pantalla completa** (lo de antes).
+2. **GPS real + panel de Nebulosa encima** (`nav_mapas_modo = 3`, la recomendada):
+   abre **la app de siempre** —la de Ajustes → App de navegación, o Google Maps,
+   Waze, Magic Earth, OsmAnd, Sygic— **a pantalla completa** y pone el panel de
+   instrucciones de Nebulosa como **ventana flotante** en la izquierda (36 % del
+   ancho). El mapa es el de verdad, con su zoom, su flecha y su voz; las
+   instrucciones de Nebulosa se ven al lado. No depende de que el equipo sepa
+   partir la pantalla: solo pide una vez el permiso «Mostrar sobre otras apps».
+   - El panel flotante lleva destino, dibujo de la maniobra, distancia,
+     instrucción, siguiente calle y resumen (hora de llegada), más los botones
+     **Destino** (búsqueda) y **Nebulosa** (volver al panel grande).
+   - Mientras el GPS está delante, la pantalla no se pausa: `onPause` mantiene el
+     bucle de GPS/ruta/voz y el panel se sigue actualizando cada 700 ms.
+3. **GPS real al lado (pantalla dividida de Android)** (`nav_mapas_modo = 4`):
+   intenta la pantalla dividida nativa (`SplitGps`): panel como ventana primaria
+   y la app de mapas con `FLAG_ACTIVITY_LAUNCH_ADJACENT` (y, si falla, ventanas
+   con límites `setLaunchBounds`). Si Android no parte la pantalla, el panel lo
+   detecta y ofrece el modo 2.
+4. **Nebulosa dividido: mapa propio + instrucciones** (`nav_mapas_modo = 2`), el
+   mapa propio con la cámara tipo navegador de la v89.
 
 # Firma estable (a partir de la v88 de este lote)
 

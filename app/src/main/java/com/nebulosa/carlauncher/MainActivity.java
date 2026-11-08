@@ -27,6 +27,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.os.UserHandle;
+import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.GestureDetector;
 import android.view.KeyEvent;
@@ -63,6 +64,8 @@ public class MainActivity extends Activity {
     private static final String PAQUETE_ABRP = "com.iternio.abrpapp";
     private static final String PAQUETE_MELD = "com.meld.app";
     private static final int REQ_UBICACION = 42;
+    /* v90: permiso «mostrar sobre otras apps» para el panel flotante. */
+    private static final int REQ_OVERLAY_NAV = 4720;
     private TextView bateriaTxt;
     private LauncherApps.Callback callbackSplit;
     private CarreteraAnimadaView carreteraAnimada;
@@ -879,6 +882,14 @@ public class MainActivity extends Activity {
     @Override // android.app.Activity
     protected void onActivityResult(int i, int i2, Intent intent) {
         super.onActivityResult(i, i2, intent);
+        if (i == REQ_OVERLAY_NAV) {
+            if (Build.VERSION.SDK_INT >= 23 && Settings.canDrawOverlays(this)) {
+                abrirGpsConPanel();
+            } else {
+                Toast.makeText(this, "Sin ese permiso no puedo poner el panel encima del GPS", 1).show();
+            }
+            return;
+        }
         /* P2 (B2): reenviar el resultado del dictado por voz a la escena de navegación. */
         if (i == NavegacionEscena3741.REQ_VOZ_DESTINO) {
             NavegacionEscena3741 navegacionEscena3741 = this.navegacionEscena3741;
@@ -2744,6 +2755,10 @@ public class MainActivity extends Activity {
             return;
         }
         if (modo == 3) {
+            abrirGpsConPanel();
+            return;
+        }
+        if (modo == 4) {
             abrirGpsRealDividido();
             return;
         }
@@ -2755,8 +2770,11 @@ public class MainActivity extends Activity {
         completo.setText("GPS pantalla completa");
         completo.setTextSize(18.0f);
         android.widget.Button real = new android.widget.Button(this);
-        real.setText("Nebulosa + GPS real a la derecha (Waze, Maps…)");
+        real.setText("GPS real (Waze, Maps…) + panel de Nebulosa encima");
         real.setTextSize(18.0f);
+        android.widget.Button alLado = new android.widget.Button(this);
+        alLado.setText("GPS real al lado (pantalla dividida de Android)");
+        alLado.setTextSize(18.0f);
         android.widget.Button dividido = new android.widget.Button(this);
         dividido.setText("Nebulosa dividido: mapa propio + instrucciones");
         dividido.setTextSize(18.0f);
@@ -2767,6 +2785,9 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams lpReal = new LinearLayout.LayoutParams(-1, -2);
         lpReal.topMargin = dp(10);
         raiz.addView(real, lpReal);
+        LinearLayout.LayoutParams lpLado = new LinearLayout.LayoutParams(-1, -2);
+        lpLado.topMargin = dp(10);
+        raiz.addView(alLado, lpLado);
         LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(-1, -2);
         lp2.topMargin = dp(10);
         raiz.addView(dividido, lp2);
@@ -2791,6 +2812,16 @@ public class MainActivity extends Activity {
                     Tema.prefs(MainActivity.this).edit().putInt("nav_mapas_modo", 3).apply();
                 }
                 dlg.dismiss();
+                abrirGpsConPanel();
+            }
+        });
+        alLado.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                if (recordar.isChecked()) {
+                    Tema.prefs(MainActivity.this).edit().putInt("nav_mapas_modo", 4).apply();
+                }
+                dlg.dismiss();
                 abrirGpsRealDividido();
             }
         });
@@ -2805,6 +2836,40 @@ public class MainActivity extends Activity {
             }
         });
         dlg.show();
+    }
+
+    /* v90: la opción que funciona en cualquier equipo. Abre esta pantalla en
+       modo «flotante» (panel encima) y, si falta el permiso de dibujar sobre
+       otras apps, lo pide una sola vez antes de continuar. */
+    private void abrirGpsConPanel() {
+        try {
+            if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
+                new AlertDialog.Builder(this)
+                        .setTitle("Permiso para el panel")
+                        .setMessage("Para ver las instrucciones de Nebulosa encima de Waze o Google Maps "
+                                + "hace falta el permiso de mostrar sobre otras apps. Se concede una sola vez.")
+                        .setPositiveButton("Conceder", new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialogInterface, int i) {
+                                try {
+                                    startActivityForResult(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                            Uri.parse("package:" + getPackageName())), REQ_OVERLAY_NAV);
+                                } catch (Throwable t) {
+                                    Toast.makeText(MainActivity.this,
+                                            "Abre Ajustes, Apps, Nebulosa y activa Mostrar sobre otras apps", 1).show();
+                                }
+                            }
+                        })
+                        .setNegativeButton("Cancelar", null)
+                        .show();
+                return;
+            }
+            Intent intent = new Intent(this, (Class<?>) NavegacionGeneralActivity.class);
+            intent.putExtra("flotante", true);
+            startActivity(intent);
+        } catch (Throwable t) {
+            Toast.makeText(this, "No se pudo abrir el panel de navegación", 1).show();
+        }
     }
 
     /* v90: «Nebulosa + GPS real». El panel de Nebulosa se abre como ventana
