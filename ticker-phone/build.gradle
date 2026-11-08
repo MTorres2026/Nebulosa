@@ -1,0 +1,4 @@
+// Nebulosa Ticker (app del móvil). Mismas versiones que el proyecto Nebulosa.
+plugins {
+    id 'com.android.application' version '8.5.2' apply false
+}
