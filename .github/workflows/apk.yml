@@ -11,8 +11,8 @@ permissions:
   contents: write
 
 env:
-  APK_NAME: Nebulosa-v112-ayudas2.apk
-  RELEASE_TAG: v112
+  APK_NAME: Nebulosa-v113-senales.apk
+  RELEASE_TAG: v113
 
 jobs:
   apk:
@@ -123,11 +123,11 @@ jobs:
         run: |
           gh release view "$RELEASE_TAG" >/dev/null 2>&1 || gh release create "$RELEASE_TAG" \
             --target "$GITHUB_SHA" \
-            --title "Nebulosa $RELEASE_TAG · 3.7.52-ayudas2" \
-            --notes "Arreglos de la v111: el mapa 3D vuelve a pintarse oscuro de verdad (la paleta se aplicaba antes de que el estilo tuviera capas y se perdía; ahora se reintenta y además se recolorea por nombre de capa), y la búsqueda de cargadores/radares/gasolineras/parking usa primero Photon y Overpass solo de respaldo, con caché y mensajes de error legibles.
+            --title "Nebulosa $RELEASE_TAG · 3.7.53-senales" \
+            --notes "Las señales se ven en el mapa: iconos dibujados (STOP, ceda, semáforo, badén), radares, cargadores, gasolineras y aparcamientos con su icono en lugar de un punto. Las señales aparecen solas mientras conduces (500 m, se refrescan cada 400 m recorridos); mantener pulsado el botón Señales las activa o desactiva.
 
-          versionCode 112 · versionName 3.7.52-ayudas2 · minSdk 24 · target 34
-          Firma estable de Nebulosa: se instala encima de la v111 sin desinstalar."
+          versionCode 113 · versionName 3.7.53-senales · minSdk 24 · target 34
+          Firma estable de Nebulosa: se instala encima de la v112 sin desinstalar."
           gh release upload "$RELEASE_TAG" "out/${{ env.APK_NAME }}" --clobber
 
       # Además se publica como etiqueta git: así el APK se puede traer por git
@@ -138,6 +138,6 @@ jobs:
           git config user.email "ci@nebulosa.local"
           cp "out/${{ env.APK_NAME }}" "./$APK_NAME"
           git add -f "$APK_NAME"
-          git commit -qm "APK v112 (artefacto de compilacion)"
+          git commit -qm "APK v113 (artefacto de compilacion)"
           git tag -f "apk-$RELEASE_TAG"
           git push -f origin "refs/tags/apk-$RELEASE_TAG"

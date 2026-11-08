@@ -1,3 +1,21 @@
+# Lote v113 (versionCode 113) — PENDIENTE DE PROBAR
+
+## v113 · Las señales se ven en el mapa (iconos) y salen solas al conducir
+El usuario: *«me aparece una lista de señales escrita, pero yo quiero verlas en el
+mapa mientras conduzco, no ir a una señal»*.
+
+- **Iconos dibujados a mano** (nada que descargar): STOP (octógono rojo), ceda el
+  paso (triángulo), semáforo, badén (triángulo amarillo), señal genérica (disco
+  azul), radar (cámara), cargador (rayo verde), gasolinera (surtidor) y
+  aparcamiento (P azul). `MapaNav3D.senalBitmap()` / `iconoPoi()`.
+- **Capa de símbolos** por tipo: las señales usan `iconImage = Expression.get("sub")`,
+  así cada una lleva su icono según `PuntoCercano.sub` (stop, ceda, semaforo,
+  baden, senal) rellenado en `RutaEvApi.rellenarPunto`.
+- **Señales automáticas**: al conducir se pintan solas las señales de 500 m sin
+  pulsar nada, refrescando cada 400 m recorridos o 20 s. **Mantener pulsado** el
+  botón *Señales* las activa o desactiva (pref `senales_auto`, por defecto sí).
+- Al apagar el botón *Señales* ya no se borran si el modo automático está activo.
+
 # Lote v112 (versionCode 112) — PENDIENTE DE PROBAR
 
 ## v112 · Arreglo del mapa en claro y de la búsqueda de sitios

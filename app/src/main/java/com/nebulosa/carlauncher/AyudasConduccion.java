@@ -73,6 +73,14 @@ final class AyudasConduccion {
 
     private final java.util.HashMap<String, Cache> cache = new java.util.HashMap<String, Cache>();
 
+    /** Señales que se pintan solas mientras conduces (sin pulsar nada). */
+    private boolean senalesAuto = true;
+    private final java.util.HashMap<String, Cache> cacheAuto = new java.util.HashMap<String, Cache>();
+    private double autoLat = Double.NaN;
+    private double autoLon = Double.NaN;
+    private long autoCuando;
+    private boolean autoConsultando;
+
     private String tipoActivo = "";
     private List<RutaEvApi.PuntoCercano> ultimos = new ArrayList<RutaEvApi.PuntoCercano>();
     private double ultimaLat = Double.NaN;
@@ -122,6 +130,8 @@ final class AyudasConduccion {
             filaBotones.addView(pastilla(tipo[1], tipo[0]));
         }
         filaBotones.addView(pastilla("Radar aquí", "aqui"));
+        senalesAuto = actividad.getSharedPreferences("nav_ayudas", Context.MODE_PRIVATE)
+                .getBoolean("senales_auto", true);
 
         HorizontalScrollView desplazable = new HorizontalScrollView(actividad);
         desplazable.setHorizontalScrollBarEnabled(false);
@@ -168,6 +178,15 @@ final class AyudasConduccion {
                 }
             }
         });
+        if ("senal".equals(tipo)) {
+            boton.setOnLongClickListener(new View.OnLongClickListener() {
+                @Override
+                public boolean onLongClick(View v) {
+                    alternarSenalesAuto();
+                    return true;
+                }
+            });
+        }
         return boton;
     }
 
@@ -208,7 +227,7 @@ final class AyudasConduccion {
         String anterior = tipoActivo;
         tipoActivo = "";
         ultimos = new ArrayList<RutaEvApi.PuntoCercano>();
-        if (anterior.length() > 0 && mapa != null) {
+        if (anterior.length() > 0 && mapa != null && !("senal".equals(anterior) && senalesAuto)) {
             mapa.ponerPuntos(anterior, "");
         }
         panel.setVisibility(View.GONE);
@@ -252,13 +271,71 @@ final class AyudasConduccion {
         return null;
     }
 
-    /** Llamado cada segundo desde la pantalla de navegación. */
-    void tick() {
-        if (tipoActivo.length() == 0) {
+    /** Mantener pulsado «Señales»: se pintan solas mientras conduces, o no. */
+    private void alternarSenalesAuto() {
+        senalesAuto = !senalesAuto;
+        actividad.getSharedPreferences("nav_ayudas", Context.MODE_PRIVATE)
+                .edit().putBoolean("senales_auto", senalesAuto).apply();
+        Toast.makeText(actividad, senalesAuto
+                ? "Señales automáticas: aparecen solas al conducir"
+                : "Señales automáticas desactivadas", Toast.LENGTH_SHORT).show();
+        if (!senalesAuto && tipoActivo.length() == 0 && mapa != null) {
+            mapa.ponerPuntos("senal", "");
+        }
+    }
+
+    /** Señales a la vista sin tocar nada: se refrescan solas cada pocos metros. */
+    private void autoSenales(Location aqui) {
+        if (!senalesAuto || tipoActivo.length() > 0 || mapa == null || autoConsultando) {
             return;
         }
+        boolean lejos = Double.isNaN(autoLat)
+                || (float) RutaEvApi.distanciaMetros(autoLat, autoLon, aqui.getLatitude(), aqui.getLongitude()) > 400.0f;
+        if (!lejos || System.currentTimeMillis() - autoCuando < 20000L) {
+            return;
+        }
+        autoConsultando = true;
+        autoLat = aqui.getLatitude();
+        autoLon = aqui.getLongitude();
+        autoCuando = System.currentTimeMillis();
+        final double lat = aqui.getLatitude();
+        final double lon = aqui.getLongitude();
+        hilo.execute(new Runnable() {
+            @Override
+            public void run() {
+                List<RutaEvApi.PuntoCercano> lista = null;
+                try {
+                    lista = RutaEvApi.buscarCercanos(lat, lon, "senal", 500);
+                } catch (Exception ignorada) {
+                    // sin red: se queda lo que hubiera
+                }
+                final List<RutaEvApi.PuntoCercano> resultado = lista;
+                manejador.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        autoConsultando = false;
+                        if (resultado == null || tipoActivo.length() > 0 || !senalesAuto) {
+                            return;
+                        }
+                        pintarEnMapa("senal", resultado);
+                    }
+                });
+            }
+        });
+    }
+
+    /** Llamado cada segundo desde la pantalla de navegación. */
+    void tick() {
         Location aqui = ubicacion();
         if (aqui == null) {
+            return;
+        }
+        try {
+            autoSenales(aqui);
+        } catch (Throwable ignorado) {
+            // nada
+        }
+        if (tipoActivo.length() == 0) {
             return;
         }
         boolean lejos = Double.isNaN(ultimaLat)
@@ -364,7 +441,9 @@ final class AyudasConduccion {
                 sb.append(',');
             }
             primero = false;
-            sb.append("{\"type\":\"Feature\",\"properties\":{},\"geometry\":{\"type\":\"Point\",\"coordinates\":[")
+            String sub = punto.sub == null || punto.sub.length() == 0 ? "senal" : punto.sub;
+            sb.append("{\"type\":\"Feature\",\"properties\":{\"sub\":\"").append(sub)
+                    .append("\"},\"geometry\":{\"type\":\"Point\",\"coordinates\":[")
                     .append(punto.lon).append(',').append(punto.lat).append("]}}");
         }
         sb.append("]}");

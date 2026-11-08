@@ -54,6 +54,8 @@ public final class RutaEvApi {
         public String id = "";
         public String nombre = "";
         public String detalle = "";
+        /** Subtipo para elegir el icono en el mapa: stop, ceda, semaforo, baden… */
+        public String sub = "";
         public double lat;
         public double lon;
         public float distanciaM = -1.0f;
@@ -315,16 +317,26 @@ public final class RutaEvApi {
             String senal = texto(tags, "traffic_sign");
             String calma = texto(tags, "traffic_calming");
             String textoDetalle = "";
+            punto.sub = "senal";
             if ("stop".equals(via)) {
                 textoDetalle = "Stop";
+                punto.sub = "stop";
             } else if ("give_way".equals(via)) {
                 textoDetalle = "Ceda el paso";
+                punto.sub = "ceda";
             } else if ("traffic_signals".equals(via)) {
                 textoDetalle = "Semáforo";
+                punto.sub = "semaforo";
             } else if (!calma.isEmpty()) {
                 textoDetalle = "Baden / lomo de asno";
+                punto.sub = "baden";
             } else if (!senal.isEmpty()) {
                 textoDetalle = "Señal " + senal.replace(';', ',');
+                if (senal.contains("stop")) {
+                    punto.sub = "stop";
+                } else if (senal.contains("give_way")) {
+                    punto.sub = "ceda";
+                }
             }
             punto.detalle = textoDetalle;
             if (punto.nombre.isEmpty()) {

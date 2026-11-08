@@ -269,10 +269,25 @@ final class MapaNav3D {
                 }
                 if (style.getLayer(fuente + "-punto") == null) {
                     style.addLayer(new CircleLayer(fuente + "-punto", fuente).withProperties(
-                            PropertyFactory.circleRadius(8.0f),
+                            PropertyFactory.circleRadius(9.0f),
                             PropertyFactory.circleColor(color),
                             PropertyFactory.circleStrokeWidth(2.5f),
-                            PropertyFactory.circleStrokeColor("#FFFFFF")));
+                            PropertyFactory.circleStrokeColor("#FFFFFF"),
+                            PropertyFactory.circleOpacity(0.22f)));
+                }
+                /* v113: icono de verdad en lugar de un punto: señales, radares,
+                   cargadores… se ven mientras se conduce sin leer nada. */
+                if (style.getLayer(fuente + "-icono") == null) {
+                    org.maplibre.android.style.expressions.Expression imagen =
+                            "senal".equals(tipo)
+                                    ? org.maplibre.android.style.expressions.Expression.get("sub")
+                                    : org.maplibre.android.style.expressions.Expression.literal(tipo);
+                    style.addLayer(new org.maplibre.android.style.layers.SymbolLayer(fuente + "-icono", fuente)
+                            .withProperties(
+                                    PropertyFactory.iconImage(imagen),
+                                    PropertyFactory.iconSize(0.50f),
+                                    PropertyFactory.iconAllowOverlap(true),
+                                    PropertyFactory.iconIgnorePlacement(true)));
                 }
             } catch (Throwable unused) {
             }
@@ -383,6 +398,19 @@ final class MapaNav3D {
         }
         try {
             style.addImage("nebulosa-flecha", flechaBitmap());
+        } catch (Throwable unused) {
+        }
+        /* v113: iconos de las ayudas a la conducción. */
+        try {
+            style.addImage("cargador", iconoPoi("cargador"));
+            style.addImage("radar", iconoPoi("radar"));
+            style.addImage("gasolinera", iconoPoi("gasolinera"));
+            style.addImage("parking", iconoPoi("parking"));
+            style.addImage("stop", senalBitmap("stop"));
+            style.addImage("ceda", senalBitmap("ceda"));
+            style.addImage("semaforo", senalBitmap("semaforo"));
+            style.addImage("baden", senalBitmap("baden"));
+            style.addImage("senal", senalBitmap("senal"));
         } catch (Throwable unused) {
         }
         try {
@@ -752,6 +780,170 @@ final class MapaNav3D {
 
     /* v98: chincheta roja con punta para marcar el destino (sin depender de
        imágenes del estilo). */
+    /* v113: iconos dibujados a mano (no hay dependencias ni ficheros que
+       descargar). Todos de 128 px y se pintan al 62 %. */
+    private static android.graphics.Bitmap senalBitmap(String sub) {
+        int lado = 128;
+        android.graphics.Bitmap bits = android.graphics.Bitmap.createBitmap(
+                lado, lado, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas lienzo = new android.graphics.Canvas(bits);
+        android.graphics.Paint pincel = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        float c = lado / 2.0f;
+        if ("stop".equals(sub)) {
+            android.graphics.Path octogono = new android.graphics.Path();
+            float r = lado * 0.46f;
+            for (int i = 0; i < 8; i++) {
+                double ang = Math.toRadians(22.5d + i * 45.0d);
+                float x = c + (float) (Math.cos(ang) * r);
+                float y = c + (float) (Math.sin(ang) * r);
+                if (i == 0) {
+                    octogono.moveTo(x, y);
+                } else {
+                    octogono.lineTo(x, y);
+                }
+            }
+            octogono.close();
+            pincel.setColor(0xFFFFFFFF);
+            lienzo.drawCircle(c, c, lado * 0.5f, pincel);
+            pincel.setColor(0xFFD32029);
+            lienzo.drawPath(octogono, pincel);
+            pincel.setColor(0xFFFFFFFF);
+            pincel.setTextSize(lado * 0.30f);
+            pincel.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            pincel.setTextAlign(android.graphics.Paint.Align.CENTER);
+            lienzo.drawText("STOP", c, c + lado * 0.11f, pincel);
+        } else if ("ceda".equals(sub)) {
+            android.graphics.Path triangulo = new android.graphics.Path();
+            triangulo.moveTo(c, lado * 0.86f);
+            triangulo.lineTo(lado * 0.08f, lado * 0.20f);
+            triangulo.lineTo(lado * 0.92f, lado * 0.20f);
+            triangulo.close();
+            pincel.setColor(0xFFFFFFFF);
+            lienzo.drawCircle(c, c, lado * 0.5f, pincel);
+            pincel.setColor(0xFFD32029);
+            lienzo.drawPath(triangulo, pincel);
+            android.graphics.Path interior = new android.graphics.Path();
+            interior.moveTo(c, lado * 0.72f);
+            interior.lineTo(lado * 0.27f, lado * 0.31f);
+            interior.lineTo(lado * 0.73f, lado * 0.31f);
+            interior.close();
+            pincel.setColor(0xFFFFFFFF);
+            lienzo.drawPath(interior, pincel);
+        } else if ("semaforo".equals(sub)) {
+            pincel.setColor(0xFFFFFFFF);
+            lienzo.drawRoundRect(new android.graphics.RectF(lado * 0.30f, lado * 0.06f, lado * 0.70f, lado * 0.94f),
+                    lado * 0.14f, lado * 0.14f, pincel);
+            pincel.setColor(0xFF1B2430);
+            lienzo.drawRoundRect(new android.graphics.RectF(lado * 0.34f, lado * 0.10f, lado * 0.66f, lado * 0.90f),
+                    lado * 0.12f, lado * 0.12f, pincel);
+            pincel.setColor(0xFFFF4D4D);
+            lienzo.drawCircle(c, lado * 0.26f, lado * 0.09f, pincel);
+            pincel.setColor(0xFFFFC857);
+            lienzo.drawCircle(c, lado * 0.50f, lado * 0.09f, pincel);
+            pincel.setColor(0xFF3DDC84);
+            lienzo.drawCircle(c, lado * 0.74f, lado * 0.09f, pincel);
+        } else if ("baden".equals(sub)) {
+            android.graphics.Path triangulo = new android.graphics.Path();
+            triangulo.moveTo(c, lado * 0.88f);
+            triangulo.lineTo(lado * 0.06f, lado * 0.18f);
+            triangulo.lineTo(lado * 0.94f, lado * 0.18f);
+            triangulo.close();
+            pincel.setColor(0xFFFFFFFF);
+            lienzo.drawCircle(c, c, lado * 0.5f, pincel);
+            pincel.setColor(0xFFFFC400);
+            lienzo.drawPath(triangulo, pincel);
+            pincel.setStyle(android.graphics.Paint.Style.STROKE);
+            pincel.setStrokeWidth(lado * 0.05f);
+            pincel.setColor(0xFF1B2430);
+            lienzo.drawPath(triangulo, pincel);
+            pincel.setStyle(android.graphics.Paint.Style.FILL);
+            android.graphics.Path lomo = new android.graphics.Path();
+            lomo.moveTo(lado * 0.30f, lado * 0.68f);
+            lomo.quadTo(c, lado * 0.42f, lado * 0.70f, lado * 0.68f);
+            pincel.setStyle(android.graphics.Paint.Style.STROKE);
+            pincel.setStrokeWidth(lado * 0.07f);
+            lienzo.drawPath(lomo, pincel);
+            pincel.setStyle(android.graphics.Paint.Style.FILL);
+        } else {
+            /* Señal genérica: disco azul con borde blanco. */
+            pincel.setColor(0xFFFFFFFF);
+            lienzo.drawCircle(c, c, lado * 0.48f, pincel);
+            pincel.setColor(0xFF1D6FD0);
+            lienzo.drawCircle(c, c, lado * 0.39f, pincel);
+            pincel.setColor(0xFFFFFFFF);
+            pincel.setTextSize(lado * 0.34f);
+            pincel.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            pincel.setTextAlign(android.graphics.Paint.Align.CENTER);
+            lienzo.drawText("i", c, c + lado * 0.13f, pincel);
+        }
+        return bits;
+    }
+
+    private static android.graphics.Bitmap iconoPoi(String tipo) {
+        int lado = 128;
+        android.graphics.Bitmap bits = android.graphics.Bitmap.createBitmap(
+                lado, lado, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas lienzo = new android.graphics.Canvas(bits);
+        android.graphics.Paint pincel = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        float c = lado / 2.0f;
+        int color;
+        if ("cargador".equals(tipo)) {
+            color = 0xFF17A558;
+        } else if ("radar".equals(tipo)) {
+            color = 0xFFC22B37;
+        } else if ("gasolinera".equals(tipo)) {
+            color = 0xFFC77C0A;
+        } else {
+            color = 0xFF1D6FD0;
+        }
+        pincel.setColor(0xFFFFFFFF);
+        lienzo.drawCircle(c, c, lado * 0.5f, pincel);
+        pincel.setColor(color);
+        lienzo.drawCircle(c, c, lado * 0.42f, pincel);
+        pincel.setColor(0xFFFFFFFF);
+        if ("cargador".equals(tipo)) {
+            android.graphics.Path rayo = new android.graphics.Path();
+            rayo.moveTo(lado * 0.56f, lado * 0.18f);
+            rayo.lineTo(lado * 0.32f, lado * 0.55f);
+            rayo.lineTo(lado * 0.50f, lado * 0.55f);
+            rayo.lineTo(lado * 0.44f, lado * 0.82f);
+            rayo.lineTo(lado * 0.70f, lado * 0.44f);
+            rayo.lineTo(lado * 0.52f, lado * 0.44f);
+            rayo.close();
+            lienzo.drawPath(rayo, pincel);
+        } else if ("radar".equals(tipo)) {
+            pincel.setColor(0xFFFFFFFF);
+            lienzo.drawRoundRect(new android.graphics.RectF(lado * 0.24f, lado * 0.36f, lado * 0.76f, lado * 0.62f),
+                    lado * 0.08f, lado * 0.08f, pincel);
+            pincel.setColor(0xFF1B2430);
+            lienzo.drawCircle(lado * 0.50f, lado * 0.49f, lado * 0.09f, pincel);
+            pincel.setColor(0xFFFFFFFF);
+            lienzo.drawRect(lado * 0.30f, lado * 0.24f, lado * 0.44f, lado * 0.34f, pincel);
+        } else if ("gasolinera".equals(tipo)) {
+            pincel.setColor(0xFFFFFFFF);
+            lienzo.drawRoundRect(new android.graphics.RectF(lado * 0.30f, lado * 0.24f, lado * 0.56f, lado * 0.80f),
+                    lado * 0.05f, lado * 0.05f, pincel);
+            pincel.setColor(0xFF1B2430);
+            lienzo.drawRoundRect(new android.graphics.RectF(lado * 0.35f, lado * 0.30f, lado * 0.51f, lado * 0.44f),
+                    lado * 0.03f, lado * 0.03f, pincel);
+            pincel.setColor(0xFFFFFFFF);
+            pincel.setStyle(android.graphics.Paint.Style.STROKE);
+            pincel.setStrokeWidth(lado * 0.05f);
+            android.graphics.Path manguera = new android.graphics.Path();
+            manguera.moveTo(lado * 0.56f, lado * 0.38f);
+            manguera.lineTo(lado * 0.70f, lado * 0.38f);
+            manguera.lineTo(lado * 0.70f, lado * 0.66f);
+            lienzo.drawPath(manguera, pincel);
+            pincel.setStyle(android.graphics.Paint.Style.FILL);
+        } else {
+            pincel.setTextSize(lado * 0.52f);
+            pincel.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            pincel.setTextAlign(android.graphics.Paint.Align.CENTER);
+            lienzo.drawText("P", c, c + lado * 0.19f, pincel);
+        }
+        return bits;
+    }
+
     private android.graphics.Bitmap pinBitmap() {
         int lado = 128;
         android.graphics.Bitmap bits = android.graphics.Bitmap.createBitmap(
