@@ -1,3 +1,22 @@
+# Por arreglar (anotado por el usuario, 08/11)
+
+## Ajustes repetido en la pantalla de inicio
+El usuario: *«El botón de ajustes está repetido en la pantalla inicial»*.
+
+Causa localizada: hay **dos** entradas a los ajustes.
+1. `chip_ajustes` («Ajustes») en la fila de chips del layout
+   (`activity_main.xml`, junto a *Vehículo* y *3D OFF*).
+2. Botón «Ajustes» del dock, creado en código
+   (`MainActivity.crearDock`, `anadirBotonDock(..., "Ajustes", ...)`, junto a
+   *OBD*, *Viajes*, *Noche*, *Split*).
+
+Arreglo (elegir uno, no compilado todavía):
+- **A)** quitar el del dock y dejar el chip (el chip está más a la vista).
+- **B)** quitar el chip y dejar el del dock (la fila de chips se acorta).
+
+No se toca nada más: los demás botones (Vehículo, 3D, OBD, Viajes, Noche, Split)
+no están repetidos.
+
 # Lote v109 (versionCode 109) — PENDIENTE DE PROBAR
 
 ## v109 · Avisos del móvil dentro de Nebulosa (lado receptor del Ticker)
