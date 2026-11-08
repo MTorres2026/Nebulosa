@@ -167,6 +167,15 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:layout_marginStart="6dp"/>
+                <Button
+                    android:id="@+id/btn_nav_voz"
+                    android:text="Voz sí"
+                    android:textSize="13sp"
+                    android:minHeight="44dp"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="6dp"/>
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>

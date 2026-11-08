@@ -1,3 +1,18 @@
+# Lote v98 (versionCode 98) — PENDIENTE DE PROBAR EN EL COCHE
+
+## v98 · Pulido general (mapa, panel y voz)
+- **Ruta**: halo ancho translúcido bajo el borde y la línea azul → se lee sobre
+  asfalto claro y oscuro.
+- **Destino**: chincheta roja con punta (bitmap propio, sin depender de fuentes
+  ni de imágenes del estilo) además del punto.
+- **Cámara**: no se relanza la animación si el coche no se ha movido más de 4 m
+  y la vista ya es la correcta → se acabó el temblor; el rumbo del GPS solo se
+  acepta con el coche en movimiento (parado el mapa ya no gira solo).
+- **Velocidad y llegada**: el renglón de resumen del panel añade `· 63 km/h`, y
+  el panel flotante lleva cabecera con la velocidad en grande.
+- **Voz**: botón nuevo en la pantalla de navegación («Voz sí» / «Voz no») y en
+  la cabecera del panel flotante (🔊/🔇); usa `toggleSilencio()` de la voz y se
+  refresca solo.
 # Lote v97 (versionCode 97) — PENDIENTE DE PROBAR EN EL COCHE
 
 ## v97 · El botón «Destino» funciona con el panel flotante

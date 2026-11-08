@@ -81,6 +81,9 @@ public class NavegacionGeneralActivity extends Activity {
     /* v97: buscador que vive DENTRO del panel flotante. Un diálogo de la
        actividad se quedaría detrás del GPS y parecería que «Destino» no hace
        nada. */
+    private Button btnVoz;
+    private TextView flotVelocidad;
+    private Button flotVoz;
     private LinearLayout cajaBusqueda;
     private EditText campoBusqueda;
     private LinearLayout listaBusqueda;
@@ -282,6 +285,29 @@ public class NavegacionGeneralActivity extends Activity {
         raiz.setBackgroundColor(0x00000000);
         int pad = Math.round(12.0f * densidad);
         raiz.setPadding(pad, pad, pad, pad);
+
+        /* v98: cabecera con velocidad y silencio de la voz. */
+        LinearLayout cabecera = new LinearLayout(this);
+        cabecera.setOrientation(LinearLayout.HORIZONTAL);
+        cabecera.setGravity(Gravity.CENTER_VERTICAL);
+        flotVelocidad = textoFlotante(13.0f, true, acento);
+        flotVelocidad.setText("— km/h");
+        flotVelocidad.setMaxLines(1);
+        cabecera.addView(flotVelocidad, new LinearLayout.LayoutParams(0, -2, 1.0f));
+        flotVoz = new Button(this);
+        flotVoz.setTextSize(12.0f);
+        flotVoz.setMinHeight(0);
+        flotVoz.setMinimumHeight(0);
+        flotVoz.setPadding(0, 0, 0, 0);
+        flotVoz.setBackgroundResource(R.drawable.boton_nebulosa);
+        flotVoz.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                alternarVoz();
+            }
+        });
+        cabecera.addView(flotVoz, new LinearLayout.LayoutParams(Math.round(78.0f * densidad), Math.round(38.0f * densidad)));
+        raiz.addView(cabecera, new LinearLayout.LayoutParams(-1, -2));
 
         flotDestino = textoFlotante(14.0f, true, 0xFFE8ECF2);
         raiz.addView(flotDestino, new LinearLayout.LayoutParams(-1, -2));
@@ -644,6 +670,10 @@ public class NavegacionGeneralActivity extends Activity {
             if (flotResumen != null && txtResumen != null) {
                 flotResumen.setText(txtResumen.getText());
             }
+            if (flotVelocidad != null) {
+                float velocidad = escena != null ? escena.velocidadKmh() : 0.0f;
+                flotVelocidad.setText(Math.round(velocidad) + " km/h");
+            }
             if (flotManiobra != null && maniobra != null) {
                 flotManiobra.setManiobra(maniobra.codigo(), maniobra.exit(), maniobra.texto());
             }
@@ -765,6 +795,15 @@ public class NavegacionGeneralActivity extends Activity {
                 abrirBusqueda();
             }
         });
+        btnVoz = (Button) findViewById(R.id.btn_nav_voz);
+        if (btnVoz != null) {
+            btnVoz.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    alternarVoz();
+                }
+            });
+        }
         Button btnCentrar = (Button) findViewById(R.id.btn_nav_centrar);
         btnCentrar.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -929,6 +968,10 @@ public class NavegacionGeneralActivity extends Activity {
             maniobra.setManiobra(GpsConduccion3718.RECTO, 0, "");
             txtEstado.setText("GPS listo: sin ruta activa");
         }
+        try {
+            pintarEstadoVoz(escena.vozSilenciada());
+        } catch (Throwable unused) {
+        }
         if (gps.error()) {
             txtEstado.setText("Ruta no disponible");
         } else if (gps.recalculando()) {
@@ -969,6 +1012,11 @@ public class NavegacionGeneralActivity extends Activity {
             sb.append(" · ").append(min).append(" min");
             sb.append(" · ").append(new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date((long) (gps.etaS() * 1000.0d))));
         }
+        /* v98: velocidad actual en el mismo renglón. */
+        float velocidad = escena != null ? escena.velocidadKmh() : 0.0f;
+        if (velocidad >= 3.0f) {
+            sb.append(" · ").append(Math.round(velocidad)).append(" km/h");
+        }
         return sb.toString();
     }
 
@@ -1008,6 +1056,30 @@ public class NavegacionGeneralActivity extends Activity {
         }
         Toast.makeText(this, "Navegación activa: mapa siguiendo al coche", 0).show();
         actualizarPanel();
+    }
+
+    /* v98: silencio de la voz, con el estado a la vista en los dos paneles. */
+    private void alternarVoz() {
+        if (escena == null) {
+            Toast.makeText(this, "La navegación no está disponible", 0).show();
+            return;
+        }
+        boolean silenciada = false;
+        try {
+            silenciada = escena.alternarVoz();
+        } catch (Throwable unused) {
+        }
+        pintarEstadoVoz(silenciada);
+        Toast.makeText(this, silenciada ? "Voz silenciada" : "Voz activada", 0).show();
+    }
+
+    private void pintarEstadoVoz(boolean silenciada) {
+        if (btnVoz != null) {
+            btnVoz.setText(silenciada ? "Voz no" : "Voz sí");
+        }
+        if (flotVoz != null) {
+            flotVoz.setText(silenciada ? "🔇" : "🔊");
+        }
     }
 
     private void abrirBusqueda() {

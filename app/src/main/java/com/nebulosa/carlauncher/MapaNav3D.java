@@ -219,6 +219,18 @@ final class MapaNav3D {
             }
         } catch (Throwable unused) {
         }
+        /* v98: halo ancho y translúcido por debajo, para que la ruta se lea
+           sobre asfalto claro y oscuro. */
+        try {
+            if (style.getLayer("nebulosa-ruta-halo") == null) {
+                style.addLayer(new LineLayer("nebulosa-ruta-halo", FUENTE_RUTA).withProperties(
+                        PropertyFactory.lineColor("#332FA8FF"),
+                        PropertyFactory.lineWidth(22.0f),
+                        PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+                        PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)));
+            }
+        } catch (Throwable unused) {
+        }
         try {
             if (style.getLayer("nebulosa-ruta-borde") == null) {
                 style.addLayer(new LineLayer("nebulosa-ruta-borde", FUENTE_RUTA).withProperties(
@@ -264,6 +276,22 @@ final class MapaNav3D {
                         PropertyFactory.circleColor("#2E9BFF"),
                         PropertyFactory.circleStrokeWidth(4.0f),
                         PropertyFactory.circleStrokeColor("#FFFFFF")));
+            }
+        } catch (Throwable unused) {
+        }
+        try {
+            style.addImage("nebulosa-pin", pinBitmap());
+        } catch (Throwable unused) {
+        }
+        try {
+            if (style.getLayer("nebulosa-destino-pin") == null) {
+                style.addLayer(new org.maplibre.android.style.layers.SymbolLayer("nebulosa-destino-pin", FUENTE_DESTINO)
+                        .withProperties(
+                                PropertyFactory.iconImage("nebulosa-pin"),
+                                PropertyFactory.iconSize(0.62f),
+                                PropertyFactory.iconAnchor(org.maplibre.android.style.layers.Property.ICON_ANCHOR_BOTTOM),
+                                PropertyFactory.iconAllowOverlap(true),
+                                PropertyFactory.iconIgnorePlacement(true)));
             }
         } catch (Throwable unused) {
         }
@@ -382,7 +410,9 @@ final class MapaNav3D {
             if (ubicacion != null) {
                 lat = ubicacion.getLatitude();
                 lon = ubicacion.getLongitude();
-                if (ubicacion.hasBearing()) {
+                /* v98: con el coche parado el rumbo del GPS tiembla y el mapa
+                   gira solo; sólo se acepta el rumbo si hay movimiento. */
+                if (ubicacion.hasBearing() && (!ubicacion.hasSpeed() || ubicacion.getSpeed() > 1.2f)) {
                     rumbo = ubicacion.getBearing();
                 }
                 actualizarPunto(FUENTE_COCHE, lon, lat);
@@ -473,9 +503,28 @@ final class MapaNav3D {
                     .build();
             if (inmediato) {
                 control.moveCamera(CameraUpdateFactory.newCameraPosition(posicion));
-            } else {
-                control.animateCamera(CameraUpdateFactory.newCameraPosition(posicion), 700);
+                return;
             }
+            /* v98: si apenas se ha movido (o está parado), no se relanza la
+               animación: así el mapa no tiembla y la batería sufre menos. */
+            CameraPosition actual = null;
+            try {
+                actual = control.getCameraPosition();
+            } catch (Throwable unused) {
+            }
+            if (actual != null && actual.target != null) {
+                double objetivoZoom = en3d ? 18.0d : 17.0d;
+                double objetivoTilt = en3d ? 65.0d : 0.0d;
+                float objetivoRumbo = en3d ? rumbo : 0.0f;
+                boolean cerca = metrosEntre(actual.target.getLatitude(), actual.target.getLongitude(), lat, lon) < 4.0d;
+                boolean mismaVista = diferenciaRumbo(actual.bearing, objetivoRumbo) < 4.0f
+                        && Math.abs(actual.zoom - objetivoZoom) < 0.2d
+                        && Math.abs(actual.tilt - objetivoTilt) < 2.5d;
+                if (cerca && mismaVista) {
+                    return;
+                }
+            }
+            control.animateCamera(CameraUpdateFactory.newCameraPosition(posicion), 600);
         } catch (Throwable unused) {
         }
     }
@@ -497,6 +546,47 @@ final class MapaNav3D {
             paddingPuesto = true;
         } catch (Throwable unused) {
         }
+    }
+
+    private static float diferenciaRumbo(float a, float b) {
+        float d = ((a - b) % 360.0f + 360.0f) % 360.0f;
+        return d > 180.0f ? 360.0f - d : d;
+    }
+
+    private static double metrosEntre(double lat1, double lon1, double lat2, double lon2) {
+        double dLat = Math.toRadians(lat2 - lat1);
+        double dLon = Math.toRadians(lon2 - lon1) * Math.cos(Math.toRadians((lat1 + lat2) / 2.0d));
+        return 6371000.0d * Math.sqrt((dLat * dLat) + (dLon * dLon));
+    }
+
+    /* v98: chincheta roja con punta para marcar el destino (sin depender de
+       imágenes del estilo). */
+    private android.graphics.Bitmap pinBitmap() {
+        int lado = 128;
+        android.graphics.Bitmap bits = android.graphics.Bitmap.createBitmap(
+                lado, lado, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas lienzo = new android.graphics.Canvas(bits);
+        android.graphics.Paint pincel = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        android.graphics.Path punta = new android.graphics.Path();
+        float cx = lado / 2.0f;
+        float radio = lado * 0.27f;
+        float cy = lado * 0.34f;
+        punta.moveTo(cx, lado * 0.96f);
+        punta.lineTo(cx - radio * 0.72f, cy + radio * 0.72f);
+        punta.lineTo(cx + radio * 0.72f, cy + radio * 0.72f);
+        punta.close();
+        pincel.setStyle(android.graphics.Paint.Style.FILL);
+        pincel.setColor(0xFFE5484D);
+        lienzo.drawPath(punta, pincel);
+        lienzo.drawCircle(cx, cy, radio, pincel);
+        pincel.setStyle(android.graphics.Paint.Style.STROKE);
+        pincel.setStrokeWidth(lado * 0.055f);
+        pincel.setColor(0xFFFFFFFF);
+        lienzo.drawCircle(cx, cy, radio, pincel);
+        pincel.setStyle(android.graphics.Paint.Style.FILL);
+        pincel.setColor(0xFFFFFFFF);
+        lienzo.drawCircle(cx, cy, radio * 0.36f, pincel);
+        return bits;
     }
 
     /* v92: chevron del coche dibujado por nosotros (sin depender de fuentes). */

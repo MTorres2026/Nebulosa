@@ -2194,6 +2194,27 @@ public class NavegacionEscena3741 {
         dialog.dismiss();
     }
 
+    /* v98: voz y velocidad para el panel. */
+    public boolean vozSilenciada() {
+        try {
+            return this.voz.silenciado();
+        } catch (Throwable unused) {
+            return false;
+        }
+    }
+
+    public boolean alternarVoz() {
+        try {
+            return this.voz.toggleSilencio();
+        } catch (Throwable unused) {
+            return false;
+        }
+    }
+
+    public float velocidadKmh() {
+        return this.velocidad;
+    }
+
     /* v97: desde el panel flotante se elige destino sin usar el diálogo. */
     public void elegirDestino(RutaEvApi.Lugar lugar) {
         seleccionar(lugar);
