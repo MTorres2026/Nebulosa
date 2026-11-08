@@ -83,6 +83,11 @@ public class NavegacionGeneralActivity extends Activity {
        actividad se quedaría detrás del GPS y parecería que «Destino» no hace
        nada. */
     private Button btnVoz;
+    /* v107: HUD sobre el mapa 3D (velocidad, límite y radar). */
+    private TextView hudVelocidad;
+    private TextView hudLimite;
+    private TextView hudRadar;
+    private android.graphics.drawable.GradientDrawable fondoLimite;
     private TextView flotVelocidad;
     private Button flotVoz;
     private LinearLayout cajaBusqueda;
@@ -283,6 +288,112 @@ public class NavegacionGeneralActivity extends Activity {
 
     /* v104: con columna estrecha no cabe el dibujo grande de la maniobra; se
        oculta y quedan la distancia, la instrucción y los botones. */
+    /* v107: velocidad, límite de la vía y radar sobre el mapa 3D. */
+    private void crearHudMapa() {
+        try {
+            ViewGroup contenedor = (ViewGroup) findViewById(R.id.contenedor_mapa_nav);
+            if (contenedor == null || contenedor.findViewById(R.id.hud_mapa_nav) != null) {
+                /* ya hay uno: no se duplica al volver a la pantalla */
+                if (contenedor != null) {
+                    hudVelocidad = (TextView) contenedor.findViewById(R.id.hud_velocidad);
+                    hudLimite = (TextView) contenedor.findViewById(R.id.hud_limite);
+                    hudRadar = (TextView) contenedor.findViewById(R.id.hud_radar);
+                }
+                return;
+            }
+            float densidad = getResources().getDisplayMetrics().density;
+            int pad = Math.round(10.0f * densidad);
+
+            LinearLayout hud = new LinearLayout(this);
+            hud.setId(R.id.hud_mapa_nav);
+            hud.setOrientation(LinearLayout.HORIZONTAL);
+            hud.setGravity(Gravity.CENTER_VERTICAL);
+
+            hudRadar = new TextView(this);
+            hudRadar.setId(R.id.hud_radar);
+            hudRadar.setTextSize(13.0f);
+            hudRadar.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            hudRadar.setTextColor(0xFFFFFFFF);
+            android.graphics.drawable.GradientDrawable fondoRadar = new android.graphics.drawable.GradientDrawable();
+            fondoRadar.setColor(0xE6B3261E);
+            fondoRadar.setCornerRadius(10.0f * densidad);
+            hudRadar.setBackground(fondoRadar);
+            hudRadar.setPadding(pad, Math.round(5.0f * densidad), pad, Math.round(5.0f * densidad));
+            hudRadar.setVisibility(View.GONE);
+            LinearLayout.LayoutParams lpRadar = new LinearLayout.LayoutParams(-2, -2);
+            lpRadar.rightMargin = Math.round(8.0f * densidad);
+            hud.addView(hudRadar, lpRadar);
+
+            hudLimite = new TextView(this);
+            hudLimite.setId(R.id.hud_limite);
+            hudLimite.setTextSize(21.0f);
+            hudLimite.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            hudLimite.setTextColor(0xFF10141A);
+            hudLimite.setGravity(Gravity.CENTER);
+            fondoLimite = new android.graphics.drawable.GradientDrawable();
+            fondoLimite.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            fondoLimite.setColor(0xFFFFFFFF);
+            fondoLimite.setStroke(Math.round(4.0f * densidad), 0xFFD32029);
+            hudLimite.setBackground(fondoLimite);
+            int lado = Math.round(54.0f * densidad);
+            hudLimite.setVisibility(View.GONE);
+            LinearLayout.LayoutParams lpLimite = new LinearLayout.LayoutParams(lado, lado);
+            lpLimite.rightMargin = Math.round(8.0f * densidad);
+            hud.addView(hudLimite, lpLimite);
+
+            hudVelocidad = new TextView(this);
+            hudVelocidad.setId(R.id.hud_velocidad);
+            hudVelocidad.setTextSize(17.0f);
+            hudVelocidad.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            hudVelocidad.setTextColor(0xFFFFFFFF);
+            hudVelocidad.setShadowLayer(4.0f, 0.0f, 1.0f, 0xCC000000);
+            android.graphics.drawable.GradientDrawable fondoVel = new android.graphics.drawable.GradientDrawable();
+            fondoVel.setColor(0xB30E1620);
+            fondoVel.setCornerRadius(12.0f * densidad);
+            hudVelocidad.setBackground(fondoVel);
+            int padVel = Math.round(12.0f * densidad);
+            hudVelocidad.setPadding(padVel, Math.round(6.0f * densidad), padVel, Math.round(6.0f * densidad));
+            hud.addView(hudVelocidad, new LinearLayout.LayoutParams(-2, -2));
+
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2);
+            lp.gravity = Gravity.BOTTOM | Gravity.END;
+            lp.rightMargin = Math.round(12.0f * densidad);
+            lp.bottomMargin = Math.round(12.0f * densidad);
+            contenedor.addView(hud, lp);
+        } catch (Throwable unused) {
+        }
+    }
+
+    private void actualizarHudMapa() {
+        if (hudVelocidad == null) {
+            return;
+        }
+        try {
+            float velocidad = escena != null ? escena.velocidadKmh() : 0.0f;
+            hudVelocidad.setText(Math.round(velocidad) + " km/h");
+            int limite = Tema.prefs(this).getInt("nav_limite_kmh", -1);
+            if (limite > 0) {
+                hudLimite.setText(String.valueOf(limite));
+                hudLimite.setVisibility(View.VISIBLE);
+                if (fondoLimite != null) {
+                    boolean exceso = velocidad > limite + 5.0f;
+                    fondoLimite.setStroke(Math.round(4.0f * getResources().getDisplayMetrics().density),
+                            exceso ? 0xFFFF2D2D : 0xFFD32029);
+                }
+            } else {
+                hudLimite.setVisibility(View.GONE);
+            }
+            float radar = Tema.prefs(this).getFloat("nav_radar_m", -1.0f);
+            if (radar >= 0.0f) {
+                hudRadar.setText("RADAR · " + distTxt(radar));
+                hudRadar.setVisibility(View.VISIBLE);
+            } else {
+                hudRadar.setVisibility(View.GONE);
+            }
+        } catch (Throwable unused) {
+        }
+    }
+
     private void aplicarModoCompacto(int ancho, int anchoPantalla) {
         try {
             boolean compacto = anchoPantalla > 0 && ancho < anchoPantalla * 0.30f;
@@ -996,6 +1107,7 @@ public class NavegacionGeneralActivity extends Activity {
         } catch (Throwable t) {
             escena = null;
         }
+        crearHudMapa();
         btnVamos.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -1186,6 +1298,7 @@ public class NavegacionGeneralActivity extends Activity {
             pintarEstadoVoz(escena.vozSilenciada());
         } catch (Throwable unused) {
         }
+        actualizarHudMapa();
         if (gps.error()) {
             txtEstado.setText("Ruta no disponible");
         } else if (gps.recalculando()) {

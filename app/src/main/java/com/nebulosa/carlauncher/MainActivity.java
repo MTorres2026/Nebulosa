@@ -1213,6 +1213,15 @@ public class MainActivity extends Activity {
     }
 
     private void publicarAvisosCarretera() {
+        /* v107: la pantalla de mapa 3D corre en otra activity: aquí se dejan el
+           límite y el radar calculados para que los pinte en su HUD. */
+        try {
+            Tema.prefs(this).edit()
+                    .putInt("nav_limite_kmh", this.limiteViaKmh)
+                    .putFloat("nav_radar_m", this.distanciaRadarM)
+                    .apply();
+        } catch (Throwable unused) {
+        }
         CarreteraAnimadaView carreteraAnimadaView = this.carreteraAnimada;
         if (carreteraAnimadaView != null) {
             carreteraAnimadaView.setAvisosCarretera(this.limiteViaKmh, this.distanciaRadarM);
@@ -2756,46 +2765,50 @@ public class MainActivity extends Activity {
             return;
         }
         if (modo == 3) {
-            abrirGpsConPanel();
+            abrirMapas();
             return;
         }
         if (modo == 4) {
-            abrirGpsConPanel();
+            abrirMapas();
             return;
         }
         LinearLayout raiz = new LinearLayout(this);
         raiz.setOrientation(LinearLayout.VERTICAL);
         int pad = dp(18);
         raiz.setPadding(pad, pad, pad, pad);
-        /* v94: el orden importa. Primero la vista con el mapa 3D de Nebulosa;
-           después el GPS real del coche; y al final el GPS solo. */
+
         android.widget.Button propio = new android.widget.Button(this);
         propio.setText("1 · Mapa 3D de Nebulosa + instrucciones");
         propio.setTextSize(18.0f);
         android.widget.Button real = new android.widget.Button(this);
-        real.setText("2 · GPS real del coche (Waze, Maps, BYD…) al lado");
+        real.setText("2 · GPS del coche a pantalla completa");
         real.setTextSize(18.0f);
-        android.widget.Button completo = new android.widget.Button(this);
-        completo.setText("3 · GPS a pantalla completa");
-        completo.setTextSize(18.0f);
         android.widget.Button elegir = new android.widget.Button(this);
         elegir.setText("Elegir la app de GPS del coche…");
         elegir.setTextSize(15.0f);
+        final android.widget.CheckBox panelEncima = new android.widget.CheckBox(this);
+        panelEncima.setText("Con el panel de instrucciones encima");
+        panelEncima.setTextSize(15.0f);
+        panelEncima.setChecked(Tema.prefs(this).getBoolean("nav_gps_panel", true));
         final android.widget.CheckBox recordar = new android.widget.CheckBox(this);
         recordar.setText("Recordar elección");
+        recordar.setTextSize(15.0f);
+
         raiz.addView(propio, new LinearLayout.LayoutParams(-1, -2));
         LinearLayout.LayoutParams lpReal = new LinearLayout.LayoutParams(-1, -2);
         lpReal.topMargin = dp(10);
         raiz.addView(real, lpReal);
-        LinearLayout.LayoutParams lpCompleto = new LinearLayout.LayoutParams(-1, -2);
-        lpCompleto.topMargin = dp(10);
-        raiz.addView(completo, lpCompleto);
+        LinearLayout.LayoutParams lpPanel = new LinearLayout.LayoutParams(-1, -2);
+        lpPanel.topMargin = dp(4);
+        lpPanel.leftMargin = dp(20);
+        raiz.addView(panelEncima, lpPanel);
         LinearLayout.LayoutParams lpElegir = new LinearLayout.LayoutParams(-1, -2);
         lpElegir.topMargin = dp(14);
         raiz.addView(elegir, lpElegir);
-        LinearLayout.LayoutParams lp3 = new LinearLayout.LayoutParams(-1, -2);
-        lp3.topMargin = dp(10);
-        raiz.addView(recordar, lp3);
+        LinearLayout.LayoutParams lpRecordar = new LinearLayout.LayoutParams(-1, -2);
+        lpRecordar.topMargin = dp(10);
+        raiz.addView(recordar, lpRecordar);
+
         final AlertDialog dlg = new AlertDialog.Builder(this).setTitle("Mapas").setView(raiz).create();
         propio.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -2810,21 +2823,17 @@ public class MainActivity extends Activity {
         real.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
+                boolean conPanel = panelEncima.isChecked();
+                Tema.prefs(MainActivity.this).edit().putBoolean("nav_gps_panel", conPanel).apply();
                 if (recordar.isChecked()) {
-                    Tema.prefs(MainActivity.this).edit().putInt("nav_mapas_modo", 3).apply();
+                    Tema.prefs(MainActivity.this).edit().putInt("nav_mapas_modo", conPanel ? 3 : 1).apply();
                 }
                 dlg.dismiss();
-                abrirGpsConPanel();
-            }
-        });
-        completo.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                if (recordar.isChecked()) {
-                    Tema.prefs(MainActivity.this).edit().putInt("nav_mapas_modo", 1).apply();
+                if (conPanel) {
+                    abrirGpsConPanel();
+                } else {
+                    abrirMapas();
                 }
-                dlg.dismiss();
-                abrirMapas();
             }
         });
         elegir.setOnClickListener(new View.OnClickListener() {

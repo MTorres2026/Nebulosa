@@ -1,3 +1,24 @@
+# Lote v107 (versionCode 107) — PENDIENTE DE PROBAR
+
+## v107 · Menú de Mapas más corto y señales en el mapa 3D
+Petición del usuario: *«la opción 2 de los GPS sobra completamente; la 1 está
+bastante chula… no parecen las señales, ni la velocidad, ni los límites, ni los
+radares»*, y dejar las demás para elegir otro navegador.
+
+- **Menú de Mapas**: ahora es 1 · *Mapa 3D de Nebulosa + instrucciones*, 2 · *GPS
+  del coche a pantalla completa*, con la casilla **«Con el panel de
+  instrucciones encima»** (por defecto activada, se guarda en `nav_gps_panel`) y
+  el botón *Elegir la app de GPS del coche…* + *Recordar elección*. La opción
+  «al lado» desaparece.
+- **HUD en el mapa 3D** (esquina inferior derecha):
+  - **Velocidad** en una pastilla (`62 km/h`).
+  - **Límite de la vía** en un disco blanco con anillo rojo; el anillo se pone
+    **rojo intenso** si vas más de 5 km/h por encima.
+  - **Aviso de radar** (`RADAR · 300 m`) en rojo cuando hay uno delante.
+  Los datos los sigue calculando el motor de OSM del inicio
+  (`limiteViaKmh`/`distanciaRadarM`) y se publican en prefs
+  (`nav_limite_kmh`, `nav_radar_m`) para que esta pantalla los pinte.
+- Nuevo `res/values/ids.xml` con los ids del HUD.
 # Lote v106 (versionCode 106) — PENDIENTE DE PROBAR
 
 ## v106 · Panel flotante translúcido
