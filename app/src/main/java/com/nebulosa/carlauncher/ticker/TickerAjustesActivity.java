@@ -150,7 +150,7 @@ public class TickerAjustesActivity extends Activity {
         // ---- IP opcional + buscar
         col.addView(etiqueta("IP del móvil (opcional: si la dejas vacía, la busca sola)"));
         ip = new EditText(this);
-        ip.setText(receptor.host());
+        ip.setText(receptor.hostConfigurado());
         ip.setHint("192.168.1.50");
         ip.setTextColor(TEXTO);
         ip.setHintTextColor(0xFF5C6B7E);

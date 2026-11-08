@@ -153,7 +153,8 @@ public final class TickerReceptor implements ClienteTicker.Oyente, ClienteTicker
         return true;
     }
 
-    public String host() {
+    /** IP guardada a mano (vacía = se busca sola en la Wi-Fi). */
+    public String hostConfigurado() {
         return prefs.getString("host", "");
     }
 
