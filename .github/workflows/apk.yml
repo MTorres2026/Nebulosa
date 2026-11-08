@@ -35,6 +35,8 @@ jobs:
       - name: Preparar firma estable
         run: |
           set -e
+          git config user.name "nebulosa-ci"
+          git config user.email "ci@nebulosa.local"
           git fetch -q --depth=1 origin refs/tags/nebulosa-signing:refs/tags/nebulosa-signing || true
           mkdir -p app/keystore
           if git cat-file -e nebulosa-signing:nebulosa-signing.jks 2>/dev/null; then
@@ -47,7 +49,7 @@ jobs:
               -dname "CN=Nebulosa, O=Nebulosa, C=ES"
             cp app/keystore/nebulosa.jks nebulosa-signing.jks
             git add -f nebulosa-signing.jks
-            git commit -qm "keystore de firma estable de Nebulosa"
+            git commit -qm "keystore de firma estable de Nebulosa" || true
             git tag -f nebulosa-signing
             git push -f origin refs/tags/nebulosa-signing
             echo "Keystore generado y guardado en la etiqueta nebulosa-signing"
