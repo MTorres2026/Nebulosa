@@ -1,3 +1,30 @@
+# Lote v111 (versionCode 111) — PENDIENTE DE PROBAR
+
+## v111 · Ayudas a la conducción en el mapa 3D (opción 1)
+Petición del usuario: *«que tuviera los radares, señales, el límite de velocidad, que
+te avisara de cosas, cargadores cercanos con un botón… y colores en el mapa, marcar
+bien la ruta»*.
+
+- **Botonera encima del mapa**: `Cargadores · Radares · Señales · Gasolineras ·
+  Parking · Radar aquí`. Se enciende y se apaga; el botón activo se pinta en azul.
+- **Chinchetas en el 3D** (`MapaNav3D.ponerPuntos`): una fuente GeoJSON por tipo,
+  capa de halo + punto con borde blanco. Verde cargadores, rojo radares, ámbar
+  gasolineras, azul aparcamientos, blanco señales. Van por debajo de la ruta.
+- **Lista de los más cercanos** (panel sobre el mapa): nombre, distancia y detalle
+  (potencia/conectores/nº de puntos en cargadores; límite y si es de tramo en
+  radares; plazas y tarifa en parkings). Botón **«Ir»** → `escena.elegirDestino`.
+- **Datos**: `RutaEvApi.buscarCercanos(lat, lon, tipo, radio)` con Overpass
+  (`amenity=charging_station|fuel|parking`, `highway=speed_camera`,
+  `highway=stop|give_way|traffic_signals`, `traffic_sign`, `traffic_calming`),
+  distancia haversine, orden por cercanía y tope de 25.
+- **Radar aquí**: guarda la posición en `nav_radares` y se suma a la lista de
+  radares (los de OSM en España son pocos; los tuyos no fallan).
+- **Mapa con más color**: edificios `#33404F` (más claros que las calzadas),
+  autovías `#4A5A6E`, primarias `#425165`, calles `#323E4D`, agua `#0B2440`.
+  Ruta: halo azul translúcido, borde azul marino, línea `#38B6FF` y **filo claro
+  `#BFE9FF`** para que se lea de un vistazo.
+- Caché: se vuelve a consultar al moverse más de 600 m y, como mucho, cada 45 s.
+
 # Lote v110 (versionCode 110) — PENDIENTE DE PROBAR
 
 ## v110 · Un solo botón de Ajustes (se queda el del dock)

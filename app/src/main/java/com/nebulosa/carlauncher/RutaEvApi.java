@@ -47,6 +47,223 @@ public final class RutaEvApi {
         void mensaje(String str);
     }
 
+    /* v111: sitios cercanos para las ayudas a la conducción (cargadores, radares,
+       gasolineras, aparcamientos y señales). Una sola consulta a Overpass por tipo. */
+    public static final class PuntoCercano {
+        public String tipo = "";
+        public String id = "";
+        public String nombre = "";
+        public String detalle = "";
+        public double lat;
+        public double lon;
+        public float distanciaM = -1.0f;
+    }
+
+    public static List<PuntoCercano> buscarCercanos(double lat, double lon, String tipo, int radioM) throws Exception {
+        List<PuntoCercano> salida = new ArrayList<PuntoCercano>();
+        if (!Double.isFinite(lat) || !Double.isFinite(lon) || lat < -90.0d || lat > 90.0d) {
+            return salida;
+        }
+        int radio = Math.max(200, Math.min(6000, radioM));
+        String filtro;
+        if ("cargador".equals(tipo)) {
+            filtro = "nwr[\"amenity\"=\"charging_station\"]";
+        } else if ("gasolinera".equals(tipo)) {
+            filtro = "nwr[\"amenity\"=\"fuel\"]";
+        } else if ("parking".equals(tipo)) {
+            filtro = "nwr[\"amenity\"=\"parking\"]";
+        } else if ("radar".equals(tipo)) {
+            filtro = "nwr[\"highway\"=\"speed_camera\"]";
+        } else if ("senal".equals(tipo)) {
+            filtro = "nwr[\"highway\"~\"^(stop|give_way|traffic_signals)$\"];"
+                    + "nwr[\"traffic_sign\"];nwr[\"traffic_calming\"]";
+        } else {
+            return salida;
+        }
+        String consulta = "[out:json][timeout:25];(";
+        StringBuilder cuerpo = new StringBuilder();
+        for (String trozo : filtro.split(";")) {
+            if (trozo.trim().isEmpty()) {
+                continue;
+            }
+            cuerpo.append(trozo).append("(around:").append(radio).append(',')
+                    .append(num(lat)).append(',').append(num(lon)).append(");");
+        }
+        consulta = consulta + cuerpo + ");out center tags;";
+        JSONArray elementos = getJson("https://overpass-api.de/api/interpreter?data=" + enc(consulta), 30000)
+                .optJSONArray("elements");
+        if (elementos == null) {
+            return salida;
+        }
+        for (int i = 0; i < elementos.length(); i++) {
+            JSONObject elemento = elementos.optJSONObject(i);
+            if (elemento == null) {
+                continue;
+            }
+            double pLat = elemento.optDouble("lat", Double.NaN);
+            double pLon = elemento.optDouble("lon", Double.NaN);
+            JSONObject centro = elemento.optJSONObject("center");
+            if ((Double.isNaN(pLat) || Double.isNaN(pLon)) && centro != null) {
+                pLat = centro.optDouble("lat", Double.NaN);
+                pLon = centro.optDouble("lon", Double.NaN);
+            }
+            if (Double.isNaN(pLat) || Double.isNaN(pLon)) {
+                continue;
+            }
+            HashMap<String, String> etiquetas = new HashMap<String, String>();
+            JSONObject tags = elemento.optJSONObject("tags");
+            if (tags != null) {
+                Iterator<String> claves = tags.keys();
+                while (claves.hasNext()) {
+                    String clave = claves.next();
+                    etiquetas.put(clave, tags.optString(clave, ""));
+                }
+            }
+            PuntoCercano punto = new PuntoCercano();
+            punto.tipo = tipo;
+            punto.lat = pLat;
+            punto.lon = pLon;
+            punto.id = elemento.optString("type", "") + elemento.optLong("id", 0L);
+            punto.distanciaM = distanciaMetros(lat, lon, pLat, pLon);
+            rellenarPunto(punto, tipo, etiquetas);
+            if (punto.nombre == null || punto.nombre.trim().isEmpty()) {
+                punto.nombre = nombrePorDefecto(tipo);
+            }
+            salida.add(punto);
+        }
+        java.util.Collections.sort(salida, new java.util.Comparator<PuntoCercano>() {
+            @Override
+            public int compare(PuntoCercano a, PuntoCercano b) {
+                return Float.compare(a.distanciaM, b.distanciaM);
+            }
+        });
+        if (salida.size() > 25) {
+            return new ArrayList<PuntoCercano>(salida.subList(0, 25));
+        }
+        return salida;
+    }
+
+    private static String nombrePorDefecto(String tipo) {
+        if ("cargador".equals(tipo)) {
+            return "Cargador";
+        }
+        if ("radar".equals(tipo)) {
+            return "Radar";
+        }
+        if ("gasolinera".equals(tipo)) {
+            return "Gasolinera";
+        }
+        if ("parking".equals(tipo)) {
+            return "Aparcamiento";
+        }
+        return "Señal";
+    }
+
+    private static void rellenarPunto(PuntoCercano punto, String tipo, Map<String, String> tags) {
+        String nombre = texto(tags, "name");
+        if (nombre.isEmpty()) {
+            nombre = texto(tags, "brand");
+        }
+        if (nombre.isEmpty()) {
+            nombre = texto(tags, "operator");
+        }
+        punto.nombre = nombre;
+        if ("cargador".equals(tipo)) {
+            RutaEvPlanner.Cargador cargador = new RutaEvPlanner.Cargador();
+            cargador.lat = punto.lat;
+            cargador.lon = punto.lon;
+            aplicarTags(cargador, tags);
+            if (punto.nombre.isEmpty()) {
+                punto.nombre = cargador.titulo();
+            }
+            StringBuilder detalle = new StringBuilder();
+            if (cargador.potenciaKw > 0.0d) {
+                detalle.append(Math.round(cargador.potenciaKw)).append(" kW");
+            }
+            if (cargador.conectores != null && !cargador.conectores.trim().isEmpty()) {
+                if (detalle.length() > 0) {
+                    detalle.append(" · ");
+                }
+                detalle.append(cargador.conectores.trim());
+            }
+            if (cargador.numPuntos > 0) {
+                if (detalle.length() > 0) {
+                    detalle.append(" · ");
+                }
+                detalle.append(cargador.numPuntos).append(" puntos");
+            }
+            if (detalle.length() == 0) {
+                detalle.append("Potencia sin datos");
+            }
+            punto.detalle = detalle.toString();
+        } else if ("radar".equals(tipo)) {
+            String limite = texto(tags, "maxspeed");
+            String fiscal = texto(tags, "enforcement");
+            StringBuilder detalle = new StringBuilder("Radar");
+            if (!limite.isEmpty()) {
+                detalle.append(" · límite ").append(limite);
+            }
+            if (fiscal.contains("average")) {
+                detalle.append(" · de tramo");
+            }
+            punto.detalle = detalle.toString();
+        } else if ("senal".equals(tipo)) {
+            String via = texto(tags, "highway");
+            String senal = texto(tags, "traffic_sign");
+            String calma = texto(tags, "traffic_calming");
+            String textoDetalle = "";
+            if ("stop".equals(via)) {
+                textoDetalle = "Stop";
+            } else if ("give_way".equals(via)) {
+                textoDetalle = "Ceda el paso";
+            } else if ("traffic_signals".equals(via)) {
+                textoDetalle = "Semáforo";
+            } else if (!calma.isEmpty()) {
+                textoDetalle = "Baden / lomo de asno";
+            } else if (!senal.isEmpty()) {
+                textoDetalle = "Señal " + senal.replace(';', ',');
+            }
+            punto.detalle = textoDetalle;
+            if (punto.nombre.isEmpty()) {
+                punto.nombre = textoDetalle.isEmpty() ? "Señal" : textoDetalle;
+            }
+        } else if ("gasolinera".equals(tipo)) {
+            StringBuilder detalle = new StringBuilder("Gasolinera");
+            String combustible = texto(tags, "fuel:diesel");
+            if ("yes".equals(combustible)) {
+                detalle.append(" · gasóleo");
+            }
+            String precio = texto(tags, "charge");
+            if (!precio.isEmpty()) {
+                detalle.append(" · ").append(precio);
+            }
+            punto.detalle = detalle.toString();
+        } else if ("parking".equals(tipo)) {
+            StringBuilder detalle = new StringBuilder("Aparcamiento");
+            String plazas = texto(tags, "capacity");
+            if (!plazas.isEmpty()) {
+                detalle.append(" · ").append(plazas).append(" plazas");
+            }
+            String tarifa = texto(tags, "fee");
+            if ("no".equals(tarifa)) {
+                detalle.append(" · gratis");
+            } else if ("yes".equals(tarifa)) {
+                detalle.append(" · de pago");
+            }
+            punto.detalle = detalle.toString();
+        }
+    }
+
+    public static float distanciaMetros(double lat1, double lon1, double lat2, double lon2) {
+        double r = 6371000.0d;
+        double dLat = Math.toRadians(lat2 - lat1);
+        double dLon = Math.toRadians(lon2 - lon1);
+        double a = Math.sin(dLat / 2.0d) * Math.sin(dLat / 2.0d)
+                + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2))
+                * Math.sin(dLon / 2.0d) * Math.sin(dLon / 2.0d);
+        return (float) (r * 2.0d * Math.atan2(Math.sqrt(a), Math.sqrt(1.0d - a)));
+    }
+
     public static final class RutaBase {
         public double distanciaM;
         public double duracionS;

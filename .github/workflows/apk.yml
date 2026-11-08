@@ -11,8 +11,8 @@ permissions:
   contents: write
 
 env:
-  APK_NAME: Nebulosa-v110-ajustes.apk
-  RELEASE_TAG: v110
+  APK_NAME: Nebulosa-v111-ayudas.apk
+  RELEASE_TAG: v111
 
 jobs:
   apk:
@@ -123,11 +123,12 @@ jobs:
         run: |
           gh release view "$RELEASE_TAG" >/dev/null 2>&1 || gh release create "$RELEASE_TAG" \
             --target "$GITHUB_SHA" \
-            --title "Nebulosa $RELEASE_TAG · 3.7.50-ajustes" \
-            --notes "Un solo botón de Ajustes: se queda el del dock de abajo y desaparece el chip «Ajustes» de la fila de arriba (estaba repetido). Nada más cambia: sigue todo lo de la v109 (avisos del móvil, GPS con HUD, panel flotante, Casa/Trabajo).
+            --title "Nebulosa $RELEASE_TAG · 3.7.51-ayudas" \
+            --notes "Ayudas a la conducción en el mapa 3D: botones de Cargadores, Radares, Señales, Gasolineras y Parking encima del mapa, con las chinchetas pintadas en el 3D y una lista de los más cercanos (distancia, potencia y conectores en los cargadores) con botón Ir para poner la ruta. Botón Radar aquí para marcar radares propios. Mapa más legible: edificios y calzadas con más contraste y la ruta azul con filo claro.
 
-          versionCode 110 · versionName 3.7.50-ajustes · minSdk 24 · target 34
-          Firma estable de Nebulosa: se instala encima de la v109 sin desinstalar."
+          versionCode 111 · versionName 3.7.51-ayudas · minSdk 24 · target 34
+          Firma estable de Nebulosa: se instala encima de la v110 sin desinstalar.
+          Los datos vienen de OpenStreetMap: hace falta Internet."
           gh release upload "$RELEASE_TAG" "out/${{ env.APK_NAME }}" --clobber
 
       # Además se publica como etiqueta git: así el APK se puede traer por git
@@ -138,6 +139,6 @@ jobs:
           git config user.email "ci@nebulosa.local"
           cp "out/${{ env.APK_NAME }}" "./$APK_NAME"
           git add -f "$APK_NAME"
-          git commit -qm "APK v110 (artefacto de compilacion)"
+          git commit -qm "APK v111 (artefacto de compilacion)"
           git tag -f "apk-$RELEASE_TAG"
           git push -f origin "refs/tags/apk-$RELEASE_TAG"

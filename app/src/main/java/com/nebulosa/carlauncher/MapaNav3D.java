@@ -31,39 +31,50 @@ final class MapaNav3D {
     private static final String FUENTE_RUTA = "nebulosa-ruta";
     private static final String FUENTE_COCHE = "nebulosa-coche";
     private static final String FUENTE_DESTINO = "nebulosa-destino";
+    /* v111: chinchetas de ayuda a la conducción, una fuente por tipo (sin
+       expresiones: más simple y no depende de la versión de MapLibre). */
+    private static final String FUENTE_POI = "nebulosa-poi-";
+    private static final String[][] POI = {
+            {"cargador", "#3DDC84"},
+            {"radar", "#FF4D5A"},
+            {"gasolinera", "#FFB020"},
+            {"parking", "#4FA8FF"},
+            {"senal", "#E8EDF5"}
+    };
+    private final java.util.HashMap<String, String> poiPendientes = new java.util.HashMap<String, String>();
 
     /* Paleta oscura tipo navegador de coche (BYD): fondo azul noche, agua
        azulada, calles grises y edificios en 3D. */
     private static final String[][] PALETA = {
             {"background", "#0E1620"},
             {"natural_earth", "#0E1620"},
-            {"park", "#12261E"},
+            {"park", "#14291F"},
             {"park_outline", "#1B3A2C"},
             {"landuse_residential", "#131C27"},
             {"landcover_wood", "#12231C"},
             {"landcover_grass", "#13241D"},
             {"landcover_sand", "#1E2430"},
-            {"water", "#0A1F35"},
+            {"water", "#0B2440"},
             {"waterway_river", "#0A1F35"},
             {"waterway_other", "#0A1F35"},
             {"aeroway_fill", "#18202B"},
             {"landuse_hospital", "#1A2230"},
             {"landuse_school", "#1A2230"},
             {"landuse_cemetery", "#16202A"},
-            {"building", "#1B2634"},
-            {"building-3d", "#243244"},
-            {"building_top", "#243244"},
-            {"road_mot", "#2A3646"},
-            {"motorway", "#2A3646"},
-            {"motorway_casing", "#0E1620"},
-            {"trunk", "#2A3646"},
-            {"primary", "#313E4E"},
-            {"secondary", "#333F4F"},
-            {"tertiary", "#333F4F"},
-            {"minor", "#39465A"},
-            {"service", "#2E3A48"},
-            {"street", "#39465A"},
-            {"path", "#2B3542"},
+            {"building", "#232E3C"},
+            {"building-3d", "#33404F"},
+            {"building_top", "#3C4B5C"},
+            {"road_mot", "#4A5A6E"},
+            {"motorway", "#4A5A6E"},
+            {"motorway_casing", "#0B1420"},
+            {"trunk", "#48586B"},
+            {"primary", "#425165"},
+            {"secondary", "#3B4757"},
+            {"tertiary", "#3B4757"},
+            {"minor", "#323E4D"},
+            {"service", "#2A3542"},
+            {"street", "#323E4D"},
+            {"path", "#242D38"},
             {"rail", "#2B3542"}
     };
 
@@ -194,6 +205,10 @@ final class MapaNav3D {
             if (!ultimaRuta.isEmpty()) {
                 pintarRuta(ultimaRuta);
             }
+            for (java.util.Map.Entry<String, String> pendiente : poiPendientes.entrySet()) {
+                ponerPuntos(pendiente.getKey(), pendiente.getValue());
+            }
+            poiPendientes.clear();
         } catch (Throwable unused) {
         }
     }
@@ -201,6 +216,31 @@ final class MapaNav3D {
     /* Fuentes y capas de Nebulosa, cada una protegida por si el estilo no las
        admite: así un fallo no deja sin ruta ni sin coche. */
     private void crearCapasNebulosa(Style style) {
+        /* v111: primero las chinchetas, para que la ruta quede por encima. */
+        for (String[] definicion : POI) {
+            String tipo = definicion[0];
+            String color = definicion[1];
+            try {
+                String fuente = FUENTE_POI + tipo;
+                if (style.getSourceAs(fuente) == null) {
+                    style.addSource(new GeoJsonSource(fuente, VACIO_PUNTO));
+                }
+                if (style.getLayer(fuente + "-halo") == null) {
+                    style.addLayer(new CircleLayer(fuente + "-halo", fuente).withProperties(
+                            PropertyFactory.circleRadius(14.0f),
+                            PropertyFactory.circleColor(color),
+                            PropertyFactory.circleOpacity(0.28f)));
+                }
+                if (style.getLayer(fuente + "-punto") == null) {
+                    style.addLayer(new CircleLayer(fuente + "-punto", fuente).withProperties(
+                            PropertyFactory.circleRadius(8.0f),
+                            PropertyFactory.circleColor(color),
+                            PropertyFactory.circleStrokeWidth(2.5f),
+                            PropertyFactory.circleStrokeColor("#FFFFFF")));
+                }
+            } catch (Throwable unused) {
+            }
+        }
         try {
             if (style.getSourceAs(FUENTE_RUTA) == null) {
                 style.addSource(new GeoJsonSource(FUENTE_RUTA, VACIO_LINEA));
@@ -224,8 +264,8 @@ final class MapaNav3D {
         try {
             if (style.getLayer("nebulosa-ruta-halo") == null) {
                 style.addLayer(new LineLayer("nebulosa-ruta-halo", FUENTE_RUTA).withProperties(
-                        PropertyFactory.lineColor("#332FA8FF"),
-                        PropertyFactory.lineWidth(22.0f),
+                        PropertyFactory.lineColor("#552FA8FF"),
+                        PropertyFactory.lineWidth(26.0f),
                         PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                         PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)));
             }
@@ -234,8 +274,8 @@ final class MapaNav3D {
         try {
             if (style.getLayer("nebulosa-ruta-borde") == null) {
                 style.addLayer(new LineLayer("nebulosa-ruta-borde", FUENTE_RUTA).withProperties(
-                        PropertyFactory.lineColor("#0A2B66"),
-                        PropertyFactory.lineWidth(14.0f),
+                        PropertyFactory.lineColor("#062A5C"),
+                        PropertyFactory.lineWidth(16.0f),
                         PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                         PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)));
             }
@@ -244,8 +284,18 @@ final class MapaNav3D {
         try {
             if (style.getLayer("nebulosa-ruta-linea") == null) {
                 style.addLayer(new LineLayer("nebulosa-ruta-linea", FUENTE_RUTA).withProperties(
-                        PropertyFactory.lineColor("#2FA8FF"),
-                        PropertyFactory.lineWidth(9.0f),
+                        PropertyFactory.lineColor("#38B6FF"),
+                        PropertyFactory.lineWidth(10.0f),
+                        PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+                        PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)));
+            }
+        } catch (Throwable unused) {
+        }
+        try {
+            if (style.getLayer("nebulosa-ruta-filo") == null) {
+                style.addLayer(new LineLayer("nebulosa-ruta-filo", FUENTE_RUTA).withProperties(
+                        PropertyFactory.lineColor("#BFE9FF"),
+                        PropertyFactory.lineWidth(3.4f),
                         PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                         PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)));
             }
@@ -359,7 +409,7 @@ final class MapaNav3D {
                     extrusion.setSourceLayer("building");
                     extrusion.setMinZoom(15.0f);
                     extrusion.withProperties(
-                            PropertyFactory.fillExtrusionColor("#243244"),
+                            PropertyFactory.fillExtrusionColor("#33404F"),
                             PropertyFactory.fillExtrusionOpacity(0.9f),
                             PropertyFactory.fillExtrusionHeight(
                                     org.maplibre.android.style.expressions.Expression.get("render_height")));
@@ -373,6 +423,24 @@ final class MapaNav3D {
 
     boolean listo() {
         return listo;
+    }
+
+    /* v111: pinta (o borra, con cadena vacía) las chinchetas de un tipo. */
+    void ponerPuntos(String tipo, String geoJson) {
+        if (tipo == null || tipo.length() == 0) {
+            return;
+        }
+        try {
+            if (!listo || estilo == null) {
+                poiPendientes.put(tipo, geoJson);
+                return;
+            }
+            GeoJsonSource fuente = estilo.getSourceAs(FUENTE_POI + tipo);
+            if (fuente != null) {
+                fuente.setGeoJson(geoJson == null || geoJson.length() == 0 ? VACIO_PUNTO : geoJson);
+            }
+        } catch (Throwable unused) {
+        }
     }
 
     boolean siguiendo() {

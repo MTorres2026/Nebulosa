@@ -57,6 +57,7 @@ public class NavegacionGeneralActivity extends Activity {
     private MapaRutaView mapa;
     /* v91: mapa 3D real (MapLibre). Si arranca, tapa al mapa dibujado a mano. */
     private MapaNav3D mapa3d;
+    private AyudasConduccion ayudas;
     private VistaManiobra maniobra;
     private TextView txtDestino;
     private TextView txtDist;
@@ -110,6 +111,12 @@ public class NavegacionGeneralActivity extends Activity {
         public void run() {
             actualizarPanel();
             volcarFlotante();
+            try {
+                if (ayudas != null) {
+                    ayudas.tick();
+                }
+            } catch (Throwable ignored) {
+            }
             handler.postDelayed(this, 700L);
         }
     };
@@ -1218,6 +1225,16 @@ public class NavegacionGeneralActivity extends Activity {
                 mapa3d = null;
             }
         }
+        /* v111: botones de ayudas a la conducción encima del mapa 3D. */
+        try {
+            FrameLayout cajaAyudas = (FrameLayout) findViewById(R.id.contenedor_mapa_nav);
+            if (cajaAyudas != null && !soloPanel) {
+                ayudas = new AyudasConduccion(this, mapa3d, cajaAyudas);
+                ayudas.enganchar();
+            }
+        } catch (Throwable t) {
+            ayudas = null;
+        }
         txtDestino = (TextView) findViewById(R.id.nav_destino);
         txtDist = (TextView) findViewById(R.id.nav_dist);
         txtInstruccion = (TextView) findViewById(R.id.nav_instruccion);
@@ -1245,6 +1262,9 @@ public class NavegacionGeneralActivity extends Activity {
         contenedor.addView(ancla, new FrameLayout.LayoutParams(1, 1));
         try {
             escena = new NavegacionEscena3741(this);
+            if (ayudas != null) {
+                ayudas.setEscena(escena);
+            }
             escena.setAcento(Tema.colorAcento(this));
             escena.setModoManiobraGrande(true);
             escena.adjuntar(ancla);
@@ -1693,6 +1713,10 @@ public class NavegacionGeneralActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (ayudas != null) {
+            ayudas.cerrar();
+            ayudas = null;
+        }
         if (barraTicker != null) {
             barraTicker.cerrar();
             barraTicker = null;

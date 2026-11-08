@@ -1,0 +1,513 @@
+package com.nebulosa.carlauncher;
+
+import android.app.Activity;
+import android.content.Context;
+import android.graphics.drawable.GradientDrawable;
+import android.location.Location;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * v111: ayudas a la conducción sobre el mapa 3D.
+ *
+ * Botones para encender y apagar chinchetas (cargadores, radares, gasolineras,
+ * aparcamientos y señales), lista de los más cercanos con su distancia y un
+ * botón «Ir» que pone la ruta. Los datos salen de OpenStreetMap (Overpass), con
+ * caché por zona para no machacar el servidor.
+ */
+final class AyudasConduccion {
+
+    private static final int VERDE = 0xFF3DDC84;
+    private static final int ROJO = 0xFFFF4D5A;
+    private static final int AMBAR = 0xFFFFB020;
+    private static final int AZUL = 0xFF4FA8FF;
+    private static final int BLANCO = 0xFFE8EDF5;
+    private static final long VIGENCIA_MS = 45000L;
+    private static final float MOVER_M = 600.0f;
+
+    private static final String[][] TIPOS = {
+            {"cargador", "Cargadores", "3DDC84", "3000"},
+            {"radar", "Radares", "FF4D5A", "2000"},
+            {"senal", "Señales", "E8EDF5", "800"},
+            {"gasolinera", "Gasolineras", "FFB020", "3000"},
+            {"parking", "Parking", "4FA8FF", "1500"}
+    };
+
+    private final Activity actividad;
+    private NavegacionEscena3741 escena;
+    private final MapaNav3D mapa;
+    private final FrameLayout contenedor;
+
+    private final LinearLayout filaBotones;
+    private final LinearLayout panel;
+    private final ScrollView panelScroll;
+    private final TextView panelTitulo;
+    private final LinearLayout panelLista;
+
+    private final Handler manejador = new Handler(Looper.getMainLooper());
+    private final ExecutorService hilo = Executors.newSingleThreadExecutor();
+
+    private String tipoActivo = "";
+    private List<RutaEvApi.PuntoCercano> ultimos = new ArrayList<RutaEvApi.PuntoCercano>();
+    private double ultimaLat = Double.NaN;
+    private double ultimaLon = Double.NaN;
+    private long ultimaConsulta;
+    private boolean consultando;
+
+    AyudasConduccion(Activity actividad, MapaNav3D mapa, FrameLayout contenedor) {
+        this.actividad = actividad;
+        this.mapa = mapa;
+        this.contenedor = contenedor;
+
+        filaBotones = new LinearLayout(actividad);
+        filaBotones.setOrientation(LinearLayout.HORIZONTAL);
+        filaBotones.setGravity(Gravity.CENTER_VERTICAL);
+
+        panelTitulo = new TextView(actividad);
+        panelTitulo.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        panelTitulo.setTextColor(0xFF9FB0C4);
+        panelTitulo.setSingleLine(true);
+
+        panelLista = new LinearLayout(actividad);
+        panelLista.setOrientation(LinearLayout.VERTICAL);
+
+        panel = new LinearLayout(actividad);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(10), dp(8), dp(10), dp(8));
+        panel.setBackground(redondo(0xF2101A26, 0x334FC3F7));
+        panel.setVisibility(View.GONE);
+        panel.addView(panelTitulo);
+        panelScroll = new ScrollView(actividad);
+        panelScroll.addView(panelLista);
+        panel.addView(panelScroll);
+    }
+
+    /** La escena de navegación nace más tarde en onCreate: se engancha aquí. */
+    void setEscena(NavegacionEscena3741 escena) {
+        this.escena = escena;
+    }
+
+    /** Pone los botones y la lista encima del mapa. */
+    void enganchar() {
+        if (contenedor == null) {
+            return;
+        }
+        for (String[] tipo : TIPOS) {
+            filaBotones.addView(pastilla(tipo[1], tipo[0]));
+        }
+        filaBotones.addView(pastilla("Radar aquí", "aqui"));
+
+        HorizontalScrollView desplazable = new HorizontalScrollView(actividad);
+        desplazable.setHorizontalScrollBarEnabled(false);
+        desplazable.addView(filaBotones);
+
+        FrameLayout.LayoutParams lpFila = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lpFila.gravity = Gravity.TOP | Gravity.START;
+        lpFila.leftMargin = dp(8);
+        lpFila.topMargin = dp(8);
+        contenedor.addView(desplazable, lpFila);
+
+        FrameLayout.LayoutParams lpPanel = new FrameLayout.LayoutParams(
+                dp(300), dp(230));
+        lpPanel.gravity = Gravity.TOP | Gravity.START;
+        lpPanel.leftMargin = dp(8);
+        lpPanel.topMargin = dp(54);
+        contenedor.addView(panel, lpPanel);
+    }
+
+    private Button pastilla(String texto, final String tipo) {
+        Button boton = new Button(actividad);
+        boton.setText(texto);
+        boton.setAllCaps(false);
+        boton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        boton.setTextColor(0xFFEAF1F8);
+        boton.setPadding(dp(10), 0, dp(10), 0);
+        boton.setMinWidth(0);
+        boton.setMinimumWidth(0);
+        boton.setMinHeight(0);
+        boton.setMinimumHeight(0);
+        boton.setBackground(redondo(0xE60E1620, 0x334FC3F7));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(34));
+        lp.rightMargin = dp(6);
+        boton.setLayoutParams(lp);
+        boton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if ("aqui".equals(tipo)) {
+                    guardarRadarAqui();
+                } else {
+                    alternar(tipo);
+                }
+            }
+        });
+        return boton;
+    }
+
+    /* ------------------------------------------------------------- botones */
+
+    private void alternar(String tipo) {
+        if (tipo.equals(tipoActivo)) {
+            apagar();
+            return;
+        }
+        apagar();
+        tipoActivo = tipo;
+        pintarBotones();
+        Location aqui = ubicacion();
+        if (aqui == null) {
+            panelTitulo.setText("Sin GPS: no puedo buscar nada todavía");
+            panel.setVisibility(View.VISIBLE);
+            return;
+        }
+        panelTitulo.setText("Buscando…");
+        panel.setVisibility(View.VISIBLE);
+        consultar(aqui, true);
+    }
+
+    private void apagar() {
+        String anterior = tipoActivo;
+        tipoActivo = "";
+        ultimos = new ArrayList<RutaEvApi.PuntoCercano>();
+        if (anterior.length() > 0 && mapa != null) {
+            mapa.ponerPuntos(anterior, "");
+        }
+        panel.setVisibility(View.GONE);
+        pintarBotones();
+    }
+
+    private void pintarBotones() {
+        for (int i = 0; i < filaBotones.getChildCount(); i++) {
+            View hijo = filaBotones.getChildAt(i);
+            if (!(hijo instanceof Button)) {
+                continue;
+            }
+            Button boton = (Button) hijo;
+            String texto = boton.getText().toString();
+            boolean encendido = false;
+            for (String[] tipo : TIPOS) {
+                if (tipo[1].equals(texto)) {
+                    encendido = tipo[0].equals(tipoActivo);
+                }
+            }
+            if (encendido) {
+                boton.setBackground(redondo(0xFF2F6FD0, 0xFF4FC3F7));
+                boton.setTextColor(0xFFFFFFFF);
+            } else {
+                boton.setBackground(redondo(0xE60E1620, 0x334FC3F7));
+                boton.setTextColor(0xFFEAF1F8);
+            }
+        }
+    }
+
+    /* -------------------------------------------------------------- datos */
+
+    private Location ubicacion() {
+        try {
+            if (escena != null && escena.gps() != null) {
+                return escena.gps().ultima();
+            }
+        } catch (Throwable ignored) {
+            // sin GPS
+        }
+        return null;
+    }
+
+    /** Llamado cada segundo desde la pantalla de navegación. */
+    void tick() {
+        if (tipoActivo.length() == 0) {
+            return;
+        }
+        Location aqui = ubicacion();
+        if (aqui == null) {
+            return;
+        }
+        boolean lejos = Double.isNaN(ultimaLat)
+                || RutaEvApi.distanciaMetros(ultimaLat, ultimaLon, aqui.getLatitude(), aqui.getLongitude()) > MOVER_M;
+        boolean caducado = System.currentTimeMillis() - ultimaConsulta > VIGENCIA_MS;
+        if ((lejos || (caducado && ultimos.isEmpty())) && !consultando) {
+            consultar(aqui, false);
+        }
+    }
+
+    private void consultar(final Location aqui, final boolean forzar) {
+        consultando = true;
+        final String tipo = tipoActivo;
+        final int radio = radioDe(tipo);
+        ultimaLat = aqui.getLatitude();
+        ultimaLon = aqui.getLongitude();
+        ultimaConsulta = System.currentTimeMillis();
+        hilo.execute(new Runnable() {
+            @Override
+            public void run() {
+                List<RutaEvApi.PuntoCercano> lista = null;
+                String error = null;
+                try {
+                    lista = RutaEvApi.buscarCercanos(aqui.getLatitude(), aqui.getLongitude(), tipo, radio);
+                } catch (Exception e) {
+                    error = e.getClass().getSimpleName();
+                }
+                final List<RutaEvApi.PuntoCercano> resultado = lista;
+                final String fallo = error;
+                manejador.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        consultando = false;
+                        if (tipoActivo.length() == 0 || !tipo.equals(tipoActivo)) {
+                            return;
+                        }
+                        if (resultado == null) {
+                            panelTitulo.setText("Sin conexión para buscar (OSM) " + (fallo == null ? "" : fallo));
+                            panel.setVisibility(View.VISIBLE);
+                            return;
+                        }
+                        List<RutaEvApi.PuntoCercano> definitiva = resultado;
+                        if ("radar".equals(tipo)) {
+                            /* v111: a los radares de OSM se suman los que hayas
+                               marcado tú con «Radar aquí». */
+                            List<RutaEvApi.PuntoCercano> conMios =
+                                    new ArrayList<RutaEvApi.PuntoCercano>(resultado);
+                            conMios.addAll(radaresPropiosCerca(aqui));
+                            java.util.Collections.sort(conMios, new java.util.Comparator<RutaEvApi.PuntoCercano>() {
+                                @Override
+                                public int compare(RutaEvApi.PuntoCercano a, RutaEvApi.PuntoCercano b) {
+                                    return Float.compare(a.distanciaM, b.distanciaM);
+                                }
+                            });
+                            definitiva = conMios;
+                        }
+                        ultimos = definitiva;
+                        pintarEnMapa(tipo, definitiva);
+                        pintarLista(tipo, definitiva);
+                    }
+                });
+            }
+        });
+    }
+
+    private int radioDe(String tipo) {
+        for (String[] definicion : TIPOS) {
+            if (definicion[0].equals(tipo)) {
+                return Integer.parseInt(definicion[3]);
+            }
+        }
+        return 2000;
+    }
+
+    private String nombreDe(String tipo) {
+        for (String[] definicion : TIPOS) {
+            if (definicion[0].equals(tipo)) {
+                return definicion[1];
+            }
+        }
+        return tipo;
+    }
+
+    private void pintarEnMapa(String tipo, List<RutaEvApi.PuntoCercano> lista) {
+        if (mapa == null) {
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("{\"type\":\"FeatureCollection\",\"features\":[");
+        boolean primero = true;
+        for (RutaEvApi.PuntoCercano punto : lista) {
+            if (!primero) {
+                sb.append(',');
+            }
+            primero = false;
+            sb.append("{\"type\":\"Feature\",\"properties\":{},\"geometry\":{\"type\":\"Point\",\"coordinates\":[")
+                    .append(punto.lon).append(',').append(punto.lat).append("]}}");
+        }
+        sb.append("]}");
+        mapa.ponerPuntos(tipo, primero ? "" : sb.toString());
+    }
+
+    private void pintarLista(final String tipo, List<RutaEvApi.PuntoCercano> lista) {
+        panelLista.removeAllViews();
+        if (lista.isEmpty()) {
+            panelTitulo.setText(nombreDe(tipo) + ": no hay ninguno cerca");
+            panel.setVisibility(View.VISIBLE);
+            return;
+        }
+        panelTitulo.setText(nombreDe(tipo) + " · " + lista.size() + " cerca · toca «Ir» para navegar");
+        panel.setVisibility(View.VISIBLE);
+        int tope = Math.min(12, lista.size());
+        for (int i = 0; i < tope; i++) {
+            final RutaEvApi.PuntoCercano punto = lista.get(i);
+            LinearLayout fila = new LinearLayout(actividad);
+            fila.setOrientation(LinearLayout.HORIZONTAL);
+            fila.setGravity(Gravity.CENTER_VERTICAL);
+            fila.setPadding(0, dp(4), 0, dp(4));
+
+            LinearLayout textos = new LinearLayout(actividad);
+            textos.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout.LayoutParams lpTextos = new LinearLayout.LayoutParams(0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            textos.setLayoutParams(lpTextos);
+
+            TextView nombre = new TextView(actividad);
+            nombre.setText(punto.nombre);
+            nombre.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+            nombre.setTextColor(0xFFF2F5F8);
+            nombre.setSingleLine(true);
+            textos.addView(nombre);
+
+            TextView detalle = new TextView(actividad);
+            detalle.setText(distanciaTexto(punto.distanciaM)
+                    + (punto.detalle == null || punto.detalle.length() == 0 ? "" : " · " + punto.detalle));
+            detalle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+            detalle.setTextColor(0xFF9FB0C4);
+            detalle.setSingleLine(true);
+            textos.addView(detalle);
+            fila.addView(textos);
+
+            Button ir = new Button(actividad);
+            ir.setText("Ir");
+            ir.setAllCaps(false);
+            ir.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+            ir.setTextColor(0xFFFFFFFF);
+            ir.setBackground(redondo(0xFF2F6FD0, 0xFF4FC3F7));
+            LinearLayout.LayoutParams lpIr = new LinearLayout.LayoutParams(dp(52), dp(32));
+            lpIr.leftMargin = dp(6);
+            ir.setLayoutParams(lpIr);
+            ir.setMinWidth(0);
+            ir.setMinimumWidth(0);
+            ir.setMinHeight(0);
+            ir.setMinimumHeight(0);
+            ir.setPadding(0, 0, 0, 0);
+            ir.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    ir(punto);
+                }
+            });
+            fila.addView(ir);
+            panelLista.addView(fila);
+        }
+    }
+
+    private void ir(RutaEvApi.PuntoCercano punto) {
+        if (escena == null) {
+            return;
+        }
+        try {
+            RutaEvApi.Lugar lugar = new RutaEvApi.Lugar();
+            lugar.nombre = punto.nombre;
+            lugar.detalle = punto.detalle;
+            lugar.lat = punto.lat;
+            lugar.lon = punto.lon;
+            escena.elegirDestino(lugar);
+            Toast.makeText(actividad, "Ruta hasta " + punto.nombre, Toast.LENGTH_SHORT).show();
+        } catch (Throwable t) {
+            Toast.makeText(actividad, "No se pudo poner la ruta", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /* ----------------------------------------------------- radares propios */
+
+    private void guardarRadarAqui() {
+        Location aqui = ubicacion();
+        if (aqui == null) {
+            Toast.makeText(actividad, "Sin GPS: no sé dónde estás", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        StringBuilder sb = new StringBuilder(radaresPropios());
+        if (sb.length() > 0) {
+            sb.append(';');
+        }
+        sb.append(redondear(aqui.getLatitude())).append(',').append(redondear(aqui.getLongitude()));
+        actividad.getSharedPreferences("nav_radares", Context.MODE_PRIVATE)
+                .edit().putString("lista", sb.toString()).apply();
+        Toast.makeText(actividad, "Radar guardado en este punto", Toast.LENGTH_SHORT).show();
+        if ("radar".equals(tipoActivo)) {
+            consultar(aqui, true);
+        }
+    }
+
+    private String radaresPropios() {
+        return actividad.getSharedPreferences("nav_radares", Context.MODE_PRIVATE)
+                .getString("lista", "");
+    }
+
+    private List<RutaEvApi.PuntoCercano> radaresPropiosCerca(Location aqui) {
+        List<RutaEvApi.PuntoCercano> lista = new ArrayList<RutaEvApi.PuntoCercano>();
+        String texto = radaresPropios();
+        if (texto == null || texto.length() == 0) {
+            return lista;
+        }
+        for (String trozo : texto.split(";")) {
+            String[] partes = trozo.split(",");
+            if (partes.length != 2) {
+                continue;
+            }
+            try {
+                RutaEvApi.PuntoCercano punto = new RutaEvApi.PuntoCercano();
+                punto.tipo = "radar";
+                punto.nombre = "Radar (marcado por ti)";
+                punto.detalle = "Aviso propio";
+                punto.lat = Double.parseDouble(partes[0]);
+                punto.lon = Double.parseDouble(partes[1]);
+                punto.distanciaM = RutaEvApi.distanciaMetros(aqui.getLatitude(), aqui.getLongitude(),
+                        punto.lat, punto.lon);
+                lista.add(punto);
+            } catch (NumberFormatException ignorado) {
+                // entrada dañada
+            }
+        }
+        return lista;
+    }
+
+    private static String redondear(double valor) {
+        return String.format(java.util.Locale.US, "%.6f", valor);
+    }
+
+    /* --------------------------------------------------------------- varios */
+
+    private String distanciaTexto(float metros) {
+        if (metros < 0) {
+            return "";
+        }
+        if (metros < 950) {
+            return Math.round(metros / 10.0f) * 10 + " m";
+        }
+        return String.format(java.util.Locale.US, "%.1f km", metros / 1000.0f);
+    }
+
+    private GradientDrawable redondo(int color, int borde) {
+        GradientDrawable fondo = new GradientDrawable();
+        fondo.setColor(color);
+        fondo.setCornerRadius(dp(12));
+        fondo.setStroke(Math.max(1, dp(1)), borde);
+        return fondo;
+    }
+
+    private int dp(int valor) {
+        return Math.round(valor * actividad.getResources().getDisplayMetrics().density);
+    }
+
+    void cerrar() {
+        try {
+            hilo.shutdownNow();
+        } catch (Throwable ignored) {
+            // nada
+        }
+        manejador.removeCallbacksAndMessages(null);
+    }
+}
