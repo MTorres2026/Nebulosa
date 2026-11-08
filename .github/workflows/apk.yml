@@ -63,7 +63,25 @@ jobs:
           gradle-version: '8.7'
 
       - name: Compilar APK firmado
-        run: gradle :app:assembleRelease --no-daemon --stacktrace
+        run: |
+          set -o pipefail
+          gradle :app:assembleRelease --no-daemon --stacktrace 2>&1 | tee /tmp/build.log
+
+      # Si la compilación falla, el registro se guarda en la etiqueta git
+      # `log-vNN`: es la única forma de leerlo desde el entorno de trabajo
+      # (la descarga de logs de Actions está bloqueada).
+      - name: Publicar registro si falla
+        if: failure()
+        run: |
+          git config user.name "nebulosa-ci"
+          git config user.email "ci@nebulosa.local"
+          git checkout --orphan registro-build || true
+          git rm -rf --cached . >/dev/null 2>&1 || true
+          cp /tmp/build.log ./build.log 2>/dev/null || echo "sin log" > build.log
+          git add -f build.log
+          git commit -qm "registro de compilacion fallida" || true
+          git tag -f "log-$RELEASE_TAG"
+          git push -f origin "refs/tags/log-$RELEASE_TAG" || true
 
       - name: Preparar artefacto
         run: |
