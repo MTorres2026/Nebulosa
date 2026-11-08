@@ -50,9 +50,25 @@ jobs:
           path: out/Nebulosa-v87-gps24.apk
           if-no-files-found: error
 
-      # El artefacto de Actions se sirve desde un dominio que el entorno de
-      # trabajo no alcanza, así que además se publica como etiqueta git:
-      # así se puede traer por git (mismo canal que el código) sin tocar ramas.
+      # Release de GitHub con el APK adjunto: es el enlace de descarga directo
+      # (https://github.com/<repo>/releases/download/vNN/<apk>) equivalente a
+      # las releases v85/v86. La subida de adjuntos solo puede hacerse desde el
+      # propio runner, no desde el entorno de trabajo.
+      - name: Publicar release v87 con el APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view v87 >/dev/null 2>&1 || gh release create v87 \
+            --target "$GITHUB_SHA" \
+            --title "Nebulosa v87 · 3.7.44-gps24" \
+            --notes "Vista dividida rehecha con la técnica del planificador EV (panel nativo + MapaRutaView), «Compartir pantalla con el GPS» con la app elegida / Magic Earth / Google Maps, y avisos claros en vez de pantallas negras.
+
+          versionCode 87 · versionName 3.7.44-gps24 · minSdk 24 · target 34
+          Firma: clave de depuración (desinstala la Nebulosa anterior antes de instalar)."
+          gh release upload v87 out/Nebulosa-v87-gps24.apk --clobber
+
+      # Además se publica como etiqueta git: así el APK se puede traer por git
+      # (mismo canal que el código) sin tocar ramas.
       - name: Publicar APK en la etiqueta apk-v87
         run: |
           git config user.name "nebulosa-ci"
