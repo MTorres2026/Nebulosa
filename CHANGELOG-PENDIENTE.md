@@ -1,3 +1,24 @@
+# Lote v93 (versionCode 93) — PENDIENTE DE PROBAR EN EL COCHE
+
+## v93 · Ruta visible, cámara más cerca y elegir el GPS del coche
+Reporte del usuario (captura v92): *«Sigo viéndolo de lejos y no desde atrás.
+¿No puedes usar el GPS nativo de BYD en esa pantalla?»*.
+
+- **La ruta azul no se veía**: las capas de la ruta se añadían ANTES de crear
+  los edificios en 3D, así que quedaban debajo. Ahora `paleta()` (edificios) se
+  aplica primero y `crearCapasNebulosa()` después, con la ruta por encima;
+  además cada fuente/capa se crea por separado y se reintenta si falta, y la
+  línea es más gruesa (14 px de borde + 9 px azul).
+- **Cámara más cerca**: zoom 18 e inclinación 65° (antes 17,3 y 60°), con el
+  coche al 70 % de la altura (relleno superior del 40 %).
+- **Flecha del coche más grande** (`iconSize` 0,72).
+- **Elegir la app de GPS del coche** (nuevo botón en el diálogo de Mapas):
+  lista todas las apps instaladas que responden a `geo:` o son
+  `CATEGORY_APP_MAPS` (la de BYD, Amap/AutoNavi, Baidu, Maps, Waze, Magic
+  Earth…) más las conocidas, guarda la elegida en `Tema.K_APP_NAV` y la abre
+  con el panel de Nebulosa flotando encima. Así se puede usar el navegador
+  nativo del coche con las instrucciones de Nebulosa a la izquierda.
+
 # Lote v92 (versionCode 92) — PENDIENTE DE PROBAR EN EL COCHE
 
 ## v92 · Cámara trasera 3D de conducción y botón 3D/2D

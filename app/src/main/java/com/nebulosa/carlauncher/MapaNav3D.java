@@ -175,47 +175,17 @@ final class MapaNav3D {
         }
     }
 
+    private static final String VACIO_LINEA = "{\"type\":\"Feature\",\"properties\":{},\"geometry\":{\"type\":\"LineString\",\"coordinates\":[]}}";
+    private static final String VACIO_PUNTO = "{\"type\":\"Feature\",\"properties\":{},\"geometry\":{\"type\":\"Point\",\"coordinates\":[0,0]}}";
+
     private void alCargarEstilo(Style style) {
         try {
             this.estilo = style;
-            style.addSource(new GeoJsonSource(FUENTE_RUTA, "{\"type\":\"Feature\",\"properties\":{},\"geometry\":{\"type\":\"LineString\",\"coordinates\":[]}}"));
-            style.addSource(new GeoJsonSource(FUENTE_COCHE, "{\"type\":\"Feature\",\"properties\":{},\"geometry\":{\"type\":\"Point\",\"coordinates\":[0,0]}}"));
-            style.addSource(new GeoJsonSource(FUENTE_DESTINO, "{\"type\":\"Feature\",\"properties\":{},\"geometry\":{\"type\":\"Point\",\"coordinates\":[0,0]}}"));
-            style.addLayer(new LineLayer("nebulosa-ruta-borde", FUENTE_RUTA).withProperties(
-                    PropertyFactory.lineColor("#0B2A5B"),
-                    PropertyFactory.lineWidth(11.0f),
-                    PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
-                    PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)));
-            style.addLayer(new LineLayer("nebulosa-ruta-linea", FUENTE_RUTA).withProperties(
-                    PropertyFactory.lineColor("#37A6FF"),
-                    PropertyFactory.lineWidth(7.0f),
-                    PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
-                    PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)));
-            style.addLayer(new CircleLayer("nebulosa-destino-punto", FUENTE_DESTINO).withProperties(
-                    PropertyFactory.circleRadius(9.0f),
-                    PropertyFactory.circleColor("#E5484D"),
-                    PropertyFactory.circleStrokeWidth(3.0f),
-                    PropertyFactory.circleStrokeColor("#FFFFFF")));
-            style.addLayer(new CircleLayer("nebulosa-coche-halo", FUENTE_COCHE).withProperties(
-                    PropertyFactory.circleRadius(18.0f),
-                    PropertyFactory.circleColor("#332E9BFF")));
-            style.addLayer(new CircleLayer("nebulosa-coche-punto", FUENTE_COCHE).withProperties(
-                    PropertyFactory.circleRadius(11.0f),
-                    PropertyFactory.circleColor("#2E9BFF"),
-                    PropertyFactory.circleStrokeWidth(4.0f),
-                    PropertyFactory.circleStrokeColor("#FFFFFF")));
-            try {
-                style.addImage("nebulosa-flecha", flechaBitmap());
-                style.addLayer(new org.maplibre.android.style.layers.SymbolLayer("nebulosa-flecha-capa", FUENTE_COCHE)
-                        .withProperties(
-                                PropertyFactory.iconImage("nebulosa-flecha"),
-                                PropertyFactory.iconSize(0.55f),
-                                PropertyFactory.iconAllowOverlap(true),
-                                PropertyFactory.iconIgnorePlacement(true),
-                                PropertyFactory.iconRotate(en3d ? 0.0f : rumbo)));
-            } catch (Throwable unused) {
-            }
+            /* v93: primero la paleta (que añade los edificios en 3D) y DESPUÉS
+               la ruta y el coche: antes se pintaban antes que los edificios y
+               quedaban tapados por ellos. */
             paleta(style);
+            crearCapasNebulosa(style);
             ponerRelleno();
             listo = true;
             if (!Double.isNaN(lat) && !Double.isNaN(lon)) {
@@ -223,6 +193,93 @@ final class MapaNav3D {
             }
             if (!ultimaRuta.isEmpty()) {
                 pintarRuta(ultimaRuta);
+            }
+        } catch (Throwable unused) {
+        }
+    }
+
+    /* Fuentes y capas de Nebulosa, cada una protegida por si el estilo no las
+       admite: así un fallo no deja sin ruta ni sin coche. */
+    private void crearCapasNebulosa(Style style) {
+        try {
+            if (style.getSourceAs(FUENTE_RUTA) == null) {
+                style.addSource(new GeoJsonSource(FUENTE_RUTA, VACIO_LINEA));
+            }
+        } catch (Throwable unused) {
+        }
+        try {
+            if (style.getSourceAs(FUENTE_COCHE) == null) {
+                style.addSource(new GeoJsonSource(FUENTE_COCHE, VACIO_PUNTO));
+            }
+        } catch (Throwable unused) {
+        }
+        try {
+            if (style.getSourceAs(FUENTE_DESTINO) == null) {
+                style.addSource(new GeoJsonSource(FUENTE_DESTINO, VACIO_PUNTO));
+            }
+        } catch (Throwable unused) {
+        }
+        try {
+            if (style.getLayer("nebulosa-ruta-borde") == null) {
+                style.addLayer(new LineLayer("nebulosa-ruta-borde", FUENTE_RUTA).withProperties(
+                        PropertyFactory.lineColor("#0A2B66"),
+                        PropertyFactory.lineWidth(14.0f),
+                        PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+                        PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)));
+            }
+        } catch (Throwable unused) {
+        }
+        try {
+            if (style.getLayer("nebulosa-ruta-linea") == null) {
+                style.addLayer(new LineLayer("nebulosa-ruta-linea", FUENTE_RUTA).withProperties(
+                        PropertyFactory.lineColor("#2FA8FF"),
+                        PropertyFactory.lineWidth(9.0f),
+                        PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+                        PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)));
+            }
+        } catch (Throwable unused) {
+        }
+        try {
+            if (style.getLayer("nebulosa-destino-punto") == null) {
+                style.addLayer(new CircleLayer("nebulosa-destino-punto", FUENTE_DESTINO).withProperties(
+                        PropertyFactory.circleRadius(9.0f),
+                        PropertyFactory.circleColor("#E5484D"),
+                        PropertyFactory.circleStrokeWidth(3.0f),
+                        PropertyFactory.circleStrokeColor("#FFFFFF")));
+            }
+        } catch (Throwable unused) {
+        }
+        try {
+            if (style.getLayer("nebulosa-coche-halo") == null) {
+                style.addLayer(new CircleLayer("nebulosa-coche-halo", FUENTE_COCHE).withProperties(
+                        PropertyFactory.circleRadius(22.0f),
+                        PropertyFactory.circleColor("#332E9BFF")));
+            }
+        } catch (Throwable unused) {
+        }
+        try {
+            if (style.getLayer("nebulosa-coche-punto") == null) {
+                style.addLayer(new CircleLayer("nebulosa-coche-punto", FUENTE_COCHE).withProperties(
+                        PropertyFactory.circleRadius(12.0f),
+                        PropertyFactory.circleColor("#2E9BFF"),
+                        PropertyFactory.circleStrokeWidth(4.0f),
+                        PropertyFactory.circleStrokeColor("#FFFFFF")));
+            }
+        } catch (Throwable unused) {
+        }
+        try {
+            style.addImage("nebulosa-flecha", flechaBitmap());
+        } catch (Throwable unused) {
+        }
+        try {
+            if (style.getLayer("nebulosa-flecha-capa") == null) {
+                style.addLayer(new org.maplibre.android.style.layers.SymbolLayer("nebulosa-flecha-capa", FUENTE_COCHE)
+                        .withProperties(
+                                PropertyFactory.iconImage("nebulosa-flecha"),
+                                PropertyFactory.iconSize(0.72f),
+                                PropertyFactory.iconAllowOverlap(true),
+                                PropertyFactory.iconIgnorePlacement(true),
+                                PropertyFactory.iconRotate(en3d ? 0.0f : rumbo)));
             }
         } catch (Throwable unused) {
         }
@@ -368,6 +425,9 @@ final class MapaNav3D {
 
     private void pintarRuta(String json) {
         try {
+            if (estilo != null && estilo.getSourceAs(FUENTE_RUTA) == null) {
+                crearCapasNebulosa(estilo);
+            }
             GeoJsonSource origen = estilo.getSourceAs(FUENTE_RUTA);
             if (origen != null) {
                 origen.setGeoJson(json);
@@ -407,8 +467,8 @@ final class MapaNav3D {
             }
             CameraPosition posicion = new CameraPosition.Builder()
                     .target(new LatLng(lat, lon))
-                    .zoom(en3d ? 17.3d : 17.0d)
-                    .tilt(en3d ? 60.0d : 0.0d)
+                    .zoom(en3d ? 18.0d : 17.0d)
+                    .tilt(en3d ? 65.0d : 0.0d)
                     .bearing(en3d ? rumbo : 0.0f)
                     .build();
             if (inmediato) {
@@ -433,7 +493,7 @@ final class MapaNav3D {
             if (alto <= 0) {
                 return;
             }
-            control.setPadding(0, Math.round(alto * 0.34f), 0, 0);
+            control.setPadding(0, Math.round(alto * 0.40f), 0, 0);
             paddingPuesto = true;
         } catch (Throwable unused) {
         }

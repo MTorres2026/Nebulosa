@@ -2772,6 +2772,9 @@ public class MainActivity extends Activity {
         android.widget.Button real = new android.widget.Button(this);
         real.setText("GPS real (Waze, Maps…) + panel de Nebulosa encima");
         real.setTextSize(18.0f);
+        android.widget.Button elegir = new android.widget.Button(this);
+        elegir.setText("Elegir la app de GPS del coche…");
+        elegir.setTextSize(18.0f);
         android.widget.Button alLado = new android.widget.Button(this);
         alLado.setText("GPS real al lado (pantalla dividida de Android)");
         alLado.setTextSize(18.0f);
@@ -2785,6 +2788,9 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams lpReal = new LinearLayout.LayoutParams(-1, -2);
         lpReal.topMargin = dp(10);
         raiz.addView(real, lpReal);
+        LinearLayout.LayoutParams lpElegir = new LinearLayout.LayoutParams(-1, -2);
+        lpElegir.topMargin = dp(10);
+        raiz.addView(elegir, lpElegir);
         LinearLayout.LayoutParams lpLado = new LinearLayout.LayoutParams(-1, -2);
         lpLado.topMargin = dp(10);
         raiz.addView(alLado, lpLado);
@@ -2815,6 +2821,13 @@ public class MainActivity extends Activity {
                 abrirGpsConPanel();
             }
         });
+        elegir.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                dlg.dismiss();
+                elegirAppGps();
+            }
+        });
         alLado.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -2836,6 +2849,83 @@ public class MainActivity extends Activity {
             }
         });
         dlg.show();
+    }
+
+    /* v93: lista las apps instaladas que saben navegar (incluida la del propio
+       coche, p. ej. la de BYD) y la guarda como app de navegación de Nebulosa.
+       Después la abre con el panel flotando encima. */
+    private void elegirAppGps() {
+        java.util.LinkedHashMap<String, String> paquetes = new java.util.LinkedHashMap<>();
+        PackageManager pm = getPackageManager();
+        try {
+            Intent geo = new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q="));
+            List<ResolveInfo> lista = pm.queryIntentActivities(geo, 0);
+            if (lista != null) {
+                for (ResolveInfo info : lista) {
+                    if (info.activityInfo != null && info.activityInfo.packageName != null) {
+                        paquetes.put(info.activityInfo.packageName, etiquetaDe(pm, info));
+                    }
+                }
+            }
+        } catch (Throwable unused) {
+        }
+        try {
+            Intent mapas = new Intent(Intent.ACTION_MAIN);
+            mapas.addCategory(Intent.CATEGORY_APP_MAPS);
+            List<ResolveInfo> lista = pm.queryIntentActivities(mapas, 0);
+            if (lista != null) {
+                for (ResolveInfo info : lista) {
+                    if (info.activityInfo != null && info.activityInfo.packageName != null) {
+                        paquetes.put(info.activityInfo.packageName, etiquetaDe(pm, info));
+                    }
+                }
+            }
+        } catch (Throwable unused) {
+        }
+        for (String conocido : new String[]{"com.google.android.apps.maps", "com.Waze", "com.generalmagic.magicearth",
+                "com.autonavi.amapauto", "com.baidu.BaiduMap", "net.osmand.plus"}) {
+            try {
+                if (paquetes.containsKey(conocido)) {
+                    continue;
+                }
+                pm.getApplicationInfo(conocido, 0);
+                paquetes.put(conocido, pm.getApplicationLabel(pm.getApplicationInfo(conocido, 0)).toString());
+            } catch (Throwable unused) {
+            }
+        }
+        if (paquetes.isEmpty()) {
+            Toast.makeText(this, "No hay ninguna app de navegación instalada", 1).show();
+            return;
+        }
+        final String[] valores = paquetes.keySet().toArray(new String[0]);
+        String[] nombres = new String[valores.length];
+        for (int i = 0; i < valores.length; i++) {
+            String etiqueta = paquetes.get(valores[i]);
+            nombres[i] = etiqueta == null || etiqueta.trim().isEmpty() ? valores[i] : etiqueta + "\n" + valores[i];
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("App de GPS del coche")
+                .setItems(nombres, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialogInterface, int i) {
+                        Tema.prefs(MainActivity.this).edit().putString(Tema.K_APP_NAV, valores[i]).apply();
+                        Toast.makeText(MainActivity.this, "GPS de Nebulosa: " + valores[i], 0).show();
+                        abrirGpsConPanel();
+                    }
+                })
+                .setNegativeButton("Cancelar", null)
+                .show();
+    }
+
+    private static String etiquetaDe(PackageManager pm, ResolveInfo info) {
+        try {
+            CharSequence etiqueta = info.loadLabel(pm);
+            if (etiqueta != null && etiqueta.length() > 0) {
+                return etiqueta.toString();
+            }
+        } catch (Throwable unused) {
+        }
+        return info.activityInfo.packageName;
     }
 
     /* v90: la opción que funciona en cualquier equipo. Abre esta pantalla en
