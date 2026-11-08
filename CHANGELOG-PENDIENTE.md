@@ -1,3 +1,26 @@
+# Lote v100 (versionCode 100) — PENDIENTE DE PROBAR
+
+## v100 · El botón «Split» vuelve a enseñar los accesos directos
+Reporte del usuario: *«al pulsar en Split me aparece una serie de opciones y lo
+que tiene que aparecer son los accesos directos como me aparecían antes… y no
+funciona nada»*.
+
+`SplitDock3726` mostraba un `AlertDialog` con `setItems` → una **lista de texto**
+con los nombres de los accesos. Ahora:
+
+- Se abre un panel con los **accesos directos tal cual** (icono de la app + nombre)
+  en una fila horizontal desplazable, igual que la tarjeta Split de la pantalla
+  principal. Tocar uno lanza el par y cierra el panel.
+- **Mantener pulsado** un acceso abre la hoja de siempre (abrir / ocultar /
+  abrir la app Split), ahora accesible también desde aquí
+  (`AccesosSplit.mostrarOpcionesPublico`).
+- Si **no hay accesos guardados**, va directo al creador de pares.
+- Si al tocar Android **no deja abrir** el acceso, ya no se queda en un aviso:
+  se abre el **diagnóstico** (HOME resuelto, rol HOME de Nebulosa, permiso de
+  accesos, app Split instalada y accesos guardados).
+- Si **Nebulosa no es la pantalla de inicio**, el panel lo dice y ofrece
+  **«Hacer HOME»** (`pedirNebulosaComoHome`): sin ese rol Android no permite
+  abrir accesos de otra app y por eso «no funcionaba nada».
 # Lote v99 (versionCode 99) — PENDIENTE DE PROBAR EN EL COCHE
 
 ## v99 · Panel y buscador, más cómodos en el coche
