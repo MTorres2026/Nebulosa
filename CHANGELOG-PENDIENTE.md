@@ -1,3 +1,32 @@
+# Lote v88 (versionCode 88) — PENDIENTE DE PROBAR EN EL COCHE
+
+## v88 · El mapa de la vista dividida sigue al coche con flecha y botón «Vamos»
+Reporte del usuario con captura: *«No veo el GPS cercano con la flecha, solo esa
+línea en el mapa. Tampoco hay un botón de inicio de navegación o de "vamos"»*.
+
+- **El mapa ya no se queda en vista general.** Causa raíz: cualquier toque en el
+  mapa generaba `ACTION_MOVE` y `seguirCoche` pasaba a `false` para siempre, así
+  que el mapa se quedaba con la ruta completa (343 km) y el coche era un punto
+  diminuto. Ahora solo un **arrastre real** (`onScroll`) o un **pinch**
+  (`onScale`) sueltan el seguimiento; un toque normal no lo desengancha.
+- **Seguimiento real de navegación:** al aparecer una ruta (o al cambiar de
+  destino) el mapa se pega al coche a **zoom 16**, con el coche en el tercio
+  inferior de la pantalla para ver más carretera por delante.
+- **Flecha de rumbo** en lugar del punto: chevron blanco con relleno del color de
+  acento, halo y sombra, girado según el rumbo del `Location` (o calculado entre
+  dos posiciones si el GPS no da `bearing`). `MapaRutaView.dibujarFlechaCoche()`.
+- **Botón «Vamos»** (`btn_nav_vamos`, grande y siempre visible):
+  - sin destino → abre la búsqueda («Elegir destino»);
+  - con destino y mapa suelto → arranca el seguimiento a zoom de navegación;
+  - en ruta → «En ruta · centrar» (reengancha el mapa);
+  - GPS apagado → «Encender GPS».
+- **Botonera fija abajo** (ya no hay que desplazar el panel para encontrarla):
+  `Vamos` / `Destino` / `Centrar` / `Salir` / `Abrir GPS completo` (+ `Encender
+  GPS` cuando procede). El panel superior se reduce (maniobra 140 dp) para que
+  todo entre en pantallas de coche de 714 px.
+- Nuevos métodos en `MapaRutaView`: `iniciarNavegacion()`, `siguiendo()`.
+- Versión: versionCode 88 / 3.7.45-gps25. Release `v88` con el APK adjunto.
+
 # Lote v87 (versionCode 87) — PENDIENTE DE COMPILAR
 
 ## v87 · «Pantalla dividida / Compartir pantalla con el GPS» ya no se queda en negro

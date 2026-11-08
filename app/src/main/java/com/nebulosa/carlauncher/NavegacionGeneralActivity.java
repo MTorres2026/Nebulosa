@@ -51,6 +51,7 @@ public class NavegacionGeneralActivity extends Activity {
     private TextView txtResumen;
     private TextView txtEstado;
     private Button btnGps;
+    private Button btnVamos;
     private View ancla;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable refresco = new Runnable() { // from class: com.nebulosa.carlauncher.NavegacionGeneralActivity.1
@@ -105,6 +106,7 @@ public class NavegacionGeneralActivity extends Activity {
         txtResumen = (TextView) findViewById(R.id.nav_resumen);
         txtEstado = (TextView) findViewById(R.id.nav_estado);
         btnGps = (Button) findViewById(R.id.btn_nav_gps);
+        btnVamos = (Button) findViewById(R.id.btn_nav_vamos);
         try {
             mapa.setAcento(Tema.colorAcento(this));
         } catch (Throwable unused) {
@@ -126,6 +128,12 @@ public class NavegacionGeneralActivity extends Activity {
         } catch (Throwable t) {
             escena = null;
         }
+        btnVamos.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                pulsarVamos();
+            }
+        });
         Button btnDestino = (Button) findViewById(R.id.btn_nav_destino);
         btnDestino.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -195,6 +203,17 @@ public class NavegacionGeneralActivity extends Activity {
         }
         boolean apagado = escena.gpsApagado();
         btnGps.setVisibility(apagado ? View.VISIBLE : View.GONE);
+        if (btnVamos != null) {
+            if (!gps.tieneDestino()) {
+                btnVamos.setText("Elegir destino");
+            } else if (gps.llegado()) {
+                btnVamos.setText("Has llegado");
+            } else if (mapa != null && mapa.siguiendo()) {
+                btnVamos.setText("En ruta · centrar");
+            } else {
+                btnVamos.setText("Vamos");
+            }
+        }
         if (apagado) {
             txtDestino.setText("GPS apagado");
             txtDist.setText("—");
@@ -202,6 +221,9 @@ public class NavegacionGeneralActivity extends Activity {
             txtSiguiente.setText("");
             txtResumen.setText("");
             txtEstado.setText("GPS apagado");
+            if (btnVamos != null) {
+                btnVamos.setText("Encender GPS");
+            }
             maniobra.setManiobra(0, 0, "");
             mapa.setRutaNavegacion(null, null, Double.NaN, Double.NaN);
             return;
@@ -264,6 +286,34 @@ public class NavegacionGeneralActivity extends Activity {
             return String.format(Locale.US, "%.1f km", Double.valueOf(d / 1000.0d));
         }
         return String.format(Locale.US, "%.0f m", Double.valueOf(Math.max(0.0d, d)));
+    }
+
+    /* v88: «Vamos». Sin destino abre la búsqueda; con destino arranca (o
+       reengancha) la navegación pegando el mapa al coche con su flecha. */
+    private void pulsarVamos() {
+        if (escena == null) {
+            Toast.makeText(this, "La navegación no está disponible: usa «Abrir GPS completo»", 1).show();
+            return;
+        }
+        if (escena.gpsApagado()) {
+            try {
+                escena.encenderGps();
+            } catch (Throwable unused) {
+            }
+            actualizarPanel();
+            return;
+        }
+        GpsConduccion3718 gps = escena.gps();
+        if (gps == null || !gps.tieneDestino()) {
+            abrirBusqueda();
+            return;
+        }
+        try {
+            mapa.iniciarNavegacion();
+        } catch (Throwable unused) {
+        }
+        Toast.makeText(this, "Navegación activa: mapa siguiendo al coche", 0).show();
+        actualizarPanel();
     }
 
     private void abrirBusqueda() {

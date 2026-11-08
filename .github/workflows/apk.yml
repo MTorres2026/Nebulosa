@@ -10,6 +10,10 @@ on:
 permissions:
   contents: write
 
+env:
+  APK_NAME: Nebulosa-v88-gps25.apk
+  RELEASE_TAG: v88
+
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -42,14 +46,14 @@ jobs:
       - name: Preparar artefacto
         run: |
           mkdir -p out
-          cp app/build/outputs/apk/debug/app-debug.apk "out/Nebulosa-v87-gps24.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "out/${{ env.APK_NAME }}"
           ls -l out
 
       - name: Subir APK
         uses: actions/upload-artifact@v4
         with:
           name: nebulosa-apk
-          path: out/Nebulosa-v87-gps24.apk
+          path: out/${{ env.APK_NAME }}
           if-no-files-found: error
 
       # Release de GitHub con el APK adjunto: es el enlace de descarga directo
@@ -60,14 +64,14 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release view v87 >/dev/null 2>&1 || gh release create v87 \
+          gh release view "$RELEASE_TAG" >/dev/null 2>&1 || gh release create "$RELEASE_TAG" \
             --target "$GITHUB_SHA" \
-            --title "Nebulosa v87 · 3.7.44-gps24" \
-            --notes "Vista dividida rehecha con la técnica del planificador EV (panel nativo + MapaRutaView), «Compartir pantalla con el GPS» con la app elegida / Magic Earth / Google Maps, y avisos claros en vez de pantallas negras.
+            --title "Nebulosa $RELEASE_TAG · 3.7.45-gps25" \
+            --notes "Navegación dividida: el mapa sigue al coche con flecha de rumbo, zoom de navegación y botón «Vamos». Botonera fija abajo (Vamos / Destino / Centrar / Salir / Abrir GPS completo).
 
-          versionCode 87 · versionName 3.7.44-gps24 · minSdk 24 · target 34
+          versionCode 88 · versionName 3.7.45-gps25 · minSdk 24 · target 34
           Firma: clave de depuración (desinstala la Nebulosa anterior antes de instalar)."
-          gh release upload v87 out/Nebulosa-v87-gps24.apk --clobber
+          gh release upload "$RELEASE_TAG" "out/${{ env.APK_NAME }}" --clobber
 
       # Además se publica como etiqueta git: así el APK se puede traer por git
       # (mismo canal que el código) sin tocar ramas.
@@ -75,8 +79,8 @@ jobs:
         run: |
           git config user.name "nebulosa-ci"
           git config user.email "ci@nebulosa.local"
-          cp out/Nebulosa-v87-gps24.apk ./Nebulosa-v87-gps24.apk
-          git add -f Nebulosa-v87-gps24.apk
+          cp "out/${{ env.APK_NAME }}" "./$APK_NAME"
+          git add -f "$APK_NAME"
           git commit -qm "APK v87 (artefacto de compilacion)"
-          git tag -f apk-v87
-          git push -f origin refs/tags/apk-v87
+          git tag -f "apk-$RELEASE_TAG"
+          git push -f origin "refs/tags/apk-$RELEASE_TAG"
