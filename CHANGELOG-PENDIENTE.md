@@ -1,3 +1,26 @@
+# Lote v101 (versionCode 101) — PENDIENTE DE PROBAR
+
+## v101 · Pares propios de Nebulosa («Crear par» que sí funciona)
+Reporte del usuario: *«no me deja crear un nuevo par; al pulsar «Crear par» sale
+una lista de los pares que tengo y no funciona»*.
+
+La creación dependía de la app Split de terceros: si no expone su pantalla de
+configuración de accesos, `abrirCreador()` solo abría la app y ahí se acababa
+todo. Ahora:
+
+- **`ParesNebulosa`** (clase nueva): guarda pares `{nombre, paquete A, paquete
+  B}` en `split_pares_nebulosa` y los lanza con las dos mitades de Android
+  (`ActivityOptions.setLaunchBounds` + `FLAG_ACTIVITY_LAUNCH_ADJACENT`); si el
+  equipo no admite ventanas, abre la primera app y luego la segunda.
+- El botón **«Crear par»** pregunta en claro: **«Par propio de Nebulosa (elige
+  2 apps)»** o **«Con la app Split…»**. El primero pide *app de la izquierda* y
+  *app de la derecha* con la lista de apps instaladas y guarda el par al
+  instante; no depende de nadie.
+- Los pares propios salen **los primeros** en el panel de Split, con el icono
+  de la primera app; tocarlos abre el par y mantener pulsado permite abrirlo o
+  **quitarlo**.
+- Si no hay ni accesos de la app Split ni pares propios, «Split» va directo a
+  «Crear un par» en vez de quedarse en un aviso.
 # Lote v100 (versionCode 100) — PENDIENTE DE PROBAR
 
 ## v100 · El botón «Split» vuelve a enseñar los accesos directos
