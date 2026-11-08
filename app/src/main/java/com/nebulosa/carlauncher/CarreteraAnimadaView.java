@@ -526,7 +526,7 @@ public class CarreteraAnimadaView extends View {
     }
 
     /* v105: x de la vista que corresponde a una fracción del ANCHO DE PANTALLA. */
-    private float xSegunPantalla(float fraccion, int anchoVista) {
+    private float xSegunPantalla(float fraccion, float anchoVista) {
         try {
             if (getParent() instanceof View) {
                 View padre = (View) getParent();
