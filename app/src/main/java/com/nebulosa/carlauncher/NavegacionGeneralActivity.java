@@ -78,6 +78,7 @@ public class NavegacionGeneralActivity extends Activity {
     private boolean flotanteVisible;
     private ScrollView panelFlotante;
     private int anchoFlotanteAplicado;
+    private int anchoPantallaActual;
     /* v97: buscador que vive DENTRO del panel flotante. Un diálogo de la
        actividad se quedaría detrás del GPS y parecería que «Destino» no hace
        nada. */
@@ -213,7 +214,7 @@ public class NavegacionGeneralActivity extends Activity {
        42 % en vertical. Se recalcula con la pantalla de ahora, así que también
        vale al girar. */
     private int anchoPanelObjetivo(WindowManager gestor) {
-        int anchoPantalla;
+        int anchoPantalla = 0;
         int altoPantalla;
         try {
             if (Build.VERSION.SDK_INT >= 30) {
@@ -231,6 +232,7 @@ public class NavegacionGeneralActivity extends Activity {
             anchoPantalla = dm.widthPixels;
             altoPantalla = dm.heightPixels;
         }
+        anchoPantallaActual = anchoPantalla;
         int guardado = Tema.prefs(this).getInt("nav_panel_ancho", 0);
         float fraccion;
         if (guardado >= 20 && guardado <= 62) {
@@ -272,7 +274,7 @@ public class NavegacionGeneralActivity extends Activity {
                 lp.y = 0;
                 gestor.updateViewLayout(panelFlotante, lp);
                 anchoFlotanteAplicado = ancho;
-                aplicarModoCompacto(ancho, anchoPantalla);
+                aplicarModoCompacto(ancho, anchoPantallaActual);
             }
         } catch (Throwable unused) {
         }
