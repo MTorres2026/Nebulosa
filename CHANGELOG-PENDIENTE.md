@@ -26,8 +26,15 @@ indicaciones a la izquierda).
     destruye y se sigue usando el `MapaRutaView` de siempre (nunca negro).
 - Dependencias: `org.maplibre.gl:android-sdk:11.11.0` y `android.useAndroidX=true`
   (el proyecto no usaba ninguna librería de soporte, así que el cambio es directo).
+- **Aspecto de navegador de coche**: paleta nocturna sobre el estilo vectorial
+  (fondo azul noche, agua azulada, calles grises, etiquetas claras con halo) y
+  **edificios en 3D** por `fill-extrusion` (`render_height`) cuando el estilo no
+  los trae. Es el look de las capturas de referencia del BYD.
 - El panel de instrucciones de la izquierda y la opción «GPS real + panel
   flotante encima» de la v90 se mantienen.
+- CI: Gradle se toma del runner (la acción `setup-gradle` fallaba por el servicio
+  de caché) y, si algo falla, el registro de compilación se publica en la
+  etiqueta git `log-vNN` para poder leerlo desde aquí.
 
 # Lote v90 (versionCode 90) — PENDIENTE DE PROBAR EN EL COCHE
 
