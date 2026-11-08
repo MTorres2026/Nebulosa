@@ -57,10 +57,15 @@ jobs:
           printf 'storeFile=keystore/nebulosa.jks\nstorePassword=nebulosa2026\nkeyAlias=nebulosa\nkeyPassword=nebulosa2026\n' > keystore.properties
           cat keystore.properties
 
+      # Gradle se descarga directamente: la acción setup-gradle depende del
+      # servicio de caché de Actions, que en este repositorio devuelve 400 y
+      # hacía fallar el paso sin llegar a compilar.
       - name: Gradle 8.7
-        uses: gradle/actions/setup-gradle@v3
-        with:
-          gradle-version: '8.7'
+        run: |
+          set -e
+          curl -sSL --retry 3 -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.7-bin.zip
+          unzip -q /tmp/gradle.zip -d "$HOME/gradle-dist"
+          echo "$HOME/gradle-dist/gradle-8.7/bin" >> "$GITHUB_PATH"
 
       - name: Compilar APK firmado
         run: |
