@@ -1,3 +1,19 @@
+# Lote v92 (versionCode 92) — PENDIENTE DE PROBAR EN EL COCHE
+
+## v92 · Cámara trasera 3D de conducción y botón 3D/2D
+Petición del usuario tras ver la v91: *«¿en el mapa no se puede ver la conducción y
+la ruta desde perspectiva trasera en 3D?»*.
+
+- **Inclinación 60°** (antes 55°) y **zoom 17,3**, con el rumbo del coche: la
+  perspectiva es la de detrás del coche mirando a la carretera.
+- **El coche va abajo**: relleno superior del 34 % del alto del mapa
+  (`MapLibreMap.setPadding`), así el punto de mira queda en el tercio inferior y
+  se ve más carretera por delante que a la espalda.
+- **Flecha propia del coche** dibujada como imagen (chevron blanco con borde
+  oscuro y halo azul) sobre el punto; en 3D apunta siempre hacia arriba.
+- **Botón 3D / 2D** sobre el mapa: alterna la perspectiva trasera y la vista
+  plana con el norte arriba (para mirar el mapa sin que gire).
+
 # Lote v91 (versionCode 91) — PENDIENTE DE PROBAR EN EL COCHE
 
 ## v91 · Mapa de navegación 3D real (MapLibre) y vuelta al horizontal

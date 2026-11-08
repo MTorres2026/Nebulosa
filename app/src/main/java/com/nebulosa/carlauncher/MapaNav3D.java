@@ -88,6 +88,9 @@ final class MapaNav3D {
     private boolean listo;
     private int intentoEstilo;
     private boolean siguiendo = true;
+    /* v92: cámara trasera 3D (perspectiva de conducción) y su interruptor. */
+    private boolean en3d = true;
+    private boolean paddingPuesto;
     private float rumbo;
     private double lat = Double.NaN;
     private double lon = Double.NaN;
@@ -201,7 +204,19 @@ final class MapaNav3D {
                     PropertyFactory.circleColor("#2E9BFF"),
                     PropertyFactory.circleStrokeWidth(4.0f),
                     PropertyFactory.circleStrokeColor("#FFFFFF")));
+            try {
+                style.addImage("nebulosa-flecha", flechaBitmap());
+                style.addLayer(new org.maplibre.android.style.layers.SymbolLayer("nebulosa-flecha-capa", FUENTE_COCHE)
+                        .withProperties(
+                                PropertyFactory.iconImage("nebulosa-flecha"),
+                                PropertyFactory.iconSize(0.55f),
+                                PropertyFactory.iconAllowOverlap(true),
+                                PropertyFactory.iconIgnorePlacement(true),
+                                PropertyFactory.iconRotate(en3d ? 0.0f : rumbo)));
+            } catch (Throwable unused) {
+            }
             paleta(style);
+            ponerRelleno();
             listo = true;
             if (!Double.isNaN(lat) && !Double.isNaN(lon)) {
                 moverCamara(true);
@@ -327,6 +342,7 @@ final class MapaNav3D {
                     pintarRuta(json);
                 }
             }
+            ponerRelleno();
             if (seguir && !Double.isNaN(lat)) {
                 siguiendo = true;
                 moverCamara(false);
@@ -391,9 +407,9 @@ final class MapaNav3D {
             }
             CameraPosition posicion = new CameraPosition.Builder()
                     .target(new LatLng(lat, lon))
-                    .zoom(17.0d)
-                    .tilt(55.0d)
-                    .bearing(rumbo)
+                    .zoom(en3d ? 17.3d : 17.0d)
+                    .tilt(en3d ? 60.0d : 0.0d)
+                    .bearing(en3d ? rumbo : 0.0f)
                     .build();
             if (inmediato) {
                 control.moveCamera(CameraUpdateFactory.newCameraPosition(posicion));
@@ -402,6 +418,72 @@ final class MapaNav3D {
             }
         } catch (Throwable unused) {
         }
+    }
+
+    /* v92: el coche queda en el tercio inferior de la pantalla (como en un
+       navegador) en vez de en el centro. Se hace con relleno superior: el
+       centro del mapa es el punto al que se mira, y al añadir relleno arriba
+       ese centro baja en la pantalla. */
+    private void ponerRelleno() {
+        try {
+            if (paddingPuesto || mapa == null || control == null) {
+                return;
+            }
+            int alto = mapa.getHeight();
+            if (alto <= 0) {
+                return;
+            }
+            control.setPadding(0, Math.round(alto * 0.34f), 0, 0);
+            paddingPuesto = true;
+        } catch (Throwable unused) {
+        }
+    }
+
+    /* v92: chevron del coche dibujado por nosotros (sin depender de fuentes). */
+    private android.graphics.Bitmap flechaBitmap() {
+        int lado = 128;
+        android.graphics.Bitmap mapaBits = android.graphics.Bitmap.createBitmap(
+                lado, lado, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas lienzo = new android.graphics.Canvas(mapaBits);
+        android.graphics.Paint pincel = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        pincel.setStyle(android.graphics.Paint.Style.FILL);
+        pincel.setColor(0x552E9BFF);
+        lienzo.drawCircle(lado / 2.0f, lado / 2.0f, lado * 0.44f, pincel);
+        android.graphics.Path cheuron = new android.graphics.Path();
+        float alto = lado * 0.33f;
+        float ancho = lado * 0.23f;
+        cheuron.moveTo(lado / 2.0f, lado / 2.0f - alto);
+        cheuron.lineTo(lado / 2.0f + ancho, lado / 2.0f + alto * 0.75f);
+        cheuron.lineTo(lado / 2.0f, lado / 2.0f + alto * 0.3f);
+        cheuron.lineTo(lado / 2.0f - ancho, lado / 2.0f + alto * 0.75f);
+        cheuron.close();
+        pincel.setStyle(android.graphics.Paint.Style.STROKE);
+        pincel.setStrokeWidth(lado * 0.06f);
+        pincel.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+        pincel.setColor(0xFF0B2A5B);
+        lienzo.drawPath(cheuron, pincel);
+        pincel.setStyle(android.graphics.Paint.Style.FILL);
+        pincel.setColor(0xFFFFFFFF);
+        lienzo.drawPath(cheuron, pincel);
+        return mapaBits;
+    }
+
+    boolean en3d() {
+        return en3d;
+    }
+
+    /* v92: alterna perspectiva trasera 3D y plano (norte arriba). */
+    void alternar2d3d() {
+        en3d = !en3d;
+        siguiendo = true;
+        try {
+            org.maplibre.android.style.layers.Layer flecha = estilo == null ? null : estilo.getLayer("nebulosa-flecha-capa");
+            if (flecha != null) {
+                flecha.setProperties(PropertyFactory.iconRotate(en3d ? 0.0f : rumbo));
+            }
+        } catch (Throwable unused) {
+        }
+        moverCamara(true);
     }
 
     void pausar() {

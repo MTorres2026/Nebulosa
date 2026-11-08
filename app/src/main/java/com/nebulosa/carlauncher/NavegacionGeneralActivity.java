@@ -461,6 +461,18 @@ public class NavegacionGeneralActivity extends Activity {
                 }
             });
         }
+        Button btn3d = (Button) findViewById(R.id.btn_nav_3d);
+        if (btn3d != null) {
+            btn3d.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (mapa3d != null) {
+                        mapa3d.alternar2d3d();
+                        ((Button) v).setText(mapa3d.en3d() ? "3D" : "2D");
+                    }
+                }
+            });
+        }
         btnGps.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
