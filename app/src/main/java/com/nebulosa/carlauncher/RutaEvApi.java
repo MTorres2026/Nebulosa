@@ -124,7 +124,7 @@ public final class RutaEvApi {
             punto.lat = pLat;
             punto.lon = pLon;
             punto.id = elemento.optString("type", "") + elemento.optLong("id", 0L);
-            punto.distanciaM = distanciaMetros(lat, lon, pLat, pLon);
+            punto.distanciaM = (float) distanciaMetros(lat, lon, pLat, pLon);
             rellenarPunto(punto, tipo, etiquetas);
             if (punto.nombre == null || punto.nombre.trim().isEmpty()) {
                 punto.nombre = nombrePorDefecto(tipo);
@@ -254,15 +254,6 @@ public final class RutaEvApi {
         }
     }
 
-    public static float distanciaMetros(double lat1, double lon1, double lat2, double lon2) {
-        double r = 6371000.0d;
-        double dLat = Math.toRadians(lat2 - lat1);
-        double dLon = Math.toRadians(lon2 - lon1);
-        double a = Math.sin(dLat / 2.0d) * Math.sin(dLat / 2.0d)
-                + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2))
-                * Math.sin(dLon / 2.0d) * Math.sin(dLon / 2.0d);
-        return (float) (r * 2.0d * Math.atan2(Math.sqrt(a), Math.sqrt(1.0d - a)));
-    }
 
     public static final class RutaBase {
         public double distanciaM;
@@ -1924,7 +1915,7 @@ public final class RutaEvApi {
         return -1;
     }
 
-    private static double distanciaMetros(double d, double d2, double d3, double d4) {
+    public static double distanciaMetros(double d, double d2, double d3, double d4) {
         double radians = Math.toRadians(d3 - d) / 2.0d;
         double radians2 = Math.toRadians(d4 - d2) / 2.0d;
         double dSin = (Math.sin(radians) * Math.sin(radians)) + (Math.cos(Math.toRadians(d)) * Math.cos(Math.toRadians(d3)) * Math.sin(radians2) * Math.sin(radians2));

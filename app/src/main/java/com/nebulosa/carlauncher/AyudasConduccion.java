@@ -240,7 +240,7 @@ final class AyudasConduccion {
             return;
         }
         boolean lejos = Double.isNaN(ultimaLat)
-                || RutaEvApi.distanciaMetros(ultimaLat, ultimaLon, aqui.getLatitude(), aqui.getLongitude()) > MOVER_M;
+                || (float) RutaEvApi.distanciaMetros(ultimaLat, ultimaLon, aqui.getLatitude(), aqui.getLongitude()) > MOVER_M;
         boolean caducado = System.currentTimeMillis() - ultimaConsulta > VIGENCIA_MS;
         if ((lejos || (caducado && ultimos.isEmpty())) && !consultando) {
             consultar(aqui, false);
@@ -464,7 +464,7 @@ final class AyudasConduccion {
                 punto.detalle = "Aviso propio";
                 punto.lat = Double.parseDouble(partes[0]);
                 punto.lon = Double.parseDouble(partes[1]);
-                punto.distanciaM = RutaEvApi.distanciaMetros(aqui.getLatitude(), aqui.getLongitude(),
+                punto.distanciaM = (float) RutaEvApi.distanciaMetros(aqui.getLatitude(), aqui.getLongitude(),
                         punto.lat, punto.lon);
                 lista.add(punto);
             } catch (NumberFormatException ignorado) {
