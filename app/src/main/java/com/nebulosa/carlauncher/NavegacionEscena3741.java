@@ -2194,6 +2194,15 @@ public class NavegacionEscena3741 {
         dialog.dismiss();
     }
 
+    /* v99: últimos destinos para el buscador del panel. */
+    public java.util.List<RutaEvApi.Lugar> recientes() {
+        try {
+            return this.destinos.recientes();
+        } catch (Throwable unused) {
+            return new java.util.ArrayList<RutaEvApi.Lugar>();
+        }
+    }
+
     /* v98: voz y velocidad para el panel. */
     public boolean vozSilenciada() {
         try {

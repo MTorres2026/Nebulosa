@@ -312,24 +312,40 @@ public class NavegacionGeneralActivity extends Activity {
         flotDestino = textoFlotante(14.0f, true, 0xFFE8ECF2);
         raiz.addView(flotDestino, new LinearLayout.LayoutParams(-1, -2));
 
+        /* v99: la maniobra va en una tarjeta redondeada para que se separe del
+           mapa del GPS que hay detrás. */
+        LinearLayout tarjeta = new LinearLayout(this);
+        tarjeta.setOrientation(LinearLayout.VERTICAL);
+        android.graphics.drawable.GradientDrawable fondo = new android.graphics.drawable.GradientDrawable();
+        fondo.setColor(0xE60E1620);
+        fondo.setCornerRadius(16.0f * densidad);
+        fondo.setStroke(Math.max(1, Math.round(densidad)), 0x332E9BFF);
+        tarjeta.setBackground(fondo);
+        int padTarjeta = Math.round(8.0f * densidad);
+        tarjeta.setPadding(padTarjeta, padTarjeta, padTarjeta, padTarjeta);
+        LinearLayout.LayoutParams lpTarjeta = new LinearLayout.LayoutParams(-1, -2);
+        lpTarjeta.topMargin = Math.round(6.0f * densidad);
+
         flotManiobra = new VistaManiobra(this);
-        LinearLayout.LayoutParams lpManiobra = new LinearLayout.LayoutParams(-1, Math.round(130.0f * densidad));
-        lpManiobra.topMargin = Math.round(4.0f * densidad);
-        raiz.addView(flotManiobra, lpManiobra);
+        LinearLayout.LayoutParams lpManiobra = new LinearLayout.LayoutParams(-1, Math.round(120.0f * densidad));
+        tarjeta.addView(flotManiobra, lpManiobra);
 
-        flotDist = textoFlotante(26.0f, true, acento);
-        raiz.addView(flotDist, new LinearLayout.LayoutParams(-1, -2));
+        flotDist = textoFlotante(28.0f, true, acento);
+        tarjeta.addView(flotDist, new LinearLayout.LayoutParams(-1, -2));
 
-        flotInstr = textoFlotante(16.0f, true, 0xFFE8ECF2);
+        flotInstr = textoFlotante(17.0f, true, 0xFFE8ECF2);
         flotInstr.setMaxLines(3);
-        raiz.addView(flotInstr, new LinearLayout.LayoutParams(-1, -2));
+        tarjeta.addView(flotInstr, new LinearLayout.LayoutParams(-1, -2));
 
         flotSig = textoFlotante(12.5f, false, 0xFF93A0B4);
         flotSig.setMaxLines(2);
-        raiz.addView(flotSig, new LinearLayout.LayoutParams(-1, -2));
+        tarjeta.addView(flotSig, new LinearLayout.LayoutParams(-1, -2));
+        raiz.addView(tarjeta, lpTarjeta);
 
         flotResumen = textoFlotante(12.5f, true, acento);
-        raiz.addView(flotResumen, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams lpResumen = new LinearLayout.LayoutParams(-1, -2);
+        lpResumen.topMargin = Math.round(4.0f * densidad);
+        raiz.addView(flotResumen, lpResumen);
 
         LinearLayout fila = new LinearLayout(this);
         fila.setOrientation(LinearLayout.HORIZONTAL);
@@ -492,6 +508,15 @@ public class NavegacionGeneralActivity extends Activity {
         }
         cajaBusqueda.setVisibility(View.VISIBLE);
         focoFlotante(true);
+        /* v99: con el campo vacío se ofrecen los últimos destinos. */
+        if (listaBusqueda != null && (campoBusqueda == null || campoBusqueda.getText().toString().trim().isEmpty())) {
+            List<RutaEvApi.Lugar> recientes = null;
+            try {
+                recientes = escena != null ? escena.recientes() : null;
+            } catch (Throwable unused) {
+            }
+            pintarRecientesPanel(recientes);
+        }
         if (campoBusqueda == null) {
             return;
         }
@@ -590,6 +615,18 @@ public class NavegacionGeneralActivity extends Activity {
         }).start();
     }
 
+    /* v99: si no hay recientes, la lista se queda vacía (no «sin resultados»). */
+    private void pintarRecientesPanel(List<RutaEvApi.Lugar> recientes) {
+        if (listaBusqueda == null) {
+            return;
+        }
+        listaBusqueda.removeAllViews();
+        if (recientes == null || recientes.isEmpty()) {
+            return;
+        }
+        pintarResultadosPanel(recientes, null);
+    }
+
     private void pintarResultadosPanel(List<RutaEvApi.Lugar> lugares, String error) {
         if (listaBusqueda == null) {
             return;
@@ -605,10 +642,32 @@ public class NavegacionGeneralActivity extends Activity {
             return;
         }
         int maximo = Math.min(lugares.size(), 6);
+        double aquiLat = Double.NaN;
+        double aquiLon = Double.NaN;
+        try {
+            Location aqui = escena != null && escena.gps() != null ? escena.gps().ultima() : null;
+            if (aqui == null && locationManager != null) {
+                aqui = locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER);
+            }
+            if (aqui != null) {
+                aquiLat = aqui.getLatitude();
+                aquiLon = aqui.getLongitude();
+            }
+        } catch (Throwable unused) {
+        }
         for (int i = 0; i < maximo; i++) {
             final RutaEvApi.Lugar lugar = lugares.get(i);
             Button boton = new Button(this);
-            boton.setText(lugar.etiqueta());
+            String etiqueta = lugar.etiqueta();
+            if (!Double.isNaN(aquiLat)) {
+                double metros = distanciaMetros(aquiLat, aquiLon, lugar.lat, lugar.lon);
+                if (metros > 0.0d) {
+                    etiqueta = etiqueta + "  ·  " + (metros >= 1000.0d
+                            ? String.format(Locale.US, "%.1f km", Double.valueOf(metros / 1000.0d))
+                            : String.format(Locale.US, "%.0f m", Double.valueOf(metros)));
+                }
+            }
+            boton.setText(etiqueta);
             boton.setAllCaps(false);
             boton.setTextSize(13.0f);
             boton.setMinHeight(0);
@@ -1018,6 +1077,12 @@ public class NavegacionGeneralActivity extends Activity {
             sb.append(" · ").append(Math.round(velocidad)).append(" km/h");
         }
         return sb.toString();
+    }
+
+    private static double distanciaMetros(double lat1, double lon1, double lat2, double lon2) {
+        double dLat = Math.toRadians(lat2 - lat1);
+        double dLon = Math.toRadians(lon2 - lon1) * Math.cos(Math.toRadians((lat1 + lat2) / 2.0d));
+        return 6371000.0d * Math.sqrt((dLat * dLat) + (dLon * dLon));
     }
 
     private static String distTxt(double d) {

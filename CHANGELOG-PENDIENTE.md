@@ -1,3 +1,12 @@
+# Lote v99 (versionCode 99) — PENDIENTE DE PROBAR EN EL COCHE
+
+## v99 · Panel y buscador, más cómodos en el coche
+- **Tarjeta de maniobra**: la flecha, la distancia y la instrucción van en una
+  tarjeta negra redondeada con borde azul tenue, así se separan del mapa del GPS
+  que hay detrás (antes flotaban sobre el mapa y se mezclaban).
+- Distancia más grande y legible, instrucción a 17 sp.
+- **Buscador**: al abrirlo con el campo vacío enseña los **últimos destinos**
+  (si los hay) y cada resultado muestra la **distancia** (`· 2,3 km`).
 # Lote v98 (versionCode 98) — PENDIENTE DE PROBAR EN EL COCHE
 
 ## v98 · Pulido general (mapa, panel y voz)
