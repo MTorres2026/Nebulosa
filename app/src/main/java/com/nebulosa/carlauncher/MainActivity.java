@@ -834,7 +834,8 @@ public class MainActivity extends Activity {
         } else {
             iDp = dp(z ? 322 : 392);
         }
-        int iMax2 = Math.max(dp(132), Math.min(dp(250), height - iDp));
+        /* v105: tope más bajo para que velocidad y música quepan juntas sin scroll. */
+        int iMax2 = Math.max(dp(126), Math.min(dp(190), height - iDp));
         ViewGroup.LayoutParams layoutParams = this.gaugeVel.getLayoutParams();
         if (Math.abs(layoutParams.height - iMax2) > dp(4)) {
             layoutParams.height = iMax2;

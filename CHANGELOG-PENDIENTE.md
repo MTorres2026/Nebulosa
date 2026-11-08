@@ -1,3 +1,23 @@
+# Lote v105 (versionCode 105) — PENDIENTE DE PROBAR
+
+## v105 · Drácula: carroza en el camino y música que cabe
+Reporte del usuario (foto): *«en la pantalla de Drácula el carro con los caballos
+está desplazado muy a la derecha, el camino marcado por piedras está vacío… y lo
+de la música está demasiado grande, abajo queda entrecortado y no hay scroll;
+deberían verse las dos cosas: velocímetro y barra de música»*.
+
+- **Carroza sobre el camino**: la posición horizontal ya no se calcula sobre el
+  ancho del `CarreteraAnimadaView` (que va con márgenes y por eso caía a la
+  derecha), sino sobre el **ancho de pantalla** con `xSegunPantalla(0.46)`
+  (0,50 en la vista trasera). Se limita al 18 %–82 % de la vista para que nunca
+  se salga. `fondo_dracula_ii_camino_seal` tiene el camino con piedras centrado
+  hacia el 38–52 % del ancho: la carroza queda encima.
+- **Música compacta**: tarjeta con 10 dp de relleno, carátula 46 dp, botones
+  50×46 dp, barra de progreso de 6 dp y menos márgenes. La columna ya no lleva
+  `paddingBottom` de 58 dp.
+- **Velocímetro más bajo**: por XML 180 dp y el cálculo automático tope 190 dp
+  (mínimo 126 dp), de modo que estado + música caben juntos en la pantalla sin
+  tener que desplazar.
 # Lote v104 (versionCode 104) — PENDIENTE DE PROBAR
 
 ## v104 · Nada del GPS del coche sale recortado

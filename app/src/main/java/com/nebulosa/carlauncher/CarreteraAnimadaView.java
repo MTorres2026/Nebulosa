@@ -464,12 +464,16 @@ public class CarreteraAnimadaView extends View {
         float width2 = bitmapSpriteActual != null ? ((float) bitmapSpriteActual.getWidth()) / ((float) bitmapSpriteActual.getHeight()) : 1.16f;
         if (this.integradaDracula && this.modoTrasero) {
             float f4t = width;
-            f3 = f4t * 0.5f;
+            f3 = xSegunPantalla(0.50f, f4t);
             fMin2 = Math.min(0.62f * f4t, height * 0.66f * width2);
             f2 = 0.94f;
         } else if (this.integradaDracula) {
             float f4 = width;
-            f3 = f4 * 0.51f;
+            /* v105: la carroza va SOBRE el camino de piedras del fondo (que está
+               hacia la mitad izquierda-centro), no en el centro del lienzo ni
+               desplazada a la derecha. La posición se toma de la pantalla, no
+               del tamaño de esta vista, que va con márgenes. */
+            f3 = xSegunPantalla(0.46f, f4);
             fMin2 = Math.min(0.93f * f4, height * 0.82f * width2);
             f2 = 0.995f;
         } else {
@@ -519,6 +523,24 @@ public class CarreteraAnimadaView extends View {
         if (navegacionEscena3741 != null) {
             navegacionEscena3741.dibujarCompacto(canvas, getWidth(), getHeight(), this.pintor, 0);
         }
+    }
+
+    /* v105: x de la vista que corresponde a una fracción del ANCHO DE PANTALLA. */
+    private float xSegunPantalla(float fraccion, int anchoVista) {
+        try {
+            if (getParent() instanceof View) {
+                View padre = (View) getParent();
+                int anchoPadre = padre.getWidth();
+                if (anchoPadre > 0) {
+                    float x = (fraccion * anchoPadre) - getLeft();
+                    float minimo = anchoVista * 0.18f;
+                    float maximo = anchoVista * 0.82f;
+                    return Math.max(minimo, Math.min(maximo, x));
+                }
+            }
+        } catch (Throwable unused) {
+        }
+        return anchoVista * fraccion;
     }
 
     private void dibujarRayasSuelo(Canvas canvas, int i, int i2, float f, float f2, float f3) {
