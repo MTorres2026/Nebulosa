@@ -1,3 +1,27 @@
+# Lote v109 (versionCode 109) — PENDIENTE DE PROBAR
+
+## v109 · Avisos del móvil dentro de Nebulosa (lado receptor del Ticker)
+El ZIP que pasó el usuario traía la app del móvil (`com.nebulosa.ticker`) pero no el
+lado que recibe: su propio LEEME lo decía («falta el lado receptor dentro de
+Nebulosa»). Esa parte es la que se ha hecho aquí.
+
+- **Núcleo reutilizado tal cual**: `core/` (Cripto HKDF-SHA256 + AES-256-GCM, Canal,
+  MiniJson, Mensaje, ClienteTicker, ColaTicker, Horario) movido a
+  `com.nebulosa.carlauncher.ticker.core`, sin tocar nada de la lógica.
+- **`TickerReceptor`**: conexión única para toda la app (sobrevive al cambio de
+  pantalla), reintentos con espera creciente, pausa, silencio horario e historial de
+  los últimos 40 avisos.
+- **Búsqueda automática del móvil**: si no se escribe la IP, recorre la Wi-Fi
+  (254 equipos, 32 hilos, 400 ms por intento) buscando el puerto 48765. Basta el
+  código: no hay que mirar la IP del móvil.
+- **`BarraTicker`**: barra oscura que baja desde arriba, con el nombre de la app en
+  azul, el título en negrita y el texto; se esconde sola y se encola si llegan varios
+  avisos seguidos. Encima de la pantalla de inicio **y** de la de navegación.
+- **Chip AVISOS** en la cabecera del inicio (con punto verde/ámbar/rojo según la
+  conexión) que abre los ajustes del ticker.
+- **`TickerAjustesActivity`**: activar/pausar, código de 16 caracteres, IP opcional,
+  botón *Buscar el móvil en esta Wi-Fi*, duración de cada aviso e historial.
+
 # Lote v108 (versionCode 108) — PENDIENTE DE PROBAR
 
 ## v108 · Ideas aprovechadas del MainActivity de Claude

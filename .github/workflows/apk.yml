@@ -11,8 +11,8 @@ permissions:
   contents: write
 
 env:
-  APK_NAME: Nebulosa-v108-gps43.apk
-  RELEASE_TAG: v108
+  APK_NAME: Nebulosa-v109-ticker.apk
+  RELEASE_TAG: v109
 
 jobs:
   apk:
@@ -117,27 +117,28 @@ jobs:
       # (https://github.com/<repo>/releases/download/vNN/<apk>) equivalente a
       # las releases v85/v86. La subida de adjuntos solo puede hacerse desde el
       # propio runner, no desde el entorno de trabajo.
-      - name: Publicar release v87 con el APK
+      - name: Publicar release con el APK
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release view "$RELEASE_TAG" >/dev/null 2>&1 || gh release create "$RELEASE_TAG" \
             --target "$GITHUB_SHA" \
-            --title "Nebulosa $RELEASE_TAG · 3.7.48-gps43" \
-            --notes "Nebulosa + GPS real: el panel de instrucciones se abre como ventana primaria y la app de mapas de siempre (Waze, Google Maps, Magic Earth…) va en la otra mitad con la pantalla dividida de Android. Si el equipo no admite dos ventanas, el panel avisa y ofrece abrirlo a pantalla completa, meterlo dentro de Nebulosa (ActivityView, Android 11+) o volver al mapa propio.
+            --title "Nebulosa $RELEASE_TAG · 3.7.49-ticker" \
+            --notes "Avisos del móvil (ticker) dentro de Nebulosa: la app Nebulosa Ticker del móvil manda sus notificaciones por Wi-Fi (AES-256-GCM, puerto 48765) y en el coche aparecen en una barra oscura que baja desde arriba, encima del inicio y del GPS. Chip AVISOS en la cabecera para emparejar con el código de 16 caracteres; Nebulosa encuentra el móvil sola en la Wi-Fi.
 
-          versionCode 108 · versionName 3.7.48-gps43 · minSdk 24 · target 34
-          Firma estable de Nebulosa: se instala encima de la v107 sin desinstalar."
+          versionCode 109 · versionName 3.7.49-ticker · minSdk 24 · target 34
+          Firma estable de Nebulosa: se instala encima de la v108 sin desinstalar.
+          Hace falta instalar también la app del móvil: release ticker-v1."
           gh release upload "$RELEASE_TAG" "out/${{ env.APK_NAME }}" --clobber
 
       # Además se publica como etiqueta git: así el APK se puede traer por git
       # (mismo canal que el código) sin tocar ramas.
-      - name: Publicar APK en la etiqueta apk-v87
+      - name: Publicar APK en la etiqueta apk-vNN
         run: |
           git config user.name "nebulosa-ci"
           git config user.email "ci@nebulosa.local"
           cp "out/${{ env.APK_NAME }}" "./$APK_NAME"
           git add -f "$APK_NAME"
-          git commit -qm "APK v87 (artefacto de compilacion)"
+          git commit -qm "APK v109 (artefacto de compilacion)"
           git tag -f "apk-$RELEASE_TAG"
           git push -f origin "refs/tags/apk-$RELEASE_TAG"

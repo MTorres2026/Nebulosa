@@ -103,6 +103,7 @@ public class MainActivity extends Activity {
     private View panelFavDer;
     private View panelViaje;
     private PantallaConduccionView pantallaConduccion379;
+    private com.nebulosa.carlauncher.ticker.BarraTicker barraTicker;
     private TextView qDist;
     private TextView qMax;
     private TextView qMedia;
@@ -380,6 +381,10 @@ public class MainActivity extends Activity {
 
     @Override // android.app.Activity
     protected void onDestroy() {
+        if (this.barraTicker != null) {
+            this.barraTicker.cerrar();
+            this.barraTicker = null;
+        }
         NavegacionEscena3741 navegacionEscena3741 = this.navegacionEscena3741;
         if (navegacionEscena3741 != null) {
             navegacionEscena3741.cerrar();
@@ -544,6 +549,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle bundle) {
         super.onCreate(bundle);
         setContentView(R.layout.activity_main);
+        engancharTicker();
         this.fondo = (FondoNebulosaView) findViewById(R.id.fondo);
         ObdManager.get().iniciarContexto(this);
         this.gaugeVel = (GaugeView) findViewById(R.id.gauge_vel);
@@ -1210,6 +1216,73 @@ public class MainActivity extends Activity {
         }
         this.carreteraAnimada.setVisibility(8);
         this.fondo.setModoCarretera(false);
+    }
+
+    /* v109: avisos del móvil (ticker). La barra se pinta encima de la pantalla de
+       inicio y el chip AVISOS de la cabecera lleva a los ajustes del ticker. */
+    private void engancharTicker() {
+        try {
+            com.nebulosa.carlauncher.ticker.TickerReceptor receptor =
+                    com.nebulosa.carlauncher.ticker.TickerReceptor.get(this);
+            this.barraTicker = com.nebulosa.carlauncher.ticker.BarraTicker.crear(this);
+            receptor.registrar(new com.nebulosa.carlauncher.ticker.TickerReceptor.Observador() {
+                @Override
+                public void aviso(com.nebulosa.carlauncher.ticker.core.Mensaje mensaje) {
+                    // la barra se pinta sola
+                }
+
+                @Override
+                public void estado(com.nebulosa.carlauncher.ticker.core.ClienteTicker.Estado estado, String detalle) {
+                    pintarChipTicker(estado);
+                }
+            });
+            receptor.iniciar();
+            pintarChipTicker(receptor.estado());
+            View chip = findViewById(R.id.chip_ticker);
+            if (chip != null) {
+                chip.setOnClickListener(new View.OnClickListener() {
+                    @Override // android.view.View.OnClickListener
+                    public void onClick(View view) {
+                        startActivity(new Intent(MainActivity.this,
+                                com.nebulosa.carlauncher.ticker.TickerAjustesActivity.class));
+                    }
+                });
+            }
+        } catch (Throwable t) {
+            // si el ticker falla, el resto del lanzador sigue funcionando
+        }
+    }
+
+    private void pintarChipTicker(com.nebulosa.carlauncher.ticker.core.ClienteTicker.Estado estado) {
+        View chip = findViewById(R.id.chip_ticker);
+        if (!(chip instanceof TextView)) {
+            return;
+        }
+        TextView texto = (TextView) chip;
+        int color;
+        String etiqueta;
+        switch (estado) {
+            case CONECTADO:
+                color = 0xFF57D98A;
+                etiqueta = "AVISOS ●";
+                break;
+            case CONECTANDO:
+            case BUSCANDO:
+                color = 0xFFFFC857;
+                etiqueta = "AVISOS …";
+                break;
+            case CODIGO_INCORRECTO:
+            case ERROR:
+                color = 0xFFFF6B6B;
+                etiqueta = "AVISOS !";
+                break;
+            default:
+                color = 0xFF4FC3F7;
+                etiqueta = "AVISOS";
+                break;
+        }
+        texto.setTextColor(color);
+        texto.setText(etiqueta);
     }
 
     private void publicarAvisosCarretera() {

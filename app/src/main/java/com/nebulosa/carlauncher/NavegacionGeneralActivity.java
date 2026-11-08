@@ -50,6 +50,7 @@ import java.util.Locale;
    y parecía que el botón no hacía nada. La escena se sigue usando, pero solo
    para GPS, ruta, voz y búsqueda de destino: nada de ella se dibuja. */
 public class NavegacionGeneralActivity extends Activity {
+    private com.nebulosa.carlauncher.ticker.BarraTicker barraTicker;
     private NavegacionEscena3741 escena;
     private LocationManager locationManager;
     private boolean registrada;
@@ -1174,6 +1175,12 @@ public class NavegacionGeneralActivity extends Activity {
             getWindow().setNavigationBarColor(0xFF0B1016);
         }
         setContentView(R.layout.activity_navegacion_general);
+        try {
+            barraTicker = com.nebulosa.carlauncher.ticker.BarraTicker.crear(this);
+            com.nebulosa.carlauncher.ticker.TickerReceptor.get(this).iniciar();
+        } catch (Throwable t) {
+            barraTicker = null;
+        }
         soloPanel = getIntent() != null && getIntent().getBooleanExtra(SplitGps.EXTRA_SOLO_PANEL, false);
         flotante = getIntent() != null && getIntent().getBooleanExtra("flotante", false);
         if (soloPanel) {
@@ -1686,6 +1693,10 @@ public class NavegacionGeneralActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (barraTicker != null) {
+            barraTicker.cerrar();
+            barraTicker = null;
+        }
         handler.removeCallbacks(refresco);
         desregistrarGps();
         if (mapa3d != null) {

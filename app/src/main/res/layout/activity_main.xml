@@ -39,6 +39,15 @@
                 android:layout_height="wrap_content"
                 android:text="OBD: —"
                 android:layout_marginStart="14dp"/>
+            <TextView
+                android:textSize="13sp"
+                android:textColor="#ff4fc3f7"
+                android:id="@+id/chip_ticker"
+                android:background="@drawable/pastilla"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:text="AVISOS"/>
             <View
                 android:layout_width="0dp"
                 android:layout_height="1dp"
