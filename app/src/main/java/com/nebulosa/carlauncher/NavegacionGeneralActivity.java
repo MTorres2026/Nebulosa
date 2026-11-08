@@ -1482,6 +1482,9 @@ public class NavegacionGeneralActivity extends Activity {
                 btnVamos.setText("Encender GPS");
             }
             maniobra.setManiobra(0, 0, "");
+            if (huecoManiobra != null) {
+                huecoManiobra.setVisibility(View.GONE);
+            }
             mapa.setRutaNavegacion(null, null, Double.NaN, Double.NaN);
             if (mapa3d != null) {
                 mapa3d.actualizar(null, null, Double.NaN, Double.NaN, false);
@@ -1531,8 +1534,12 @@ public class NavegacionGeneralActivity extends Activity {
             txtInstruccion.setText("¿A dónde vamos?");
             txtSiguiente.setText("Toca «Destino» para buscar un lugar");
             txtResumen.setText("");
-            maniobraCerca = true;
-            mostrarHuecoManiobra(true);
+            /* v117: sin ruta no hay maniobra que enseñar: fuera el cuadro grande
+               (solo quedan «¿A dónde vamos?» y el botón de elegir destino). */
+            maniobraCerca = false;
+            if (huecoManiobra != null) {
+                huecoManiobra.setVisibility(View.GONE);
+            }
             maniobra.setManiobra(GpsConduccion3718.RECTO, 0, "");
             txtEstado.setText("GPS listo: sin ruta activa");
         }

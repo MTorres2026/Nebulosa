@@ -1,3 +1,18 @@
+# Lote v117 (versionCode 117) — PENDIENTE DE PROBAR
+
+## v117 · Edificios oscuros y fuera el cuadro de maniobra sin ruta
+Con la captura del usuario del 08/11 a las 21:15: los edificios seguían en beige y el
+cuadro grande de «Sin destino» con la flecha ocupaba media pantalla.
+
+- **Edificios**: el estilo Liberty ya trae su propia capa `building-3d`, y es una
+  **fill-extrusion**, no un relleno. `paleta()` y `paletaGenerica()` solo tocaban
+  FillLayer/LineLayer/Background/Raster, así que la extrusión se quedaba con el color
+  del estilo (beige claro). Ahora también se tratan las **FillExtrusionLayer**
+  (`fillExtrusionColor #33404F`, opacidad 0,95).
+- **Sin ruta**: `hueco_maniobra` se oculta, así que desaparece la caja con la flecha y
+  la barra azul. Quedan «Sin destino», «¿A dónde vamos?» y el botón grande de elegir
+  destino. También se oculta con el GPS apagado.
+
 # Lote v116 (versionCode 116) — PENDIENTE DE PROBAR
 
 ## v116 · La maniobra grande solo cuando queda poco

@@ -447,6 +447,13 @@ final class MapaNav3D {
                         existente.setProperties(PropertyFactory.backgroundColor(color));
                     } else if (existente instanceof org.maplibre.android.style.layers.RasterLayer) {
                         existente.setProperties(PropertyFactory.rasterOpacity(0.0f));
+                    } else if (existente instanceof org.maplibre.android.style.layers.FillExtrusionLayer) {
+                        /* v117: el estilo Liberty YA trae su propia capa de edificios
+                           en 3D (building-3d) y es una extrusión, no un relleno: por eso
+                           seguían en beige. Aquí se oscurecen. */
+                        existente.setProperties(
+                                PropertyFactory.fillExtrusionColor(color),
+                                PropertyFactory.fillExtrusionOpacity(0.95f));
                     }
                 } catch (Throwable unused) {
                 }
@@ -504,6 +511,12 @@ final class MapaNav3D {
                     int color = colorLinea(id);
                     if (color != 0) {
                         capa.setProperties(PropertyFactory.lineColor(colorTexto(color)));
+                    }
+                } else if (capa instanceof org.maplibre.android.style.layers.FillExtrusionLayer) {
+                    if (id.contains("building")) {
+                        capa.setProperties(
+                                PropertyFactory.fillExtrusionColor("#33404F"),
+                                PropertyFactory.fillExtrusionOpacity(0.95f));
                     }
                 } else if (capa instanceof org.maplibre.android.style.layers.BackgroundLayer) {
                     capa.setProperties(PropertyFactory.backgroundColor("#0E1620"));
