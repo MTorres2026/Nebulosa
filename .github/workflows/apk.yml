@@ -57,19 +57,24 @@ jobs:
           printf 'storeFile=keystore/nebulosa.jks\nstorePassword=nebulosa2026\nkeyAlias=nebulosa\nkeyPassword=nebulosa2026\n' > keystore.properties
           cat keystore.properties
 
-      # Gradle se descarga directamente: la acción setup-gradle depende del
-      # servicio de caché de Actions, que en este repositorio devuelve 400 y
-      # hacía fallar el paso sin llegar a compilar.
+      # Gradle: se usa el que trae el runner y, si no lo hay, se descarga.
+      # (La acción setup-gradle dependía del servicio de caché de Actions, que
+      # en este repositorio devuelve 400 y hacía fallar el paso sin compilar.)
       - name: Gradle 8.7
         run: |
           set -o pipefail
           {
             set -x
-            curl -sSL --retry 3 -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.7-bin.zip
-            unzip -q /tmp/gradle.zip -d "$HOME/gradle-dist"
-            ls "$HOME/gradle-dist"
-            echo "$HOME/gradle-dist/gradle-8.7/bin" >> "$GITHUB_PATH"
-            "$HOME/gradle-dist/gradle-8.7/bin/gradle" --version
+            if command -v gradle >/dev/null 2>&1; then
+              echo "gradle del runner:"
+              gradle --version
+            else
+              curl -sSL --retry 3 -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.7-bin.zip
+              file /tmp/gradle.zip || true
+              unzip -q -o /tmp/gradle.zip -d "$HOME/gradle-dist"
+              echo "$HOME/gradle-dist/gradle-8.7/bin" >> "$GITHUB_PATH"
+              "$HOME/gradle-dist/gradle-8.7/bin/gradle" --version
+            fi
           } 2>&1 | tee /tmp/build.log
 
       - name: Compilar APK firmado
