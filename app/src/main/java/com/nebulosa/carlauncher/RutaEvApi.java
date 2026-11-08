@@ -65,6 +65,118 @@ public final class RutaEvApi {
             return salida;
         }
         int radio = Math.max(200, Math.min(6000, radioM));
+        /* v112: primero Photon (el mismo servicio que ya usa la app para las
+           vías; responde casi siempre) y si no devuelve nada, Overpass. Antes
+           solo se usaba Overpass y cuando estaba saturado (HTTP 429/504) el
+           panel decía «Exception» y no salía nada. */
+        Exception ultimoFallo = null;
+        if (!"senal".equals(tipo)) {
+            try {
+                salida = cercanosPhoton(lat, lon, tipo, radio);
+            } catch (Exception e) {
+                ultimoFallo = e;
+            }
+        }
+        if (salida.isEmpty()) {
+            try {
+                salida = cercanosOverpass(lat, lon, tipo, radio);
+                ultimoFallo = null;
+            } catch (Exception e) {
+                ultimoFallo = e;
+            }
+        }
+        if (salida.isEmpty() && ultimoFallo != null) {
+            throw ultimoFallo;
+        }
+        ordenarCercanos(salida);
+        return salida;
+    }
+
+    /** Photon: una sola consulta por etiqueta de OSM, muy estable. */
+    private static List<PuntoCercano> cercanosPhoton(double lat, double lon, String tipo, int radioM) throws Exception {
+        List<PuntoCercano> salida = new ArrayList<PuntoCercano>();
+        String etiqueta;
+        if ("cargador".equals(tipo)) {
+            etiqueta = "amenity%3Acharging_station";
+        } else if ("gasolinera".equals(tipo)) {
+            etiqueta = "amenity%3Afuel";
+        } else if ("parking".equals(tipo)) {
+            etiqueta = "amenity%3Aparking";
+        } else if ("radar".equals(tipo)) {
+            etiqueta = "highway%3Aspeed_camera";
+        } else {
+            return salida;
+        }
+        double km = Math.max(0.5d, Math.min(5.0d, radioM / 1000.0d));
+        String url = "https://photon.komoot.io/reverse?lat=" + num(lat) + "&lon=" + num(lon)
+                + "&radius=" + num(km) + "&limit=50&osm_tag=" + etiqueta;
+        JSONArray features = getJson(url, 15000).optJSONArray("features");
+        if (features == null) {
+            return salida;
+        }
+        for (int i = 0; i < features.length(); i++) {
+            JSONObject feature = features.optJSONObject(i);
+            if (feature == null) {
+                continue;
+            }
+            JSONObject geometria = feature.optJSONObject("geometry");
+            JSONArray coordenadas = geometria == null ? null : geometria.optJSONArray("coordinates");
+            if (coordenadas == null || coordenadas.length() < 2) {
+                continue;
+            }
+            double pLon = coordenadas.optDouble(0, Double.NaN);
+            double pLat = coordenadas.optDouble(1, Double.NaN);
+            if (Double.isNaN(pLat) || Double.isNaN(pLon)) {
+                continue;
+            }
+            JSONObject propiedades = feature.optJSONObject("properties");
+            HashMap<String, String> etiquetas = new HashMap<String, String>();
+            if (propiedades != null) {
+                Iterator<String> claves = propiedades.keys();
+                while (claves.hasNext()) {
+                    String clave = claves.next();
+                    etiquetas.put(clave, propiedades.optString(clave, ""));
+                }
+                if (!etiquetas.containsKey("name")) {
+                    String calle = etiquetas.get("street");
+                    if (calle != null && !calle.isEmpty()) {
+                        etiquetas.put("name", calle);
+                    }
+                }
+            }
+            PuntoCercano punto = new PuntoCercano();
+            punto.tipo = tipo;
+            punto.lat = pLat;
+            punto.lon = pLon;
+            punto.id = "P" + etiquetas.get("osm_type") + etiquetas.get("osm_id");
+            punto.distanciaM = (float) distanciaMetros(lat, lon, pLat, pLon);
+            rellenarPunto(punto, tipo, etiquetas);
+            if (punto.nombre == null || punto.nombre.trim().isEmpty()) {
+                punto.nombre = nombrePorDefecto(tipo);
+            }
+            if (punto.detalle == null || punto.detalle.trim().isEmpty()) {
+                String ciudad = etiquetas.get("city");
+                punto.detalle = ciudad == null ? "" : ciudad;
+            }
+            salida.add(punto);
+        }
+        return salida;
+    }
+
+    private static void ordenarCercanos(List<PuntoCercano> lista) {
+        java.util.Collections.sort(lista, new java.util.Comparator<PuntoCercano>() {
+            @Override
+            public int compare(PuntoCercano a, PuntoCercano b) {
+                return Float.compare(a.distanciaM, b.distanciaM);
+            }
+        });
+        while (lista.size() > 25) {
+            lista.remove(lista.size() - 1);
+        }
+    }
+
+    private static List<PuntoCercano> cercanosOverpass(double lat, double lon, String tipo, int radio) throws Exception {
+        List<PuntoCercano> salida = new ArrayList<PuntoCercano>();
         String filtro;
         if ("cargador".equals(tipo)) {
             filtro = "nwr[\"amenity\"=\"charging_station\"]";
@@ -130,15 +242,6 @@ public final class RutaEvApi {
                 punto.nombre = nombrePorDefecto(tipo);
             }
             salida.add(punto);
-        }
-        java.util.Collections.sort(salida, new java.util.Comparator<PuntoCercano>() {
-            @Override
-            public int compare(PuntoCercano a, PuntoCercano b) {
-                return Float.compare(a.distanciaM, b.distanciaM);
-            }
-        });
-        if (salida.size() > 25) {
-            return new ArrayList<PuntoCercano>(salida.subList(0, 25));
         }
         return salida;
     }

@@ -189,26 +189,62 @@ final class MapaNav3D {
     private static final String VACIO_LINEA = "{\"type\":\"Feature\",\"properties\":{},\"geometry\":{\"type\":\"LineString\",\"coordinates\":[]}}";
     private static final String VACIO_PUNTO = "{\"type\":\"Feature\",\"properties\":{},\"geometry\":{\"type\":\"Point\",\"coordinates\":[0,0]}}";
 
+    private volatile int intentosPaleta;
+
     private void alCargarEstilo(Style style) {
+        this.estilo = style;
+        this.intentosPaleta = 0;
+        /* v112: en algunos equipos el estilo avisa de que está cargado ANTES de
+           que las capas se puedan consultar, y entonces la paleta no se aplicaba
+           (el mapa salía en claro). Ahora se reintenta hasta que la capa de fondo
+           existe de verdad. */
+        aplicarPaletaCuandoSePueda();
+    }
+
+    private void aplicarPaletaCuandoSePueda() {
         try {
-            this.estilo = style;
-            /* v93: primero la paleta (que añade los edificios en 3D) y DESPUÉS
-               la ruta y el coche: antes se pintaban antes que los edificios y
-               quedaban tapados por ellos. */
-            paleta(style);
-            crearCapasNebulosa(style);
-            ponerRelleno();
-            listo = true;
-            if (!Double.isNaN(lat) && !Double.isNaN(lon)) {
-                moverCamara(true);
+            if (mapa == null) {
+                return;
             }
-            if (!ultimaRuta.isEmpty()) {
-                pintarRuta(ultimaRuta);
-            }
-            for (java.util.Map.Entry<String, String> pendiente : poiPendientes.entrySet()) {
-                ponerPuntos(pendiente.getKey(), pendiente.getValue());
-            }
-            poiPendientes.clear();
+            mapa.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        if (estilo == null || control == null || mapa == null) {
+                            return;
+                        }
+                        boolean hayCapas = estilo.getLayer("background") != null
+                                || estilo.getLayer("water") != null;
+                        if (!hayCapas && intentosPaleta < 15) {
+                            intentosPaleta++;
+                            aplicarPaletaCuandoSePueda();
+                            return;
+                        }
+                        intentosPaleta++;
+                        paleta(estilo);
+                        if (intentosPaleta < 3) {
+                            /* Se repite dos veces más: hay estilos que cargan por
+                               tandas (primero el fondo, luego calles y edificios). */
+                            aplicarPaletaCuandoSePueda();
+                            return;
+                        }
+                        crearCapasNebulosa(estilo);
+                        ponerRelleno();
+                        listo = true;
+                        if (!Double.isNaN(lat) && !Double.isNaN(lon)) {
+                            moverCamara(true);
+                        }
+                        if (!ultimaRuta.isEmpty()) {
+                            pintarRuta(ultimaRuta);
+                        }
+                        for (java.util.Map.Entry<String, String> pendiente : poiPendientes.entrySet()) {
+                            ponerPuntos(pendiente.getKey(), pendiente.getValue());
+                        }
+                        poiPendientes.clear();
+                    } catch (Throwable unused) {
+                    }
+                }
+            }, 300L);
         } catch (Throwable unused) {
         }
     }
@@ -402,6 +438,7 @@ final class MapaNav3D {
                 }
             } catch (Throwable unused) {
             }
+            paletaGenerica(style);
             if (style.getLayer("building-3d") == null) {
                 try {
                     org.maplibre.android.style.layers.FillExtrusionLayer extrusion =
@@ -419,6 +456,92 @@ final class MapaNav3D {
             }
         } catch (Throwable unused) {
         }
+    }
+
+    /* v112: repaso genérico por el nombre de la capa. Es el que arregla los
+       estilos cuyas capas no se llaman como espera la PALETA. */
+    private void paletaGenerica(Style style) {
+        for (org.maplibre.android.style.layers.Layer capa : style.getLayers()) {
+            try {
+                String id = capa.getId() == null ? "" : capa.getId().toLowerCase(java.util.Locale.ROOT);
+                if (id.startsWith("nebulosa-")) {
+                    continue;
+                }
+                if (capa instanceof org.maplibre.android.style.layers.FillLayer) {
+                    int color = colorRelleno(id);
+                    if (color != 0) {
+                        capa.setProperties(PropertyFactory.fillColor(colorTexto(color)));
+                    }
+                } else if (capa instanceof org.maplibre.android.style.layers.LineLayer) {
+                    int color = colorLinea(id);
+                    if (color != 0) {
+                        capa.setProperties(PropertyFactory.lineColor(colorTexto(color)));
+                    }
+                } else if (capa instanceof org.maplibre.android.style.layers.BackgroundLayer) {
+                    capa.setProperties(PropertyFactory.backgroundColor("#0E1620"));
+                } else if (capa instanceof org.maplibre.android.style.layers.SymbolLayer) {
+                    capa.setProperties(
+                            PropertyFactory.textColor("#C8D4E4"),
+                            PropertyFactory.textHaloColor("#0E1620"),
+                            PropertyFactory.textHaloWidth(1.4f));
+                }
+            } catch (Throwable unused) {
+            }
+        }
+    }
+
+    private static String colorTexto(int color) {
+        return String.format(java.util.Locale.US, "#%06X", color & 0xFFFFFF);
+    }
+
+    private static int colorRelleno(String id) {
+        if (id.contains("water")) {
+            return 0x0B2440;
+        }
+        if (id.contains("building")) {
+            return 0x232E3C;
+        }
+        if (id.contains("park") || id.contains("grass") || id.contains("wood") || id.contains("forest")) {
+            return 0x14291F;
+        }
+        if (id.contains("residential") || id.contains("landuse") || id.contains("landcover")) {
+            return 0x131C27;
+        }
+        if (id.contains("sand") || id.contains("aeroway") || id.contains("cemetery") || id.contains("hospital")) {
+            return 0x1A2230;
+        }
+        if (id.contains("pier") || id.contains("bridge_area")) {
+            return 0x1A2230;
+        }
+        return 0;
+    }
+
+    private static int colorLinea(String id) {
+        if (id.contains("casing") || id.contains("outline")) {
+            return 0x0B1420;
+        }
+        if (id.contains("motorway") || id.contains("trunk")) {
+            return 0x4A5A6E;
+        }
+        if (id.contains("primary")) {
+            return 0x425165;
+        }
+        if (id.contains("secondary") || id.contains("tertiary")) {
+            return 0x3B4757;
+        }
+        if (id.contains("minor") || id.contains("street") || id.contains("residential")) {
+            return 0x323E4D;
+        }
+        if (id.contains("service")) {
+            return 0x2A3542;
+        }
+        if (id.contains("path") || id.contains("track") || id.contains("rail") || id.contains("ferry")) {
+            return 0x242D38;
+        }
+        if (id.contains("boundary") || id.contains("admin")) {
+            return 0x2A3A4C;
+        }
+        return 0;
     }
 
     boolean listo() {

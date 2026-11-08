@@ -1,3 +1,25 @@
+# Lote v112 (versionCode 112) — PENDIENTE DE PROBAR
+
+## v112 · Arreglo del mapa en claro y de la búsqueda de sitios
+Con la captura del usuario del 08/11 a las 20:14: los botones salían bien, pero
+1) el mapa seguía **claro** (mi paleta no se aplicaba) y 2) el panel decía
+**«Sin conexión para buscar (OSM) Exception»**.
+
+- **Paleta**: el aviso `onStyleLoaded` llega en algunos equipos antes de que las
+  capas se puedan consultar (`getLayer()` devolvía null y se perdía el recoloreado
+  entero). Ahora se **reintenta** cada 300 ms hasta que existe `background`/`water`
+  y se repite tres pasadas. Además se añade `paletaGenerica()`, que recolorea por
+  **palabras del id de la capa** (building, water, park, motorway, primary…), así
+  funciona aunque el estilo use otros nombres o cargue en tandas.
+- **Búsqueda de sitios**: primero **Photon** (`osm_tag=amenity:charging_station`,
+  `highway:speed_camera`, etc., el mismo servicio que ya usa la app) y **Overpass
+  solo de respaldo**. Antes solo Overpass: cuando está saturado (HTTP 429/504) no
+  devolvía nada y el panel enseñaba «Exception».
+- **Caché de 2 minutos** por tipo y zona (si no te has movido más de 800 m): al
+  volver a encender un botón se pinta al instante sin consultar.
+- **Mensajes legibles**: «OpenStreetMap no contesta (HTTP 429). Toca el botón otra
+  vez» en lugar del nombre de la excepción.
+
 # Lote v111 (versionCode 111) — PENDIENTE DE PROBAR
 
 ## v111 · Ayudas a la conducción en el mapa 3D (opción 1)

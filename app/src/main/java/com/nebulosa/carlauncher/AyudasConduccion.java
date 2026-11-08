@@ -63,6 +63,16 @@ final class AyudasConduccion {
     private final Handler manejador = new Handler(Looper.getMainLooper());
     private final ExecutorService hilo = Executors.newSingleThreadExecutor();
 
+    /** Lo último que se trajo de cada tipo, para no repetir la consulta. */
+    private static final class Cache {
+        List<RutaEvApi.PuntoCercano> lista;
+        double lat;
+        double lon;
+        long cuando;
+    }
+
+    private final java.util.HashMap<String, Cache> cache = new java.util.HashMap<String, Cache>();
+
     private String tipoActivo = "";
     private List<RutaEvApi.PuntoCercano> ultimos = new ArrayList<RutaEvApi.PuntoCercano>();
     private double ultimaLat = Double.NaN;
@@ -177,6 +187,18 @@ final class AyudasConduccion {
             panel.setVisibility(View.VISIBLE);
             return;
         }
+        Cache guardado = cache.get(tipo);
+        if (guardado != null && guardado.lista != null
+                && System.currentTimeMillis() - guardado.cuando < 120000L
+                && RutaEvApi.distanciaMetros(guardado.lat, guardado.lon,
+                aqui.getLatitude(), aqui.getLongitude()) < 800.0d) {
+            /* Lo mismo que ya se trajo hace un par de minutos: se pinta al
+               instante y no se molesta a OpenStreetMap otra vez. */
+            ultimos = guardado.lista;
+            pintarEnMapa(tipo, guardado.lista);
+            pintarLista(tipo, guardado.lista);
+            return;
+        }
         panelTitulo.setText("Buscando…");
         panel.setVisibility(View.VISIBLE);
         consultar(aqui, true);
@@ -262,7 +284,9 @@ final class AyudasConduccion {
                 try {
                     lista = RutaEvApi.buscarCercanos(aqui.getLatitude(), aqui.getLongitude(), tipo, radio);
                 } catch (Exception e) {
-                    error = e.getClass().getSimpleName();
+                    String mensaje = e.getMessage();
+                    error = (mensaje == null || mensaje.trim().isEmpty())
+                            ? e.getClass().getSimpleName() : mensaje.trim();
                 }
                 final List<RutaEvApi.PuntoCercano> resultado = lista;
                 final String fallo = error;
@@ -274,7 +298,9 @@ final class AyudasConduccion {
                             return;
                         }
                         if (resultado == null) {
-                            panelTitulo.setText("Sin conexión para buscar (OSM) " + (fallo == null ? "" : fallo));
+                            panelLista.removeAllViews();
+                            panelTitulo.setText("OpenStreetMap no contesta (" + (fallo == null ? "sin red" : fallo)
+                                    + "). Toca el botón otra vez.");
                             panel.setVisibility(View.VISIBLE);
                             return;
                         }
@@ -293,6 +319,12 @@ final class AyudasConduccion {
                             });
                             definitiva = conMios;
                         }
+                        Cache entrada = new Cache();
+                        entrada.lista = definitiva;
+                        entrada.lat = aqui.getLatitude();
+                        entrada.lon = aqui.getLongitude();
+                        entrada.cuando = System.currentTimeMillis();
+                        cache.put(tipo, entrada);
                         ultimos = definitiva;
                         pintarEnMapa(tipo, definitiva);
                         pintarLista(tipo, definitiva);
