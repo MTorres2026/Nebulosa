@@ -1,3 +1,25 @@
+# Lote v118 (versionCode 118) — PENDIENTE DE PROBAR
+
+## v118 · Botón «Iniciar la marcha» y voz menos robótica
+Petición del usuario: *«le añadiría un botón de iniciar la marcha, y la voz del GPS
+parece un robot malo»*.
+
+- **Iniciar la marcha**: el botón grande del panel pasa de «Vamos» a **«Iniciar la
+  marcha»** cuando hay ruta y el mapa no sigue al coche. Al pulsarlo: centra y sigue
+  al coche, **enciende la voz** si estaba silenciada y **cierra las listas de ayudas**
+  (`AyudasConduccion.ocultarTodo()`), con aviso «En marcha». Sin destino sigue
+  abriendo la búsqueda; con el GPS apagado sigue encendiéndolo.
+- **Voz** (`VozNavegacion3742.configurarVoz()`):
+  - elige la **mejor voz en español** instalada: prioriza `es-ES`, calidad alta
+    (`Voice.QUALITY_HIGH`), que no necesite red y que esté instalada (descarta
+    `notInstalled`);
+  - `setPitch(1.0)`, `setSpeechRate(0.94)` (antes 1.0, sonaba atropellada);
+  - `AudioAttributes` con `USAGE_ASSISTANCE_NAVIGATION_GUIDANCE` y
+    `CONTENT_TYPE_SPEECH`, para que el coche la trate como navegación (volumen y
+    mezcla correctos);
+  - si el motor del sistema no tiene español, se reintenta una vez con
+    `com.google.android.tts`.
+
 # Lote v117 (versionCode 117) — PENDIENTE DE PROBAR
 
 ## v117 · Edificios oscuros y fuera el cuadro de maniobra sin ruta

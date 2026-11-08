@@ -812,6 +812,14 @@ final class AyudasConduccion {
         return Math.round(valor * actividad.getResources().getDisplayMetrics().density);
     }
 
+    /** Cierra la lista y la ficha, para dejar el mapa limpio al iniciar la marcha. */
+    void ocultarTodo() {
+        apagar();
+        dondeAbierto = false;
+        panel.setVisibility(View.GONE);
+        pintarBotones();
+    }
+
     void cerrar() {
         try {
             hilo.shutdownNow();

@@ -1468,7 +1468,8 @@ public class NavegacionGeneralActivity extends Activity {
             } else if (siguiendo()) {
                 btnVamos.setText("En ruta · centrar");
             } else {
-                btnVamos.setText("Vamos");
+                /* v118: botón de iniciar la marcha */
+                btnVamos.setText("Iniciar la marcha");
             }
         }
         if (apagado) {
@@ -1636,7 +1637,19 @@ public class NavegacionGeneralActivity extends Activity {
         if (mapa3d != null) {
             mapa3d.iniciarNavegacion();
         }
-        Toast.makeText(this, "Navegación activa: mapa siguiendo al coche", 0).show();
+        /* v118: al iniciar la marcha se enciende la voz y se quitan de en medio
+           las listas de ayudas, para dejar la pantalla limpia. */
+        try {
+            if (escena.vozSilenciada()) {
+                escena.alternarVoz();
+                pintarEstadoVoz(false);
+            }
+        } catch (Throwable unused) {
+        }
+        if (ayudas != null) {
+            ayudas.ocultarTodo();
+        }
+        Toast.makeText(this, "En marcha", 0).show();
         actualizarPanel();
     }
 
