@@ -1,3 +1,21 @@
+# Lote v104 (versionCode 104) — PENDIENTE DE PROBAR
+
+## v104 · Nada del GPS del coche sale recortado
+Reporte del usuario (foto con el GPS nativo del BYD): *«fíjate que está
+recortada la palabra «proyecto»… habría que redimensionar esa pantalla para que
+no queden cortadas las cosas»*.
+
+Ese GPS dibuja su interfaz a **todo lo ancho** y no se recoloca cuando se le da
+media pantalla (por eso también se veía cortado al partir). Lo que sí podemos
+hacer es que nuestra columna no le tape nada:
+
+- **Columna estrecha por defecto en pantalla ancha: 26 %** (antes 34 %). Con esa
+  anchura, el buscador y el micrófono del GPS quedan enteros a la vista.
+- **Modo compacto automático**: si la columna baja del 30 % del ancho, se oculta
+  el dibujo grande de la maniobra y quedan la distancia (24 sp), la instrucción
+  (15 sp, hasta 4 líneas) y los botones. Con «Ancho ＋» vuelve el dibujo grande.
+- Se mantienen «Ancho −/＋» (20 %–62 %), «◧ Lado» (izquierda/derecha) y el
+  recuerdo de lo elegido.
 # Lote v103 (versionCode 103) — PENDIENTE DE PROBAR
 
 ## v103 · El panel se ajusta a lo que hace falta y «Crear par» sin opciones inútiles

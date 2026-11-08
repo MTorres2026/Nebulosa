@@ -197,6 +197,7 @@ public class NavegacionGeneralActivity extends Activity {
             gestor.addView(panelFlotante, lp);
             anchoFlotanteAplicado = ancho;
             flotanteVisible = true;
+            aplicarModoCompacto(ancho, getResources().getDisplayMetrics().widthPixels);
             volcarFlotante();
         } catch (Throwable t) {
             flotanteVisible = false;
@@ -235,7 +236,10 @@ public class NavegacionGeneralActivity extends Activity {
         if (guardado >= 20 && guardado <= 62) {
             fraccion = guardado / 100.0f;
         } else {
-            fraccion = anchoPantalla < altoPantalla ? 0.40f : 0.34f;
+            /* v104: en la pantalla ancha del coche, columna estrecha por
+               defecto: así la interfaz del GPS (buscador, micrófono) queda
+               entera a la vista. En vertical, la columna ancha normal. */
+            fraccion = anchoPantalla < altoPantalla ? 0.40f : 0.26f;
         }
         return Math.min((int) (anchoPantalla * fraccion),
                 Math.round(640.0f * getResources().getDisplayMetrics().density));
@@ -268,6 +272,26 @@ public class NavegacionGeneralActivity extends Activity {
                 lp.y = 0;
                 gestor.updateViewLayout(panelFlotante, lp);
                 anchoFlotanteAplicado = ancho;
+                aplicarModoCompacto(ancho, anchoPantalla);
+            }
+        } catch (Throwable unused) {
+        }
+    }
+
+    /* v104: con columna estrecha no cabe el dibujo grande de la maniobra; se
+       oculta y quedan la distancia, la instrucción y los botones. */
+    private void aplicarModoCompacto(int ancho, int anchoPantalla) {
+        try {
+            boolean compacto = anchoPantalla > 0 && ancho < anchoPantalla * 0.30f;
+            if (flotManiobra != null) {
+                flotManiobra.setVisibility(compacto ? View.GONE : View.VISIBLE);
+            }
+            if (flotInstr != null) {
+                flotInstr.setTextSize(compacto ? 15.0f : 17.0f);
+                flotInstr.setMaxLines(compacto ? 4 : 3);
+            }
+            if (flotDist != null) {
+                flotDist.setTextSize(compacto ? 24.0f : 28.0f);
             }
         } catch (Throwable unused) {
         }
@@ -282,7 +306,7 @@ public class NavegacionGeneralActivity extends Activity {
         int actual = Tema.prefs(this).getInt("nav_panel_ancho", 0);
         if (actual < 20 || actual > 62) {
             android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
-            actual = dm.widthPixels < dm.heightPixels ? 40 : 34;
+            actual = dm.widthPixels < dm.heightPixels ? 40 : 26;
         }
         int nuevo = Math.max(20, Math.min(62, actual + delta));
         Tema.prefs(this).edit().putInt("nav_panel_ancho", nuevo).apply();
