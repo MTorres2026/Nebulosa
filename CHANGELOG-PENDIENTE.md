@@ -5,25 +5,33 @@ Reporte del usuario: *«El botón de GPS, después de elegir pantalla compartida
 hace nada, se queda en negro»* (probado en móvil con Google Maps; en el coche
 tiene Waze, Google Maps y Magic Earth).
 
-- **Vista dividida de Nebulosa (`NavegacionGeneralActivity`) blindada.**
-  Antes, si la escena no llegaba a dibujar (excepción de dibujo, vista sin
-  tamaño, GPS apagado…) la ventana se quedaba con el fondo oscuro y nada más:
-  parecía que el botón no hacía nada. Ahora:
-  - La creación de la escena y el `onDraw` van protegidos con `try/catch`; una
-    excepción ya no deja la pantalla en negro.
-  - Si a los 900 ms no se ha pintado nada, aparece un panel nativo centrado con
-    el motivo y las salidas («Abrir GPS completo», «Salir»).
-  - Si el GPS está apagado (el panel de la escena solo dibuja la pastilla
-    «GPS apagado» sobre el fondo oscuro), se muestra un aviso grande con botón
-    **«Encender GPS»**.
-  - Barra inferior nueva: **Destino** (`buscarDestino()`), **Abrir GPS completo**
-    y **Salir**.
-  - `onResume` refresca la escena (`tick()`), y `onDestroy` cierra la escena sin
-    propagar errores.
-  - **El mapa ya no puede estar oculto aquí.** Si en «Ajustes GPS → Mapa» el
-    usuario tenía «Oculto» (`nav9_mapa=2`), la vista dividida no dibujaba mapa
-    y quedaba casi vacía. Nuevo `asegurarMapaVisible()`, aplicado solo en esta
-    pantalla (la preferencia guardada no cambia).
+- **Vista dividida rehecha con la técnica del planificador EV** (petición del
+  usuario: *«¿por qué no utilizas la técnica del planificador EV? Ahí se ve un
+  mapa a la derecha y instrucciones a la izquierda sin problema»*). Antes todo
+  se dibujaba con `Canvas` dentro de la escena y, si la escena no llegaba a
+  pintar (excepción, GPS apagado, mapa en «Oculto»…), la ventana se quedaba en
+  negro. Ahora:
+  - **Nuevo layout `activity_navegacion_general.xml`**, gemelo de
+    `activity_ruta_ev.xml`: `ScrollView` con tarjeta a la izquierda y
+    `MapaRutaView` (el mapa OSM real del planificador, con arrastre, zoom y
+    teselas cacheadas) a la derecha.
+  - **Panel izquierdo nativo**: nombre del destino, diagrama grande de maniobra
+    (`ManiobraGrande3746` en una vista propia), distancia en grande, instrucción,
+    «Después: …», resumen (restante · minutos · hora de llegada) y estado del
+    GPS. Nada de eso puede “no dibujarse”.
+  - **`MapaRutaView` gana un modo navegación**: `setRutaNavegacion(ruta, mi
+    posición, destino)`, `setAcento()` y `centrarEnCoche()`. Sigue al coche a
+    zoom 15; si el usuario arrastra el mapa deja de seguirlo y el botón
+    **«Centrar coche»** lo vuelve a enganchar. Si aún no hay posición, encaja la
+    ruta completa como el planificador. Dibuja la ruta activa y el destino «B».
+  - **La escena (`NavegacionEscena3741`) se sigue usando, pero solo como motor**:
+    GPS, cálculo/recalculo de ruta, voz y búsqueda de destino (`buscarDestino()`).
+    Se engancha a una vista ancla invisible de 1×1 px para que su bucle siga
+    vivo; no se dibuja nada de ella.
+  - **Botones**: Destino, Centrar coche, **GPS/Encender GPS** (aparece solo si el
+    GPS está apagado), Abrir GPS completo y Salir.
+  - Refresco del panel cada 700 ms y en cada fix de posición; `onDestroy` cierra
+    la escena sin propagar errores.
 - **«Abrir GPS completo» nunca falla en silencio.** Prueba la app de navegación
   elegida en Ajustes y, si no, Google Maps, Waze, **Magic Earth**, OsmAnd y
   Sygic; luego `geo:` y finalmente un selector. Si no hay nada, diálogo claro.

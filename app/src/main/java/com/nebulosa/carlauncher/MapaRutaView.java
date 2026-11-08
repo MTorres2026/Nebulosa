@@ -8,6 +8,8 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Rect;
 import android.util.AttributeSet;
+import android.location.Location;
+import java.util.ArrayList;
 import android.view.GestureDetector;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
@@ -46,6 +48,13 @@ public class MapaRutaView extends View {
     private final Paint pincelTexto;
     private RutaEvPlanner.Resultado plan;
     private int zoom;
+    /* v87: modo navegación. Reutiliza este mismo mapa (el del planificador EV,
+       que ya funcionaba) para la pantalla de navegación general dividida. */
+    private boolean nav;
+    private ArrayList<double[]> rutaNav;
+    private double destLatNav;
+    private double destLonNav;
+    private boolean seguirCoche;
 
     private static double mundoX(double d, int i) {
         return ((d + 180.0d) / 360.0d) * 256.0d * ((double) (1 << i));
@@ -76,6 +85,9 @@ public class MapaRutaView extends View {
         this.miLon = Double.NaN;
         this.zoom = 6;
         this.pendienteEncaje = true;
+        this.destLatNav = Double.NaN;
+        this.destLonNav = Double.NaN;
+        this.seguirCoche = true;
         this.factorEscala = 1.0d;
         this.pincel = new Paint(1);
         this.pincelTexto = new Paint(1);
@@ -142,6 +154,91 @@ public class MapaRutaView extends View {
     public void setUbicacion(double d, double d2) {
         this.miLat = d;
         this.miLon = d2;
+        invalidate();
+    }
+
+    public void setAcento(int i) {
+        this.acento = i;
+        invalidate();
+    }
+
+    /* v87: alimenta el mapa con la ruta de navegación activa
+       (GpsConduccion3718) en lugar del plan del planificador EV. */
+    public void setRutaNavegacion(ArrayList<double[]> arrayList, Location location, double d, double d2) {
+        this.nav = true;
+        this.rutaNav = arrayList;
+        this.destLatNav = d;
+        this.destLonNav = d2;
+        if (location != null) {
+            this.miLat = location.getLatitude();
+            this.miLon = location.getLongitude();
+        }
+        if (getWidth() > 0 && getHeight() > 0) {
+            if (this.seguirCoche && !Double.isNaN(this.miLat) && !Double.isNaN(this.miLon)) {
+                this.zoom = Math.max(this.zoom, 15);
+                this.centroX = mundoX(this.miLon, this.zoom);
+                this.centroY = mundoY(this.miLat, this.zoom);
+                this.iniciado = true;
+                limitarCentro();
+            } else if (this.pendienteEncaje) {
+                encajarNavegacion();
+            }
+        }
+        invalidate();
+    }
+
+    /* v87: vuelve a seguir al coche tras mover el mapa con el dedo. */
+    public void centrarEnCoche() {
+        this.seguirCoche = true;
+        this.pendienteEncaje = true;
+        if (!Double.isNaN(this.miLat) && !Double.isNaN(this.miLon)) {
+            this.zoom = Math.max(this.zoom, 15);
+            this.centroX = mundoX(this.miLon, this.zoom);
+            this.centroY = mundoY(this.miLat, this.zoom);
+            this.iniciado = true;
+            limitarCentro();
+        } else {
+            encajarNavegacion();
+        }
+        invalidate();
+    }
+
+    private void encajarNavegacion() {
+        if (this.rutaNav == null || this.rutaNav.size() < 2 || getWidth() <= 0 || getHeight() <= 0) {
+            return;
+        }
+        double dMin = 90.0d;
+        double dMax = -90.0d;
+        double dMin2 = 180.0d;
+        double dMax2 = -180.0d;
+        for (int i = 0; i < this.rutaNav.size(); i++) {
+            double[] dArr = this.rutaNav.get(i);
+            dMin = Math.min(dMin, dArr[0]);
+            dMax = Math.max(dMax, dArr[0]);
+            dMin2 = Math.min(dMin2, dArr[1]);
+            dMax2 = Math.max(dMax2, dArr[1]);
+        }
+        if (!Double.isNaN(this.miLat) && !Double.isNaN(this.miLon)) {
+            dMin = Math.min(dMin, this.miLat);
+            dMax = Math.max(dMax, this.miLat);
+            dMin2 = Math.min(dMin2, this.miLon);
+            dMax2 = Math.max(dMax2, this.miLon);
+        }
+        int i2 = 3;
+        for (int i3 = 17; i3 >= 3; i3--) {
+            double dAbs = Math.abs(mundoX(dMax2, i3) - mundoX(dMin2, i3));
+            double dAbs2 = Math.abs(mundoY(dMin, i3) - mundoY(dMax, i3));
+            if (dAbs <= ((double) getWidth()) * 0.86d && dAbs2 <= ((double) getHeight()) * 0.84d) {
+                i2 = i3;
+                break;
+            }
+        }
+        this.zoom = i2;
+        this.centroX = (mundoX(dMin2, i2) + mundoX(dMax2, i2)) / 2.0d;
+        this.centroY = (mundoY(dMin, i2) + mundoY(dMax, i2)) / 2.0d;
+        this.iniciado = true;
+        this.pendienteEncaje = false;
+        limitarCentro();
         invalidate();
     }
 
@@ -217,12 +314,20 @@ public class MapaRutaView extends View {
             this.iniciado = true;
         }
         if (this.pendienteEncaje) {
-            encajar();
+            if (this.nav) {
+                encajarNavegacion();
+            } else {
+                encajar();
+            }
         }
     }
 
     @Override // android.view.View
     public boolean onTouchEvent(MotionEvent motionEvent) {
+        int actionMasked = motionEvent.getActionMasked();
+        if (actionMasked == MotionEvent.ACTION_MOVE || actionMasked == MotionEvent.ACTION_POINTER_DOWN || actionMasked == MotionEvent.ACTION_SCROLL) {
+            this.seguirCoche = false;
+        }
         return this.escala.onTouchEvent(motionEvent) || this.gestos.onTouchEvent(motionEvent) || super.onTouchEvent(motionEvent);
     }
 
@@ -235,7 +340,19 @@ public class MapaRutaView extends View {
         if (this.iniciado) {
             dibujarTeselas(canvas);
             RutaEvPlanner.Resultado resultado = this.plan;
-            if (resultado != null && resultado.ruta != null && !this.plan.ruta.isEmpty()) {
+            if (this.nav) {
+                if (this.rutaNav != null && this.rutaNav.size() > 1) {
+                    dibujarRutaNavegacion(canvas);
+                    if (!Double.isNaN(this.destLatNav) && !Double.isNaN(this.destLonNav)) {
+                        dibujarExtremo(canvas, this.destLatNav, this.destLonNav, -1096636, "B");
+                    }
+                } else {
+                    this.pincelTexto.setColor(-13418155);
+                    this.pincelTexto.setTextSize(dp(17.0f));
+                    this.pincelTexto.setTextAlign(Paint.Align.CENTER);
+                    canvas.drawText("Busca un destino para ver la ruta", getWidth() / 2.0f, getHeight() / 2.0f, this.pincelTexto);
+                }
+            } else if (resultado != null && resultado.ruta != null && !this.plan.ruta.isEmpty()) {
                 dibujarRuta(canvas);
                 dibujarCargadores(canvas);
                 dibujarExtremo(canvas, this.plan.origenLat, this.plan.origenLon, -14498466, "A");
@@ -315,6 +432,35 @@ public class MapaRutaView extends View {
         this.pincel.setColor(this.acento);
         this.pincel.setStrokeWidth(dp(4.5f));
         canvas.drawPath(path, this.pincel);
+    }
+
+    private void dibujarRutaNavegacion(Canvas canvas) {
+        Path path = new Path();
+        int iMax = Math.max(1, this.rutaNav.size() / 1800);
+        boolean z = true;
+        for (int i = 0; i < this.rutaNav.size(); i += iMax) {
+            double[] dArr = this.rutaNav.get(i);
+            float[] fArrPantalla = pantalla(dArr[0], dArr[1]);
+            if (z) {
+                path.moveTo(fArrPantalla[0], fArrPantalla[1]);
+                z = false;
+            } else {
+                path.lineTo(fArrPantalla[0], fArrPantalla[1]);
+            }
+        }
+        double[] dArr2 = this.rutaNav.get(this.rutaNav.size() - 1);
+        float[] fArrPantalla2 = pantalla(dArr2[0], dArr2[1]);
+        path.lineTo(fArrPantalla2[0], fArrPantalla2[1]);
+        this.pincel.setStyle(Paint.Style.STROKE);
+        this.pincel.setStrokeJoin(Paint.Join.ROUND);
+        this.pincel.setStrokeCap(Paint.Cap.ROUND);
+        this.pincel.setColor(-419430401);
+        this.pincel.setStrokeWidth(dp(8.0f));
+        canvas.drawPath(path, this.pincel);
+        this.pincel.setColor(this.acento);
+        this.pincel.setStrokeWidth(dp(4.5f));
+        canvas.drawPath(path, this.pincel);
+        this.pincel.setStyle(Paint.Style.FILL);
     }
 
     private void dibujarCargadores(Canvas canvas) {

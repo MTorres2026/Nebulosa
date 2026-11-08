@@ -2,10 +2,12 @@ package com.nebulosa.carlauncher;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.RectF;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
@@ -14,46 +16,48 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.FrameLayout;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
 
-/* v86: pantalla de navegación general dividida (mapa derecha + panel izquierdo).
+/* v86: pantalla de navegación general dividida.
    Se abre desde el botón general "Mapas", NO desde el planificador EV.
 
-   v87: la ventana ya no puede quedarse en negro.
-   - Si la escena lanza una excepción al dibujar, se captura y se muestra un
-     panel nativo con salidas («Abrir GPS completo», «Salir»).
-   - Si la escena no llega a pintar (vista sin tamaño, GPS apagado…), a los
-     900 ms aparece un aviso nativo en lugar de una pantalla vacía.
-   - Con el GPS apagado se ofrece un botón grande «Encender GPS».
-   - Se añaden botones nativos «Destino» y «Abrir GPS completo», y la apertura
-     del GPS externo prueba la app elegida en Ajustes, Google Maps, Waze,
-     Magic Earth, OsmAnd y Sygic antes de rendirse, siempre con aviso si falla. */
+   v87: se rehace con la MISMA técnica del planificador EV
+   (activity_ruta_ev.xml): un panel nativo desplazable a la izquierda con la
+   maniobra, la distancia, la instrucción y la siguiente calle, y a la derecha
+   el mapa OSM real (MapaRutaView, el mismo del planificador). Antes todo se
+   dibujaba con Canvas dentro de la escena y, si la escena no llegaba a pintar
+   (excepción, GPS apagado, mapa en "Oculto"…), la ventana se quedaba en negro
+   y parecía que el botón no hacía nada. La escena se sigue usando, pero solo
+   para GPS, ruta, voz y búsqueda de destino: nada de ella se dibuja. */
 public class NavegacionGeneralActivity extends Activity {
     private NavegacionEscena3741 escena;
     private LocationManager locationManager;
-    private VistaEscena vista;
     private boolean registrada;
-    /* v87: control de pintado para no dejar nunca la ventana en negro. */
-    private boolean pintado;
-    private boolean fallo;
-    private boolean avisoProgramado;
-    private LinearLayout panelAviso;
-    private TextView tituloAviso;
-    private TextView detalleAviso;
-    private Button botonEncender;
+    private MapaRutaView mapa;
+    private VistaManiobra maniobra;
+    private TextView txtDestino;
+    private TextView txtDist;
+    private TextView txtInstruccion;
+    private TextView txtSiguiente;
+    private TextView txtResumen;
+    private TextView txtEstado;
+    private Button btnGps;
+    private View ancla;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private final Runnable comprobar = new Runnable() { // from class: com.nebulosa.carlauncher.NavegacionGeneralActivity.1
+    private final Runnable refresco = new Runnable() { // from class: com.nebulosa.carlauncher.NavegacionGeneralActivity.1
         @Override // java.lang.Runnable
         public void run() {
-            avisoProgramado = false;
-            actualizarAviso();
+            actualizarPanel();
+            handler.postDelayed(this, 700L);
         }
     };
 
@@ -68,9 +72,7 @@ public class NavegacionGeneralActivity extends Activity {
             }
             escena.senalGps(0, location);
             escena.ubicacion(location);
-            if (vista != null) {
-                vista.invalidate();
-            }
+            actualizarPanel();
         }
 
         @Override
@@ -94,103 +96,55 @@ public class NavegacionGeneralActivity extends Activity {
             getWindow().setStatusBarColor(0xFF0B1016);
             getWindow().setNavigationBarColor(0xFF0B1016);
         }
-        FrameLayout raiz = new FrameLayout(this);
-        raiz.setBackgroundColor(0xFF0B1016);
+        setContentView(R.layout.activity_navegacion_general);
+        mapa = (MapaRutaView) findViewById(R.id.mapa_nav);
+        txtDestino = (TextView) findViewById(R.id.nav_destino);
+        txtDist = (TextView) findViewById(R.id.nav_dist);
+        txtInstruccion = (TextView) findViewById(R.id.nav_instruccion);
+        txtSiguiente = (TextView) findViewById(R.id.nav_siguiente);
+        txtResumen = (TextView) findViewById(R.id.nav_resumen);
+        txtEstado = (TextView) findViewById(R.id.nav_estado);
+        btnGps = (Button) findViewById(R.id.btn_nav_gps);
+        try {
+            mapa.setAcento(Tema.colorAcento(this));
+        } catch (Throwable unused) {
+        }
+        FrameLayout hueco = (FrameLayout) findViewById(R.id.hueco_maniobra);
+        maniobra = new VistaManiobra(this);
+        hueco.addView(maniobra, new FrameLayout.LayoutParams(-1, -1));
+        /* Ancla invisible: la escena solo se engancha aquí para que su bucle
+           (GPS, ruta, voz) siga vivo. No se dibuja nada de ella. */
+        ancla = new View(this);
+        ancla.setAlpha(0.0f);
+        ViewGroup contenedor = (ViewGroup) findViewById(R.id.contenedor_mapa_nav);
+        contenedor.addView(ancla, new FrameLayout.LayoutParams(1, 1));
         try {
             escena = new NavegacionEscena3741(this);
             escena.setAcento(Tema.colorAcento(this));
             escena.setModoManiobraGrande(true);
-            escena.asegurarMapaVisible();
-            vista = new VistaEscena(this);
-            raiz.addView(vista, new FrameLayout.LayoutParams(-1, -1));
-            escena.adjuntar(vista);
+            escena.adjuntar(ancla);
         } catch (Throwable t) {
-            /* v87: sin escena no hay lienzo; el panel nativo toma el relevo. */
             escena = null;
-            vista = null;
-            fallo = true;
         }
-        panelAviso = crearPanelAviso();
-        FrameLayout.LayoutParams avisoLp = new FrameLayout.LayoutParams(-2, -2);
-        avisoLp.gravity = Gravity.CENTER;
-        int margen = dp(24);
-        avisoLp.setMargins(margen, margen, margen, margen);
-        raiz.addView(panelAviso, avisoLp);
-
-        LinearLayout barra = new LinearLayout(this);
-        barra.setOrientation(LinearLayout.HORIZONTAL);
-        int pad = dp(10);
-        barra.setPadding(pad, pad, pad, pad);
-        Button destino = new Button(this);
-        destino.setText("Destino");
-        destino.setTextSize(15.0f);
-        destino.setBackgroundResource(R.drawable.boton_nebulosa);
-        destino.setOnClickListener(new View.OnClickListener() {
+        Button btnDestino = (Button) findViewById(R.id.btn_nav_destino);
+        btnDestino.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 abrirBusqueda();
             }
         });
-        Button completo = new Button(this);
-        completo.setText("Abrir GPS completo");
-        completo.setTextSize(15.0f);
-        completo.setBackgroundResource(R.drawable.boton_nebulosa_primario);
-        completo.setOnClickListener(new View.OnClickListener() {
+        Button btnCentrar = (Button) findViewById(R.id.btn_nav_centrar);
+        btnCentrar.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                abrirMapasExterno();
+                try {
+                    mapa.centrarEnCoche();
+                } catch (Throwable unused) {
+                }
+                Toast.makeText(NavegacionGeneralActivity.this, "Mapa centrado en el coche", 0).show();
             }
         });
-        Button salir = new Button(this);
-        salir.setText("Salir");
-        salir.setTextSize(15.0f);
-        salir.setBackgroundResource(R.drawable.boton_nebulosa);
-        salir.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                finish();
-            }
-        });
-        barra.addView(destino, new LinearLayout.LayoutParams(-2, -2));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-        lp.leftMargin = dp(10);
-        barra.addView(completo, lp);
-        LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(-2, -2);
-        lp2.leftMargin = dp(10);
-        barra.addView(salir, lp2);
-        FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(-2, -2);
-        blp.gravity = Gravity.BOTTOM | Gravity.START;
-        raiz.addView(barra, blp);
-        setContentView(raiz);
-        locationManager = (LocationManager) getSystemService(LOCATION_SERVICE);
-        actualizarAviso();
-        programarComprobacion(900L);
-    }
-
-    private LinearLayout crearPanelAviso() {
-        LinearLayout panel = new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setGravity(Gravity.CENTER_HORIZONTAL);
-        panel.setBackgroundResource(R.drawable.card);
-        int pad = dp(18);
-        panel.setPadding(pad, pad, pad, pad);
-        tituloAviso = new TextView(this);
-        tituloAviso.setTextSize(18.0f);
-        tituloAviso.setTextColor(0xFFFFFFFF);
-        tituloAviso.setGravity(Gravity.CENTER);
-        panel.addView(tituloAviso, new LinearLayout.LayoutParams(-1, -2));
-        detalleAviso = new TextView(this);
-        detalleAviso.setTextSize(13.0f);
-        detalleAviso.setTextColor(0xFFB6C3D1);
-        detalleAviso.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(-1, -2);
-        dlp.topMargin = dp(6);
-        panel.addView(detalleAviso, dlp);
-        botonEncender = new Button(this);
-        botonEncender.setText("Encender GPS");
-        botonEncender.setTextSize(15.0f);
-        botonEncender.setBackgroundResource(R.drawable.boton_nebulosa_primario);
-        botonEncender.setOnClickListener(new View.OnClickListener() {
+        btnGps.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 if (escena != null) {
@@ -199,67 +153,122 @@ public class NavegacionGeneralActivity extends Activity {
                     } catch (Throwable unused) {
                     }
                 }
-                if (vista != null) {
-                    vista.invalidate();
-                }
-                actualizarAviso();
+                actualizarPanel();
             }
         });
-        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, -2);
-        blp.topMargin = dp(12);
-        panel.addView(botonEncender, blp);
-        panel.setVisibility(View.GONE);
-        return panel;
-    }
-
-    /* v87: decide qué aviso nativo se ve encima de la escena. */
-    private void actualizarAviso() {
-        if (panelAviso == null) {
-            return;
-        }
-        boolean apagado = false;
-        if (escena != null) {
-            try {
-                apagado = escena.gpsApagado();
-            } catch (Throwable unused) {
-                apagado = false;
+        Button btnCompleto = (Button) findViewById(R.id.btn_nav_completo);
+        btnCompleto.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                abrirMapasExterno();
             }
-        }
-        if (fallo) {
-            tituloAviso.setText("Vista dividida no disponible");
-            detalleAviso.setText("Este equipo no pudo dibujar la vista dividida. Usa «Abrir GPS completo» o «Salir».");
-            botonEncender.setVisibility(View.GONE);
-            panelAviso.setVisibility(View.VISIBLE);
-            return;
-        }
-        if (apagado) {
-            tituloAviso.setText("GPS apagado");
-            detalleAviso.setText("La navegación está apagada: no hay mapa, ni voz, ni rutas. Enciéndela para ver la pantalla dividida.");
-            botonEncender.setVisibility(View.VISIBLE);
-            panelAviso.setVisibility(View.VISIBLE);
-            return;
-        }
-        botonEncender.setVisibility(View.GONE);
-        if (pintado) {
-            panelAviso.setVisibility(View.GONE);
-            return;
-        }
-        tituloAviso.setText("Preparando la vista dividida…");
-        detalleAviso.setText("Si el mapa y las instrucciones no aparecen, usa «Abrir GPS completo».");
-        panelAviso.setVisibility(View.VISIBLE);
+        });
+        Button btnSalir = (Button) findViewById(R.id.btn_nav_salir);
+        btnSalir.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                finish();
+            }
+        });
+        locationManager = (LocationManager) getSystemService(LOCATION_SERVICE);
+        actualizarPanel();
     }
 
-    private void programarComprobacion(long ms) {
-        if (avisoProgramado) {
+    /* v87: vuelca el estado de la navegación en el panel nativo y en el mapa. */
+    private void actualizarPanel() {
+        if (txtEstado == null) {
             return;
         }
-        avisoProgramado = true;
-        handler.postDelayed(comprobar, ms);
+        if (escena == null) {
+            txtDestino.setText("Navegación no disponible");
+            txtDist.setText("—");
+            txtInstruccion.setText("Usa «Abrir GPS completo» o vuelve a Nebulosa");
+            txtSiguiente.setText("");
+            txtResumen.setText("");
+            txtEstado.setText("La escena de navegación no arrancó en este equipo");
+            btnGps.setVisibility(View.GONE);
+            return;
+        }
+        GpsConduccion3718 gps = escena.gps();
+        if (gps == null) {
+            return;
+        }
+        boolean apagado = escena.gpsApagado();
+        btnGps.setVisibility(apagado ? View.VISIBLE : View.GONE);
+        if (apagado) {
+            txtDestino.setText("GPS apagado");
+            txtDist.setText("—");
+            txtInstruccion.setText("Enciende el GPS para ver el mapa y las instrucciones");
+            txtSiguiente.setText("");
+            txtResumen.setText("");
+            txtEstado.setText("GPS apagado");
+            maniobra.setManiobra(0, 0, "");
+            mapa.setRutaNavegacion(null, null, Double.NaN, Double.NaN);
+            return;
+        }
+        if (gps.llegado()) {
+            txtDestino.setText(gps.destinoNombre());
+            txtDist.setText("Has llegado");
+            txtInstruccion.setText(gps.destinoNombre());
+            txtSiguiente.setText("");
+            txtResumen.setText("");
+            maniobra.setManiobra(GpsConduccion3718.LLEGADA, 0, "Has llegado");
+        } else if (gps.tieneDestino()) {
+            txtDestino.setText(gps.destinoNombre());
+            txtDist.setText(distTxt(gps.maniobraDistM()));
+            String texto = gps.maniobraTexto();
+            txtInstruccion.setText(texto == null || texto.trim().isEmpty() ? "Sigue la ruta" : texto);
+            String siguiente = gps.siguienteTexto();
+            if (siguiente == null || siguiente.trim().isEmpty()) {
+                siguiente = gps.calle();
+            }
+            txtSiguiente.setText(siguiente == null || siguiente.trim().isEmpty() ? "" : "Después: " + siguiente);
+            txtResumen.setText(resumen(gps));
+            maniobra.setManiobra(gps.maniobraCodigo(), gps.maniobraExit(), texto);
+        } else {
+            txtDestino.setText("Sin destino");
+            txtDist.setText("—");
+            txtInstruccion.setText("¿A dónde vamos?");
+            txtSiguiente.setText("Toca «Destino» para buscar un lugar");
+            txtResumen.setText("");
+            maniobra.setManiobra(GpsConduccion3718.RECTO, 0, "");
+            txtEstado.setText("GPS listo: sin ruta activa");
+        }
+        if (gps.error()) {
+            txtEstado.setText("Ruta no disponible");
+        } else if (gps.recalculando()) {
+            txtEstado.setText("Recalculando…");
+        } else if (gps.tieneDestino() && gps.ruta().isEmpty()) {
+            txtEstado.setText("Calculando ruta…");
+        } else if (gps.tieneDestino()) {
+            txtEstado.setText(gps.senalBuena() ? "GPS OK" : "GPS débil");
+        }
+        mapa.setRutaNavegacion(gps.ruta(), gps.ultima(),
+                gps.tieneDestino() ? gps.destLat() : Double.NaN,
+                gps.tieneDestino() ? gps.destLon() : Double.NaN);
+    }
+
+    private String resumen(GpsConduccion3718 gps) {
+        StringBuilder sb = new StringBuilder();
+        sb.append(distTxt(gps.restanteM()));
+        if (gps.etaS() > 0.0d) {
+            long min = Math.max(0L, Math.round((gps.etaS() - (System.currentTimeMillis() / 1000.0d)) / 60.0d));
+            sb.append(" · ").append(min).append(" min");
+            sb.append(" · ").append(new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date((long) (gps.etaS() * 1000.0d))));
+        }
+        return sb.toString();
+    }
+
+    private static String distTxt(double d) {
+        if (d >= 1000.0d) {
+            return String.format(Locale.US, "%.1f km", Double.valueOf(d / 1000.0d));
+        }
+        return String.format(Locale.US, "%.0f m", Double.valueOf(Math.max(0.0d, d)));
     }
 
     private void abrirBusqueda() {
         if (escena == null) {
-            Toast.makeText(this, "La vista dividida no está disponible: usa «Abrir GPS completo»", 1).show();
+            Toast.makeText(this, "La navegación no está disponible: usa «Abrir GPS completo»", 1).show();
             return;
         }
         try {
@@ -279,21 +288,21 @@ public class NavegacionGeneralActivity extends Activity {
             } catch (Throwable unused) {
             }
         }
-        if (vista != null) {
-            vista.invalidate();
-        }
-        programarComprobacion(900L);
+        handler.removeCallbacks(refresco);
+        handler.post(refresco);
+        actualizarPanel();
     }
 
     @Override
     protected void onPause() {
         super.onPause();
+        handler.removeCallbacks(refresco);
         desregistrarGps();
     }
 
     @Override
     protected void onDestroy() {
-        handler.removeCallbacks(comprobar);
+        handler.removeCallbacks(refresco);
         desregistrarGps();
         if (escena != null) {
             try {
@@ -335,7 +344,7 @@ public class NavegacionGeneralActivity extends Activity {
         }
         try {
             if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-                locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 250L, 0.0f, listener);
+                locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 500L, 0.0f, listener);
             }
             if (locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
                 locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 1000L, 0.0f, listener);
@@ -412,55 +421,40 @@ public class NavegacionGeneralActivity extends Activity {
         }
     }
 
-    private int dp(int v) {
-        return Math.round(v * getResources().getDisplayMetrics().density);
-    }
-
-    private final class VistaEscena extends View {
+    /* Dibuja el diagrama grande de maniobra (rotonda, giro, incorporación…) con
+       el mismo componente que usa la pantalla de conducción. */
+    private final class VistaManiobra extends View {
         private final Paint paint = new Paint(1);
+        private int codigo;
+        private int exit;
+        private String texto = "";
 
-        VistaEscena(android.content.Context context) {
+        VistaManiobra(Context context) {
             super(context);
-            setFocusable(true);
-            setClickable(true);
-            setBackgroundColor(0xFF0B1016);
+        }
+
+        void setManiobra(int codigo, int exit, String texto) {
+            String str = texto == null ? "" : texto;
+            if (this.codigo == codigo && this.exit == exit && this.texto.equals(str)) {
+                return;
+            }
+            this.codigo = codigo;
+            this.exit = exit;
+            this.texto = str;
+            invalidate();
         }
 
         @Override
         protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
-            if (escena == null) {
-                return;
-            }
             try {
-                escena.dibujar(canvas, getWidth(), getHeight(), paint, Tema.colorAcento(NavegacionGeneralActivity.this));
-                if (!pintado && getWidth() > 0 && getHeight() > 0) {
-                    pintado = true;
-                    handler.post(new Runnable() {
-                        @Override
-                        public void run() {
-                            actualizarAviso();
-                        }
-                    });
-                }
-            } catch (Throwable t) {
-                /* v87: una excepción de dibujo deja la ventana en negro; se
-                   captura y se explica al usuario en su lugar. */
-                if (!fallo) {
-                    fallo = true;
-                    handler.post(new Runnable() {
-                        @Override
-                        public void run() {
-                            actualizarAviso();
-                        }
-                    });
-                }
+                ManiobraGrande3746.dibujar(canvas, new RectF(0.0f, 0.0f, getWidth(), getHeight()), codigo, exit, texto,
+                        Tema.colorAcento(NavegacionGeneralActivity.this),
+                        Tema.esClaro(NavegacionGeneralActivity.this),
+                        getResources().getDisplayMetrics().density);
+            } catch (Throwable unused) {
+                /* Un fallo del dibujo no puede tumbar la pantalla. */
             }
-        }
-
-        @Override
-        public boolean performClick() {
-            return super.performClick();
         }
     }
 }

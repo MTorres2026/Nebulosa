@@ -228,18 +228,6 @@ public class NavegacionEscena3741 {
         this.repintar.run();
     }
 
-    /* v87: la pantalla dividida se llama así porque enseña el mapa. Si en
-       «Ajustes GPS → Mapa» el usuario lo tenía en «Oculto» (nav9_mapa=2), la
-       vista dividida salía casi vacía (fondo oscuro y un panel pequeño), lo
-       que se percibía como pantalla en negro. Aquí se fuerza visible solo en
-       esta pantalla; la preferencia guardada no se modifica. */
-    public void asegurarMapaVisible() {
-        if (this.mapaModo != 0) {
-            this.mapaModo = 0;
-            this.repintar.run();
-        }
-    }
-
     public void setVelocidad(float f) {
         this.velocidad = Math.max(0.0f, f);
     }
