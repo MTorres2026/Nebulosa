@@ -2,6 +2,7 @@ package com.nebulosa.carlauncher;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -53,6 +54,15 @@ public class NavegacionGeneralActivity extends Activity {
     private Button btnGps;
     private Button btnVamos;
     private View ancla;
+    /* v90: modo «GPS real a la derecha»: este panel ocupa su mitad y la app de
+       mapas de siempre (Waze/Maps/Magic Earth) va en la otra ventana. */
+    private boolean soloPanel;
+    /* v90: «GPS dentro de Nebulosa» (ActivityView, API 30+). La app de mapas de
+       siempre se dibuja en la mitad derecha de esta misma pantalla. */
+    private boolean gpsEmbebido;
+    private GpsEmbebido vistaEmbebida;
+    private boolean gpsAlLadoLanzado;
+    private boolean chequeoSplitHecho;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable refresco = new Runnable() { // from class: com.nebulosa.carlauncher.NavegacionGeneralActivity.1
         @Override // java.lang.Runnable
@@ -98,7 +108,26 @@ public class NavegacionGeneralActivity extends Activity {
             getWindow().setNavigationBarColor(0xFF0B1016);
         }
         setContentView(R.layout.activity_navegacion_general);
+        soloPanel = getIntent() != null && getIntent().getBooleanExtra(SplitGps.EXTRA_SOLO_PANEL, false);
+        gpsEmbebido = getIntent() != null && getIntent().getBooleanExtra("gps_embebido", false);
+        if (soloPanel) {
+            /* Sin mapa propio: el mapa es la app de GPS real, en la otra mitad.
+               El panel se estira a todo el ancho de su ventana. */
+            View contenedorPanel = findViewById(R.id.panel_nav_contenedor);
+            if (contenedorPanel != null) {
+                ViewGroup.LayoutParams lp = contenedorPanel.getLayoutParams();
+                lp.width = ViewGroup.LayoutParams.MATCH_PARENT;
+                contenedorPanel.setLayoutParams(lp);
+            }
+            View contenedorMapa = findViewById(R.id.contenedor_mapa_nav);
+            if (contenedorMapa != null) {
+                contenedorMapa.setVisibility(View.GONE);
+            }
+        }
         mapa = (MapaRutaView) findViewById(R.id.mapa_nav);
+        if (gpsEmbebido) {
+            arrancarGpsEmbebido();
+        }
         txtDestino = (TextView) findViewById(R.id.nav_destino);
         txtDist = (TextView) findViewById(R.id.nav_dist);
         txtInstruccion = (TextView) findViewById(R.id.nav_instruccion);
@@ -118,7 +147,11 @@ public class NavegacionGeneralActivity extends Activity {
            (GPS, ruta, voz) siga vivo. No se dibuja nada de ella. */
         ancla = new View(this);
         ancla.setAlpha(0.0f);
-        ViewGroup contenedor = (ViewGroup) findViewById(R.id.contenedor_mapa_nav);
+        ViewGroup contenedor = (ViewGroup) findViewById(
+                soloPanel ? R.id.panel_nav_contenedor : R.id.contenedor_mapa_nav);
+        if (contenedor == null) {
+            contenedor = (ViewGroup) findViewById(R.id.contenedor_mapa_nav);
+        }
         contenedor.addView(ancla, new FrameLayout.LayoutParams(1, 1));
         try {
             escena = new NavegacionEscena3741(this);
@@ -366,6 +399,106 @@ public class NavegacionGeneralActivity extends Activity {
         handler.removeCallbacks(refresco);
         handler.post(refresco);
         actualizarPanel();
+        if (soloPanel) {
+            comprobarPantallaDividida();
+        }
+    }
+
+    /* v90: si venimos del modo «GPS real a la derecha», comprobamos que Android
+       nos haya dado una ventana dividida de verdad; si sí, abrimos Waze/Maps
+       (la app de siempre) en la otra mitad; si no, lo decimos y ofrecemos
+       alternativas en vez de dejar al usuario con media pantalla vacía. */
+    private void comprobarPantallaDividida() {
+        if (chequeoSplitHecho || gpsAlLadoLanzado) {
+            return;
+        }
+        chequeoSplitHecho = true;
+        handler.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (isFinishing()) {
+                    return;
+                }
+                boolean dividido = false;
+                try {
+                    dividido = isInMultiWindowMode();
+                } catch (Throwable unused) {
+                }
+                if (dividido) {
+                    gpsAlLadoLanzado = true;
+                    boolean ok = SplitGps.abrirGpsAlLado(NavegacionGeneralActivity.this);
+                    if (!ok) {
+                        Toast.makeText(NavegacionGeneralActivity.this,
+                                "No se pudo abrir el GPS al lado", 1).show();
+                    }
+                } else {
+                    ofrecerAlternativas();
+                }
+            }
+        }, 800L);
+    }
+
+    private void ofrecerAlternativas() {
+        final String nombre = SplitGps.nombreGps(this);
+        final boolean puedeEmbeber = Build.VERSION.SDK_INT >= 30;
+        String[] opciones;
+        if (puedeEmbeber) {
+            opciones = new String[]{
+                    "Abrir " + nombre + " a pantalla completa",
+                    "Probar " + nombre + " dentro de Nebulosa (experimental)",
+                    "Volver al mapa propio de Nebulosa",
+                    "Seguir solo con las instrucciones"
+            };
+        } else {
+            opciones = new String[]{
+                    "Abrir " + nombre + " a pantalla completa",
+                    "Volver al mapa propio de Nebulosa",
+                    "Seguir solo con las instrucciones"
+            };
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Este equipo no abre dos ventanas")
+                .setMessage("Android no ha dejado \u00ab" + nombre + "\u00bb al lado del panel."
+                        + (puedeEmbeber ? "\n\nPuedo intentar meterlo dentro de Nebulosa (experimental): si se ve en negro, usa la primera opción." : ""))
+                .setItems(opciones, new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface dialogInterface, int i) {
+                        int completo = 0;
+                        int embebido = puedeEmbeber ? 1 : -1;
+                        int propio = puedeEmbeber ? 2 : 1;
+                        if (i == completo) {
+                            abrirMapasExterno();
+                        } else if (i == embebido) {
+                            abrirGpsEmbebido();
+                        } else if (i == propio) {
+                            abrirMapaPropio();
+                        }
+                    }
+                })
+                .setNegativeButton("Cerrar", null)
+                .show();
+    }
+
+    /* Misma pantalla, pero con la app de mapas dentro del panel derecho. */
+    private void abrirGpsEmbebido() {
+        try {
+            Intent intent = new Intent(this, NavegacionGeneralActivity.class);
+            intent.putExtra("gps_embebido", true);
+            startActivity(intent);
+        } catch (Throwable t) {
+            Toast.makeText(this, "No se pudo abrir el GPS dentro de Nebulosa", 1).show();
+            return;
+        }
+        finish();
+    }
+
+    /* Vuelve a la vista dividida de Nebulosa con su mapa propio. */
+    private void abrirMapaPropio() {
+        try {
+            startActivity(new Intent(this, NavegacionGeneralActivity.class));
+        } catch (Throwable unused) {
+        }
+        finish();
     }
 
     @Override
@@ -379,6 +512,13 @@ public class NavegacionGeneralActivity extends Activity {
     protected void onDestroy() {
         handler.removeCallbacks(refresco);
         desregistrarGps();
+        if (vistaEmbebida != null) {
+            try {
+                vistaEmbebida.liberar();
+            } catch (Throwable unused) {
+            }
+            vistaEmbebida = null;
+        }
         if (escena != null) {
             try {
                 escena.cerrar();
@@ -387,6 +527,32 @@ public class NavegacionGeneralActivity extends Activity {
             escena = null;
         }
         super.onDestroy();
+    }
+
+    /* v90: mete la app de GPS real en la mitad derecha con ActivityView. Solo
+       desde Android 11 (API 30); si el equipo no lo admite, se avisa y se
+       vuelve al mapa propio, nunca se queda en negro. */
+    private void arrancarGpsEmbebido() {
+        try {
+            if (Build.VERSION.SDK_INT < 30) {
+                throw new IllegalStateException("ActivityView necesita Android 11 o superior");
+            }
+            ViewGroup contenedor = (ViewGroup) findViewById(R.id.contenedor_mapa_nav);
+            if (contenedor == null) {
+                throw new IllegalStateException("sin contenedor de mapa");
+            }
+            if (mapa != null) {
+                mapa.setVisibility(View.GONE);
+            }
+            vistaEmbebida = new GpsEmbebido(this, contenedor, SplitGps.intentGps(this));
+            vistaEmbebida.arrancar();
+        } catch (Throwable t) {
+            gpsEmbebido = false;
+            if (mapa != null) {
+                mapa.setVisibility(View.VISIBLE);
+            }
+            Toast.makeText(this, "Este equipo no puede mostrar el GPS dentro de Nebulosa: uso el mapa propio", 1).show();
+        }
     }
 
     @Override

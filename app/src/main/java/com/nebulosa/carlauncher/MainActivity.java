@@ -2743,6 +2743,10 @@ public class MainActivity extends Activity {
             abrirNavegacionDividida();
             return;
         }
+        if (modo == 3) {
+            abrirGpsRealDividido();
+            return;
+        }
         LinearLayout raiz = new LinearLayout(this);
         raiz.setOrientation(LinearLayout.VERTICAL);
         int pad = dp(18);
@@ -2750,13 +2754,19 @@ public class MainActivity extends Activity {
         android.widget.Button completo = new android.widget.Button(this);
         completo.setText("GPS pantalla completa");
         completo.setTextSize(18.0f);
+        android.widget.Button real = new android.widget.Button(this);
+        real.setText("Nebulosa + GPS real a la derecha (Waze, Maps…)");
+        real.setTextSize(18.0f);
         android.widget.Button dividido = new android.widget.Button(this);
-        dividido.setText("Nebulosa dividido: mapa + instrucciones");
+        dividido.setText("Nebulosa dividido: mapa propio + instrucciones");
         dividido.setTextSize(18.0f);
         final android.widget.CheckBox recordar = new android.widget.CheckBox(this);
         recordar.setText("Recordar elección");
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         raiz.addView(completo, lp);
+        LinearLayout.LayoutParams lpReal = new LinearLayout.LayoutParams(-1, -2);
+        lpReal.topMargin = dp(10);
+        raiz.addView(real, lpReal);
         LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(-1, -2);
         lp2.topMargin = dp(10);
         raiz.addView(dividido, lp2);
@@ -2774,6 +2784,16 @@ public class MainActivity extends Activity {
                 abrirMapas();
             }
         });
+        real.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                if (recordar.isChecked()) {
+                    Tema.prefs(MainActivity.this).edit().putInt("nav_mapas_modo", 3).apply();
+                }
+                dlg.dismiss();
+                abrirGpsRealDividido();
+            }
+        });
         dividido.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -2785,6 +2805,21 @@ public class MainActivity extends Activity {
             }
         });
         dlg.show();
+    }
+
+    /* v90: «Nebulosa + GPS real». El panel de Nebulosa se abre como ventana
+       primaria (izquierda) y el propio panel pide la app de mapas de siempre
+       (Waze/Maps/Magic Earth) en la otra mitad. Si el equipo no admite dos
+       ventanas, el panel lo dice y ofrece alternativas. */
+    private void abrirGpsRealDividido() {
+        try {
+            if (SplitGps.abrirPanelDividido(this)) {
+                return;
+            }
+        } catch (Throwable unused) {
+        }
+        Toast.makeText(this, "Este equipo no admite pantalla dividida: abro el GPS completo", 1).show();
+        abrirMapas();
     }
 
     /* v87: si la vista dividida no se puede abrir (p. ej. el equipo no la

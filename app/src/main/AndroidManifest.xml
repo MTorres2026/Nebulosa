@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    android:versionCode="89"
-    android:versionName="3.7.45-gps26">
+    android:versionCode="90"
+    android:versionName="3.7.45-gps27">
     <uses-sdk
         android:minSdkVersion="24"
         android:targetSdkVersion="34"/>
@@ -142,7 +142,6 @@
         <activity
             android:name="com.nebulosa.carlauncher.NavegacionGeneralActivity"
             android:exported="false"
-            android:screenOrientation="landscape"
             android:resizeableActivity="true"/>
         <service
             android:label="Nebulosa · Música"

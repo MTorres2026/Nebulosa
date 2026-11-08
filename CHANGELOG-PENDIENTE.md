@@ -1,3 +1,35 @@
+# Lote v90 (versionCode 90) — PENDIENTE DE PROBAR EN EL COCHE
+
+## v90 · El GPS de verdad (Waze/Maps/Magic Earth) a la derecha
+Reporte del usuario (v89): *«No es lo que quiero. Pensaba que podría tener el GPS
+(Waze o el que sea) en la derecha, el de todas la vida, no uno del juguete»*.
+El mapa propio de Nebulosa no vale: tiene que ser la app de navegación real.
+
+- **Nuevo modo «Nebulosa + GPS real a la derecha»** en el diálogo del botón
+  Mapas (y en `nav_mapas_modo = 3`). Ya no dibuja nuestro mapa: pide a Android
+  una **ventana dividida de verdad** (`SplitGps`): el panel de instrucciones de
+  Nebulosa como ventana primaria (izquierda) y la app de mapas del coche en la
+  otra mitad, con su mapa, su zoom, su voz y sus botones.
+  - Intento 1: `ActivityOptions.setLaunchWindowingMode` (API oculta, por
+    reflexión) con `FLAG_ACTIVITY_LAUNCH_ADJACENT`.
+  - Intento 2: ventanas libres con `setLaunchBounds` (42 % izquierda / 58 %
+    derecha de la pantalla).
+- **La app de mapas es la de siempre**: la elegida en Ajustes → App de
+  navegación; si no hay ninguna, Google Maps, Waze, Magic Earth, OsmAnd o Sygic.
+- **Si el equipo no permite dos ventanas**, el panel no se queda a medias ni en
+  negro: detecta `isInMultiWindowMode() == false` a los 800 ms y ofrece
+  - abrir esa app a pantalla completa,
+  - **meterla dentro de Nebulosa** con `ActivityView` (Android 11 o superior,
+    experimental: la app se dibuja en la mitad derecha de esta pantalla),
+  - volver al mapa propio,
+  - o seguir solo con las instrucciones.
+- `NavegacionGeneralActivity` admite ahora `solo_panel` (sin mapa propio, panel a
+  todo el ancho de su ventana) y `gps_embebido` (`ActivityView`). Se quita
+  `screenOrientation="landscape"` de esa actividad para que Android la deje
+  redimensionar en pantalla dividida.
+- El mapa propio sigue disponible como tercera opción del diálogo, con la cámara
+  tipo navegador de la v89.
+
 # Lote v89 (versionCode 89) — PENDIENTE DE PROBAR EN EL COCHE
 
 ## v89 · Cámara de navegación tipo Waze/Google Maps
