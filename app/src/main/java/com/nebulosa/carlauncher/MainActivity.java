@@ -2776,7 +2776,7 @@ public class MainActivity extends Activity {
         alLado.setText("GPS real al lado (pantalla dividida de Android)");
         alLado.setTextSize(18.0f);
         android.widget.Button dividido = new android.widget.Button(this);
-        dividido.setText("Nebulosa dividido: mapa propio + instrucciones");
+        dividido.setText("Mapa 3D de Nebulosa + instrucciones");
         dividido.setTextSize(18.0f);
         final android.widget.CheckBox recordar = new android.widget.CheckBox(this);
         recordar.setText("Recordar elección");
