@@ -1,3 +1,14 @@
+# Firma estable (a partir de la v88 de este lote)
+
+- El APK ya **no se firma con la clave de depuración**: se firma con un keystore
+  propio (`nebulosa`) que el CI guarda en la etiqueta git `nebulosa-signing` y
+  reutiliza en cada compilación (`keystore.properties` → `signingConfigs.release`
+  en `app/build.gradle`). Consecuencia: a partir de esta versión, **las
+  actualizaciones se instalan encima** sin desinstalar; solo hay que desinstalar
+  **una vez** si se venía de un APK firmado con debug.
+- El CI compila `assembleRelease` (sin `debuggable`) y publica el APK en la
+  Release `vNN` y en la etiqueta `apk-vNN`.
+
 # Lote v88 (versionCode 88) — PENDIENTE DE PROBAR EN EL COCHE
 
 ## v88 · El mapa de la vista dividida sigue al coche con flecha y botón «Vamos»
