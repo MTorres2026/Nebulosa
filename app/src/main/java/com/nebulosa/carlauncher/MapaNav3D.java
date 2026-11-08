@@ -32,6 +32,41 @@ final class MapaNav3D {
     private static final String FUENTE_COCHE = "nebulosa-coche";
     private static final String FUENTE_DESTINO = "nebulosa-destino";
 
+    /* Paleta oscura tipo navegador de coche (BYD): fondo azul noche, agua
+       azulada, calles grises y edificios en 3D. */
+    private static final String[][] PALETA = {
+            {"background", "#0E1620"},
+            {"natural_earth", "#0E1620"},
+            {"park", "#12261E"},
+            {"park_outline", "#1B3A2C"},
+            {"landuse_residential", "#131C27"},
+            {"landcover_wood", "#12231C"},
+            {"landcover_grass", "#13241D"},
+            {"landcover_sand", "#1E2430"},
+            {"water", "#0A1F35"},
+            {"waterway_river", "#0A1F35"},
+            {"waterway_other", "#0A1F35"},
+            {"aeroway_fill", "#18202B"},
+            {"landuse_hospital", "#1A2230"},
+            {"landuse_school", "#1A2230"},
+            {"landuse_cemetery", "#16202A"},
+            {"building", "#1B2634"},
+            {"building-3d", "#243244"},
+            {"building_top", "#243244"},
+            {"road_mot", "#2A3646"},
+            {"motorway", "#2A3646"},
+            {"motorway_casing", "#0E1620"},
+            {"trunk", "#2A3646"},
+            {"primary", "#313E4E"},
+            {"secondary", "#333F4F"},
+            {"tertiary", "#333F4F"},
+            {"minor", "#39465A"},
+            {"service", "#2E3A48"},
+            {"street", "#39465A"},
+            {"path", "#2B3542"},
+            {"rail", "#2B3542"}
+    };
+
     private static final String[] ESTILOS = {
             "https://tiles.openfreemap.org/styles/liberty",
             "https://tiles.openfreemap.org/styles/bright"
@@ -166,12 +201,71 @@ final class MapaNav3D {
                     PropertyFactory.circleColor("#2E9BFF"),
                     PropertyFactory.circleStrokeWidth(4.0f),
                     PropertyFactory.circleStrokeColor("#FFFFFF")));
+            paleta(style);
             listo = true;
             if (!Double.isNaN(lat) && !Double.isNaN(lon)) {
                 moverCamara(true);
             }
             if (!ultimaRuta.isEmpty()) {
                 pintarRuta(ultimaRuta);
+            }
+        } catch (Throwable unused) {
+        }
+    }
+
+    /* v91: oscurece el estilo (noche) y, si el estilo no trae edificios en 3D,
+       los añade con fill-extrusion sobre la capa `building` de OpenMapTiles. */
+    private void paleta(Style style) {
+        try {
+            for (String[] pareja : PALETA) {
+                try {
+                    String capa = pareja[0];
+                    String color = pareja[1];
+                    org.maplibre.android.style.layers.Layer existente = style.getLayer(capa);
+                    if (existente == null) {
+                        continue;
+                    }
+                    if (existente instanceof org.maplibre.android.style.layers.FillLayer) {
+                        existente.setProperties(PropertyFactory.fillColor(color));
+                    } else if (existente instanceof org.maplibre.android.style.layers.LineLayer) {
+                        existente.setProperties(PropertyFactory.lineColor(color));
+                    } else if (existente instanceof org.maplibre.android.style.layers.BackgroundLayer) {
+                        existente.setProperties(PropertyFactory.backgroundColor(color));
+                    } else if (existente instanceof org.maplibre.android.style.layers.RasterLayer) {
+                        existente.setProperties(PropertyFactory.rasterOpacity(0.0f));
+                    }
+                } catch (Throwable unused) {
+                }
+            }
+            /* Textos y etiquetas en claro sobre el fondo oscuro. */
+            try {
+                for (org.maplibre.android.style.layers.Layer capa : style.getLayers()) {
+                    if (capa instanceof org.maplibre.android.style.layers.SymbolLayer) {
+                        try {
+                            capa.setProperties(
+                                    PropertyFactory.textColor("#C8D4E4"),
+                                    PropertyFactory.textHaloColor("#0E1620"),
+                                    PropertyFactory.textHaloWidth(1.4f));
+                        } catch (Throwable unused) {
+                        }
+                    }
+                }
+            } catch (Throwable unused) {
+            }
+            if (style.getLayer("building-3d") == null) {
+                try {
+                    org.maplibre.android.style.layers.FillExtrusionLayer extrusion =
+                            new org.maplibre.android.style.layers.FillExtrusionLayer("building-3d", "openmaptiles");
+                    extrusion.setSourceLayer("building");
+                    extrusion.setMinZoom(15.0f);
+                    extrusion.withProperties(
+                            PropertyFactory.fillExtrusionColor("#243244"),
+                            PropertyFactory.fillExtrusionOpacity(0.9f),
+                            PropertyFactory.fillExtrusionHeight(
+                                    org.maplibre.android.style.expressions.Expression.get("render_height")));
+                    style.addLayer(extrusion);
+                } catch (Throwable unused) {
+                }
             }
         } catch (Throwable unused) {
         }
