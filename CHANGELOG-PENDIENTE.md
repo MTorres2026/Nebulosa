@@ -1,3 +1,19 @@
+# Lote v116 (versionCode 116) — PENDIENTE DE PROBAR
+
+## v116 · La maniobra grande solo cuando queda poco
+El usuario: *«¿no será mejor que el cuadro de la rotonda / girar a la derecha solo se
+muestre cuando falten 200 o 300 metros, y no todo el tiempo, para ahorrar pantalla?»*.
+
+- **Umbral por defecto 300 m**. Si la maniobra está más lejos, el hueco de 140 dp se
+  oculta (`hueco_maniobra` GONE) y también «Después: …» y el resumen; la instrucción
+  queda en una línea: **«Sigue por <calle>»**. La distancia grande sigue siempre.
+- Al llegar a menos de 300 m vuelve el cuadro completo con la flecha, el giro y el
+  «Después: …», y lo mismo en el **panel flotante** (`flotManiobra`, `flotSig`,
+  `flotResumen`).
+- **Pulsación larga en la distancia** para elegir: 300 m → 200 m → 500 m → siempre
+  visible (pref `nav_panel/maniobra_umbral`).
+- Se restaura solo cuando has llegado, cuando no hay ruta y en el aviso de GPS apagado.
+
 # Lote v115 (versionCode 115) — PENDIENTE DE PROBAR
 
 ## v115 · «Buscando la calle…» eterno en la ficha «Dónde estoy»

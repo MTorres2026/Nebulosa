@@ -58,6 +58,13 @@ public class NavegacionGeneralActivity extends Activity {
     /* v91: mapa 3D real (MapLibre). Si arranca, tapa al mapa dibujado a mano. */
     private MapaNav3D mapa3d;
     private AyudasConduccion ayudas;
+
+    /* v116: la maniobra grande solo se enseña cuando queda poco (por defecto
+       300 m); el resto del tiempo se queda una línea con la calle y la distancia,
+       y así el panel deja sitio. Se cambia con una pulsación larga en la distancia. */
+    private View huecoManiobra;
+    private boolean maniobraCerca = true;
+    private int umbralManiobra = 300;
     private VistaManiobra maniobra;
     private TextView txtDestino;
     private TextView txtDist;
@@ -1113,6 +1120,38 @@ public class NavegacionGeneralActivity extends Activity {
         Toast.makeText(this, "Destino: " + lugar.nombre, 0).show();
     }
 
+    private void mostrarHuecoManiobra(boolean visible) {
+        if (huecoManiobra != null) {
+            huecoManiobra.setVisibility(visible ? View.VISIBLE : View.GONE);
+        }
+        if (txtSiguiente != null) {
+            txtSiguiente.setVisibility(visible ? View.VISIBLE : View.GONE);
+        }
+        if (txtResumen != null) {
+            txtResumen.setVisibility(visible ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    /* v116: 300 m → 200 m → 500 m → siempre → 300 m. */
+    private void ciclarUmbralManiobra() {
+        if (umbralManiobra == 300) {
+            umbralManiobra = 200;
+        } else if (umbralManiobra == 200) {
+            umbralManiobra = 500;
+        } else if (umbralManiobra == 500) {
+            umbralManiobra = 0;
+        } else {
+            umbralManiobra = 300;
+        }
+        getSharedPreferences("nav_panel", MODE_PRIVATE).edit()
+                .putInt("maniobra_umbral", umbralManiobra).apply();
+        String texto = umbralManiobra == 0
+                ? "Maniobra siempre visible"
+                : "Maniobra solo a menos de " + umbralManiobra + " m";
+        Toast.makeText(this, texto, Toast.LENGTH_SHORT).show();
+        actualizarPanel();
+    }
+
     /* Copia lo que ya se pinta en el panel de la actividad al panel flotante. */
     private void volcarFlotante() {
         if (!flotanteVisible) {
@@ -1141,6 +1180,13 @@ public class NavegacionGeneralActivity extends Activity {
             }
             if (flotManiobra != null && maniobra != null) {
                 flotManiobra.setManiobra(maniobra.codigo(), maniobra.exit(), maniobra.texto());
+                flotManiobra.setVisibility(maniobraCerca ? View.VISIBLE : View.GONE);
+            }
+            if (flotSig != null) {
+                flotSig.setVisibility(maniobraCerca ? View.VISIBLE : View.GONE);
+            }
+            if (flotResumen != null) {
+                flotResumen.setVisibility(maniobraCerca ? View.VISIBLE : View.GONE);
             }
         } catch (Throwable unused) {
         }
@@ -1242,6 +1288,15 @@ public class NavegacionGeneralActivity extends Activity {
         txtResumen = (TextView) findViewById(R.id.nav_resumen);
         txtEstado = (TextView) findViewById(R.id.nav_estado);
         btnGps = (Button) findViewById(R.id.btn_nav_gps);
+        if (txtDist != null) {
+            txtDist.setOnLongClickListener(new View.OnLongClickListener() {
+                @Override
+                public boolean onLongClick(View v) {
+                    ciclarUmbralManiobra();
+                    return true;
+                }
+            });
+        }
         btnVamos = (Button) findViewById(R.id.btn_nav_vamos);
         try {
             mapa.setAcento(Tema.colorAcento(this));
@@ -1250,6 +1305,9 @@ public class NavegacionGeneralActivity extends Activity {
         FrameLayout hueco = (FrameLayout) findViewById(R.id.hueco_maniobra);
         maniobra = new VistaManiobra(this);
         hueco.addView(maniobra, new FrameLayout.LayoutParams(-1, -1));
+        huecoManiobra = hueco;
+        umbralManiobra = getSharedPreferences("nav_panel", MODE_PRIVATE)
+                .getInt("maniobra_umbral", 300);
         /* Ancla invisible: la escena solo se engancha aquí para que su bucle
            (GPS, ruta, voz) siga vivo. No se dibuja nada de ella. */
         ancla = new View(this);
@@ -1436,6 +1494,8 @@ public class NavegacionGeneralActivity extends Activity {
             txtInstruccion.setText(gps.destinoNombre());
             txtSiguiente.setText("");
             txtResumen.setText("");
+            maniobraCerca = true;
+            mostrarHuecoManiobra(true);
             maniobra.setManiobra(GpsConduccion3718.LLEGADA, 0, "Has llegado");
         } else if (gps.tieneDestino()) {
             txtDestino.setText(gps.destinoNombre());
@@ -1446,15 +1506,33 @@ public class NavegacionGeneralActivity extends Activity {
             if (siguiente == null || siguiente.trim().isEmpty()) {
                 siguiente = gps.calle();
             }
+            /* v116: la maniobra grande solo con la maniobra cerca. */
+            double distanciaManiobra = gps.maniobraDistM();
+            maniobraCerca = umbralManiobra <= 0 || distanciaManiobra < 0.0d
+                    || distanciaManiobra <= umbralManiobra;
+            if (huecoManiobra != null) {
+                huecoManiobra.setVisibility(maniobraCerca ? View.VISIBLE : View.GONE);
+            }
+            txtSiguiente.setVisibility(maniobraCerca ? View.VISIBLE : View.GONE);
+            txtResumen.setVisibility(maniobraCerca ? View.VISIBLE : View.GONE);
             txtSiguiente.setText(siguiente == null || siguiente.trim().isEmpty() ? "" : "Después: " + siguiente);
             txtResumen.setText(resumen(gps));
-            maniobra.setManiobra(gps.maniobraCodigo(), gps.maniobraExit(), texto);
+            if (!maniobraCerca) {
+                String calle = gps.calle();
+                txtInstruccion.setText(calle == null || calle.trim().isEmpty()
+                        ? "Sigue la ruta" : "Sigue por " + calle);
+                maniobra.setManiobra(GpsConduccion3718.RECTO, 0, "");
+            } else {
+                maniobra.setManiobra(gps.maniobraCodigo(), gps.maniobraExit(), texto);
+            }
         } else {
             txtDestino.setText("Sin destino");
             txtDist.setText("—");
             txtInstruccion.setText("¿A dónde vamos?");
             txtSiguiente.setText("Toca «Destino» para buscar un lugar");
             txtResumen.setText("");
+            maniobraCerca = true;
+            mostrarHuecoManiobra(true);
             maniobra.setManiobra(GpsConduccion3718.RECTO, 0, "");
             txtEstado.setText("GPS listo: sin ruta activa");
         }
