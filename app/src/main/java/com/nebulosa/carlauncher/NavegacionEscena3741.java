@@ -162,7 +162,14 @@ public class NavegacionEscena3741 {
                 }
                 NavegacionEscena3741.this.vozParada = false;
                 NavegacionEscena3741.this.gps.tick();
-                NavegacionEscena3741.this.voz.procesar(NavegacionEscena3741.this.gps, NavegacionEscena3741.this.velocidad, NavegacionEscena3741.this.limiteVia, NavegacionEscena3741.this.radarM);
+                /* v119: sin ruta activa la voz se calla (antes avisaba de límites y
+                   radares sin ir a ningún sitio y parecía que te mandaba órdenes). */
+                if (NavegacionEscena3741.this.gps.tieneDestino()) {
+                    NavegacionEscena3741.this.voz.procesar(NavegacionEscena3741.this.gps, NavegacionEscena3741.this.velocidad, NavegacionEscena3741.this.limiteVia, NavegacionEscena3741.this.radarM);
+                } else if (!NavegacionEscena3741.this.vozParada) {
+                    NavegacionEscena3741.this.vozParada = true;
+                    NavegacionEscena3741.this.voz.reset();
+                }
                 if (NavegacionEscena3741.this.gps.llegado() && !NavegacionEscena3741.this.arrivedHandled) {
                     NavegacionEscena3741.this.arrivedHandled = true;
                     NavegacionEscena3741.this.destinos.limpiarActivo();
@@ -191,10 +198,33 @@ public class NavegacionEscena3741 {
         this.gpsApagado = sharedPreferences.getBoolean("nav11_gps_off", false);
         vozNavegacion3742.setExcesoConfig(this.excesoMargen, this.excesoHold);
         paint.setTypeface(Typeface.DEFAULT_BOLD);
-        RutaEvApi.Lugar lugarActivo = destinosNavegacion3742.activo();
-        if (lugarActivo != null) {
-            gpsConduccion3718.setDestino(lugarActivo.lat, lugarActivo.lon, lugarActivo.nombre);
+        /* v119: al abrir la app NO se arranca la ruta del último destino (antes se
+           restauraba solo, y la voz empezaba a dar órdenes hacia un sitio que el
+           usuario no había elegido). Se guarda como propuesta y se retoma solo si
+           se pulsa «Iniciar la marcha». */
+        this.ultimoDestino = destinosNavegacion3742.activo();
+    }
+
+    /** Destino guardado de la última vez, sin arrancar: se ofrece, no se impone. */
+    private RutaEvApi.Lugar ultimoDestino;
+
+    public RutaEvApi.Lugar ultimoDestino() {
+        return this.ultimoDestino;
+    }
+
+    /** Retoma el último destino (solo desde el botón «Iniciar la marcha»). */
+    public boolean retomarUltimoDestino() {
+        RutaEvApi.Lugar lugar = this.ultimoDestino;
+        if (lugar == null) {
+            return false;
         }
+        this.gps.setDestino(lugar.lat, lugar.lon, lugar.nombre);
+        this.destinos.guardarReciente(lugar);
+        this.destinos.activo(lugar);
+        this.voz.reset();
+        this.arrivedHandled = false;
+        this.repintar.run();
+        return true;
     }
 
     public GpsConduccion3718 gps() {

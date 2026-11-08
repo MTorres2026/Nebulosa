@@ -1,3 +1,20 @@
+# Lote v119 (versionCode 119) — PENDIENTE DE PROBAR
+
+## v119 · Al abrir la app no debe arrancar la ruta ni hablar solo
+El usuario (dictado por voz): *«hay un fallo, vas a abrir la aplicación y hasta
+dictándome órdenes y activa el GPS y va a no sé dónde»*.
+
+- **Causa**: el constructor de `NavegacionEscena3741` hacía
+  `destinos.activo()` → `gps.setDestino(...)`: restauraba el último destino al
+  arrancar, calculaba la ruta y el bucle `tick()` llamaba a `voz.procesar(...)`, que
+  se ponía a dar indicaciones hacia un sitio que el usuario no había elegido.
+- **Arreglo 1**: el último destino se guarda en `ultimoDestino` y **no se arranca**.
+  Se retoma solo desde el botón **«Iniciar la marcha»**
+  (`retomarUltimoDestino()`), y el panel lo ofrece: «Último: X · toca Iniciar la
+  marcha para volver».
+- **Arreglo 2**: la voz **solo habla si hay ruta** (`gps.tieneDestino()`); sin ruta
+  se resetea y se queda callada (antes avisaba de límites y radares igualmente).
+
 # Lote v118 (versionCode 118) — PENDIENTE DE PROBAR
 
 ## v118 · Botón «Iniciar la marcha» y voz menos robótica

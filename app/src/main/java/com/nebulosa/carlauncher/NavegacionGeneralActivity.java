@@ -1462,7 +1462,10 @@ public class NavegacionGeneralActivity extends Activity {
         btnGps.setVisibility(apagado ? View.VISIBLE : View.GONE);
         if (btnVamos != null) {
             if (!gps.tieneDestino()) {
-                btnVamos.setText("Elegir destino");
+                /* v119: si hay un último destino guardado se ofrece retomarlo,
+                   pero no se arranca solo. */
+                btnVamos.setText(escena.ultimoDestino() != null
+                        ? "Iniciar la marcha" : "Elegir destino");
             } else if (gps.llegado()) {
                 btnVamos.setText("Has llegado");
             } else if (siguiendo()) {
@@ -1533,7 +1536,10 @@ public class NavegacionGeneralActivity extends Activity {
             txtDestino.setText("Sin destino");
             txtDist.setText("—");
             txtInstruccion.setText("¿A dónde vamos?");
-            txtSiguiente.setText("Toca «Destino» para buscar un lugar");
+            RutaEvApi.Lugar ultimo = escena.ultimoDestino();
+            txtSiguiente.setText(ultimo == null
+                    ? "Toca «Destino» para buscar un lugar"
+                    : "Último: " + ultimo.nombre + " · toca «Iniciar la marcha» para volver");
             txtResumen.setText("");
             /* v117: sin ruta no hay maniobra que enseñar: fuera el cuadro grande
                (solo quedan «¿A dónde vamos?» y el botón de elegir destino). */
@@ -1627,8 +1633,12 @@ public class NavegacionGeneralActivity extends Activity {
         }
         GpsConduccion3718 gps = escena.gps();
         if (gps == null || !gps.tieneDestino()) {
-            abrirBusqueda();
-            return;
+            /* v119: «Iniciar la marcha» retoma el último destino si lo hay; si no,
+               abre el buscador. */
+            if (!escena.retomarUltimoDestino()) {
+                abrirBusqueda();
+                return;
+            }
         }
         try {
             mapa.iniciarNavegacion();
