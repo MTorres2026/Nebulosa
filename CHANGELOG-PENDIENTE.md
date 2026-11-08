@@ -1,3 +1,50 @@
+# Lote v87 (versionCode 87) — PENDIENTE DE COMPILAR
+
+## v87 · «Pantalla dividida / Compartir pantalla con el GPS» ya no se queda en negro
+Reporte del usuario: *«El botón de GPS, después de elegir pantalla compartida no
+hace nada, se queda en negro»* (probado en móvil con Google Maps; en el coche
+tiene Waze, Google Maps y Magic Earth).
+
+- **Vista dividida de Nebulosa (`NavegacionGeneralActivity`) blindada.**
+  Antes, si la escena no llegaba a dibujar (excepción de dibujo, vista sin
+  tamaño, GPS apagado…) la ventana se quedaba con el fondo oscuro y nada más:
+  parecía que el botón no hacía nada. Ahora:
+  - La creación de la escena y el `onDraw` van protegidos con `try/catch`; una
+    excepción ya no deja la pantalla en negro.
+  - Si a los 900 ms no se ha pintado nada, aparece un panel nativo centrado con
+    el motivo y las salidas («Abrir GPS completo», «Salir»).
+  - Si el GPS está apagado (el panel de la escena solo dibuja la pastilla
+    «GPS apagado» sobre el fondo oscuro), se muestra un aviso grande con botón
+    **«Encender GPS»**.
+  - Barra inferior nueva: **Destino** (`buscarDestino()`), **Abrir GPS completo**
+    y **Salir**.
+  - `onResume` refresca la escena (`tick()`), y `onDestroy` cierra la escena sin
+    propagar errores.
+  - **El mapa ya no puede estar oculto aquí.** Si en «Ajustes GPS → Mapa» el
+    usuario tenía «Oculto» (`nav9_mapa=2`), la vista dividida no dibujaba mapa
+    y quedaba casi vacía. Nuevo `asegurarMapaVisible()`, aplicado solo en esta
+    pantalla (la preferencia guardada no cambia).
+- **«Abrir GPS completo» nunca falla en silencio.** Prueba la app de navegación
+  elegida en Ajustes y, si no, Google Maps, Waze, **Magic Earth**, OsmAnd y
+  Sygic; luego `geo:` y finalmente un selector. Si no hay nada, diálogo claro.
+- **Botón general «Mapas».** Nuevo `MainActivity.abrirNavegacionDividida()` con
+  `try/catch`: si el equipo no puede abrir la vista dividida, avisa y abre el
+  GPS a pantalla completa en vez de no hacer nada.
+- **Planificador EV → «Compartir pantalla con el GPS».** Ya no impone Waze:
+  usa la app elegida en Ajustes y, si no está, Magic Earth o Google Maps
+  (antes, sin Waze, abría un aviso de «instala Waze»). El diálogo de respaldo
+  lista **todas** las apps de navegación instaladas y permite abrir OSM.
+- **Lanzamiento externo blindado (`lanzarExterno`).** Solo añade
+  `FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_LAUNCH_ADJACENT` cuando se pide
+  compartir pantalla; si Android no respeta el «al lado» se reintenta a pantalla
+  completa y, si tampoco, se avisa con un Toast. Antes podía no ocurrir nada.
+  Además se avisa cuando el equipo no está en pantalla dividida (Android ignora
+  `LAUNCH_ADJACENT` fuera de multi-ventana).
+- **Visibilidad de paquetes (Android 11+).** `<queries>` incluye ahora
+  `com.generalmagic.magicearth`, `net.osmand(.plus)` y `com.sygic.aura`, para
+  que `getLaunchIntentForPackage()` no devuelva `null` con esas apps.
+- Versión: versionCode 87 / 3.7.44-gps24. Sin cambios de recursos ni de datos.
+
 # Lote v86 (versionCode 86) — COMPILADO (8-nov-2026)
 
 ## v86 · Favoritas arriba, Mapas completo/dividido, maniobras grandes y ECO/HIGH

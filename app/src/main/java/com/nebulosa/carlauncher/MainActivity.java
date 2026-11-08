@@ -2740,7 +2740,7 @@ public class MainActivity extends Activity {
             return;
         }
         if (modo == 2) {
-            startActivity(new Intent(this, (Class<?>) NavegacionGeneralActivity.class));
+            abrirNavegacionDividida();
             return;
         }
         LinearLayout raiz = new LinearLayout(this);
@@ -2781,10 +2781,25 @@ public class MainActivity extends Activity {
                     Tema.prefs(MainActivity.this).edit().putInt("nav_mapas_modo", 2).apply();
                 }
                 dlg.dismiss();
-                startActivity(new Intent(MainActivity.this, (Class<?>) NavegacionGeneralActivity.class));
+                abrirNavegacionDividida();
             }
         });
         dlg.show();
+    }
+
+    /* v87: si la vista dividida no se puede abrir (p. ej. el equipo no la
+       admite), no se queda en negro ni en silencio: se abre el GPS completo. */
+    private void abrirNavegacionDividida() {
+        try {
+            startActivity(new Intent(this, (Class<?>) NavegacionGeneralActivity.class));
+        } catch (Throwable t) {
+            Toast.makeText(this, "No se pudo abrir la vista dividida: abro el GPS a pantalla completa", 1).show();
+            try {
+                abrirMapas();
+            } catch (Throwable unused) {
+                Toast.makeText(this, "No se pudo abrir ninguna app de mapas", 1).show();
+            }
+        }
     }
 
     private void abrirMapas() {

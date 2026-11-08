@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    android:versionCode="77"
-    android:versionName="3.7.40-gps20">
+    android:versionCode="87"
+    android:versionName="3.7.44-gps24">
     <uses-sdk
         android:minSdkVersion="24"
         android:targetSdkVersion="34"/>
@@ -57,6 +57,10 @@
             <category android:name="android.intent.category.APP_MUSIC"/>
         </intent>
         <package android:name="com.Waze"/>
+        <package android:name="com.generalmagic.magicearth"/>
+        <package android:name="net.osmand.plus"/>
+        <package android:name="net.osmand"/>
+        <package android:name="com.sygic.aura"/>
         <package android:name="com.iternio.abrpapp"/>
         <package android:name="com.meld.app"/>
         <package android:name="com.spotify.music"/>
