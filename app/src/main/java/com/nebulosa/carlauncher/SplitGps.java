@@ -146,6 +146,19 @@ public final class SplitGps {
 
     /* 1 + 2: intenta abrir el panel en la mitad izquierda de la pantalla. */
     static boolean abrirPanelDividido(Activity actividad) {
+        /* v96: si la pantalla es estrecha (un teléfono, sobre todo en vertical)
+           partirla deja una franja de 3 dedos y el sistema acaba girando la
+           vista. En ese caso no se intenta: se usa el panel flotante, que
+           funciona en cualquier orientación. En la pantalla del coche (ancha)
+           se sigue probando la pantalla dividida de verdad. */
+        try {
+            android.util.DisplayMetrics dm = actividad.getResources().getDisplayMetrics();
+            float anchoDp = dm.widthPixels / dm.density;
+            if (anchoDp < 560.0f) {
+                return false;
+            }
+        } catch (Throwable unused) {
+        }
         Intent panel = intentPanel(actividad);
         if (arrancarConModo(actividad, panel, VENTANA_DIVIDIDA_PRIMARIA)) {
             return true;

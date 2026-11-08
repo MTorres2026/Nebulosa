@@ -1,3 +1,18 @@
+# Lote v96 (versionCode 96) — PENDIENTE DE PROBAR EN EL COCHE
+
+## v96 · En pantallas estrechas no se parte la pantalla
+Reporte del usuario (v95, probando en el **teléfono**, no en el coche): *«al
+darle a la última opción parece que nos lleva a dividir, luego se consigue
+dividir, pero se gira y se pone en vertical; una cosa rara»*.
+
+- `SplitGps.abrirPanelDividido()` comprueba el ancho en dp: **por debajo de
+  560 dp** (un teléfono, sobre todo en vertical) no pide pantalla dividida y
+  devuelve `false`, así que Nebulosa va **directo al panel flotante** (columna
+  oscura del 46 % en vertical). En la pantalla ancha del coche se sigue
+  intentando la dividida de verdad.
+- Las activities del launcher llevan `configChanges` (orientación, tamaño,
+  `smallestScreenSize`…): al girar el teléfono o al volver del GPS ya no se
+  recrean, con lo que desaparecen los parpadeos y la media pantalla girada.
 # Lote v95 (versionCode 95) — PENDIENTE DE PROBAR EN EL COCHE
 
 ## v95 · El panel flotante se recoloca al girar la pantalla
