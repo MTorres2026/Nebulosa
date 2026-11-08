@@ -517,7 +517,7 @@ final class MapaNav3D {
                 double objetivoTilt = en3d ? 65.0d : 0.0d;
                 float objetivoRumbo = en3d ? rumbo : 0.0f;
                 boolean cerca = metrosEntre(actual.target.getLatitude(), actual.target.getLongitude(), lat, lon) < 4.0d;
-                boolean mismaVista = diferenciaRumbo(actual.bearing, objetivoRumbo) < 4.0f
+                boolean mismaVista = diferenciaRumbo((float) actual.bearing, objetivoRumbo) < 4.0f
                         && Math.abs(actual.zoom - objetivoZoom) < 0.2d
                         && Math.abs(actual.tilt - objetivoTilt) < 2.5d;
                 if (cerca && mismaVista) {
