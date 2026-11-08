@@ -1,3 +1,21 @@
+# Lote v103 (versionCode 103) — PENDIENTE DE PROBAR
+
+## v103 · El panel se ajusta a lo que hace falta y «Crear par» sin opciones inútiles
+Reporte del usuario (captura en el coche, BYD + GPS nativo): *«sigue viéndose
+cortado»*, y en Split: *«quita la segunda opción de crear par con la app Split,
+la primera (propia de Nebulosa) funciona»*.
+
+- **Ancho regulable**: en la cabecera del panel flotante hay **«Ancho −»** y
+  **«Ancho ＋»** (4 % cada pulsación, entre 20 % y 62 %). Se guarda en
+  `nav_panel_ancho` y se recuerda.
+- **Lado**: botón **«◧ Lado»** para poner la columna a la **derecha**
+  (`nav_panel_derecha`), útil cuando el GPS del coche tiene sus controles a la
+  izquierda (buscador, micrófono).
+- Por defecto la columna es más estrecha: **34 %** en horizontal (antes 38 %) y
+  40 % en vertical.
+- Tope de ancho 640 dp (antes 560 dp) para pantallas de coche grandes.
+- **«Crear par»** ya no pregunta nada: va directo a **elegir las dos apps**
+  (par propio de Nebulosa). La opción de la app Split de terceros se ha quitado.
 # Lote v102 (versionCode 102) — PENDIENTE DE PROBAR
 
 ## v102 · Opción 2 sin pantalla dividida impuesta y salida clara del GPS

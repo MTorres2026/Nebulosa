@@ -179,10 +179,7 @@ public class NavegacionGeneralActivity extends Activity {
                cuando se creó el panel) y se acota en dp, para que al girar el
                teléfono o al abrir el GPS en vertical la columna no quede
                descuadrada. */
-            int anchoPantalla = getResources().getDisplayMetrics().widthPixels;
-            int altoPantalla = getResources().getDisplayMetrics().heightPixels;
-            float fraccion = anchoPantalla < altoPantalla ? 0.42f : 0.38f;
-            int ancho = Math.min((int) (anchoPantalla * fraccion), Math.round(560.0f * getResources().getDisplayMetrics().density));
+            int ancho = anchoPanelObjetivo(gestor);
             int tipo = Build.VERSION.SDK_INT >= 26
                     ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                     : WindowManager.LayoutParams.TYPE_PHONE;
@@ -194,7 +191,7 @@ public class NavegacionGeneralActivity extends Activity {
                             | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
                             | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                     PixelFormat.TRANSLUCENT);
-            lp.gravity = Gravity.START | Gravity.TOP;
+            lp.gravity = (panelALaDerecha() ? Gravity.END : Gravity.START) | Gravity.TOP;
             lp.x = 0;
             lp.y = 0;
             gestor.addView(panelFlotante, lp);
@@ -210,17 +207,14 @@ public class NavegacionGeneralActivity extends Activity {
     /* v95: la ventana flotante conserva el tamaño con el que se creó. Como el
        GPS real puede ponerse en vertical (en el teléfono), se recalcula el ancho
        con la pantalla de ahora y se recoloca sin parpadeo. */
-    private void ajustarAnchoFlotante() {
-        if (!flotanteVisible || panelFlotante == null) {
-            return;
-        }
+    /* v103: el ancho y el lado del panel los decide el usuario (botones −/＋ y
+       ◧ del propio panel) y se recuerdan. Por defecto: 38 % en horizontal y
+       42 % en vertical. Se recalcula con la pantalla de ahora, así que también
+       vale al girar. */
+    private int anchoPanelObjetivo(WindowManager gestor) {
+        int anchoPantalla;
+        int altoPantalla;
         try {
-            WindowManager gestor = (WindowManager) getSystemService(WINDOW_SERVICE);
-            if (gestor == null) {
-                return;
-            }
-            int anchoPantalla;
-            int altoPantalla;
             if (Build.VERSION.SDK_INT >= 30) {
                 android.view.WindowMetrics metricas = gestor.getCurrentWindowMetrics();
                 anchoPantalla = metricas.getBounds().width();
@@ -231,10 +225,37 @@ public class NavegacionGeneralActivity extends Activity {
                 anchoPantalla = dm.widthPixels;
                 altoPantalla = dm.heightPixels;
             }
-            float fraccion = anchoPantalla < altoPantalla ? 0.42f : 0.38f;
-            int ancho = Math.min((int) (anchoPantalla * fraccion),
-                    Math.round(560.0f * getResources().getDisplayMetrics().density));
-            if (Math.abs(ancho - anchoFlotanteAplicado) <= Math.max(4, anchoFlotanteAplicado / 50)) {
+        } catch (Throwable unused) {
+            android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+            anchoPantalla = dm.widthPixels;
+            altoPantalla = dm.heightPixels;
+        }
+        int guardado = Tema.prefs(this).getInt("nav_panel_ancho", 0);
+        float fraccion;
+        if (guardado >= 20 && guardado <= 62) {
+            fraccion = guardado / 100.0f;
+        } else {
+            fraccion = anchoPantalla < altoPantalla ? 0.40f : 0.34f;
+        }
+        return Math.min((int) (anchoPantalla * fraccion),
+                Math.round(640.0f * getResources().getDisplayMetrics().density));
+    }
+
+    private boolean panelALaDerecha() {
+        return Tema.prefs(this).getBoolean("nav_panel_derecha", false);
+    }
+
+    private void aplicarGeometriaPanel(boolean forzar) {
+        if (!flotanteVisible || panelFlotante == null) {
+            return;
+        }
+        try {
+            WindowManager gestor = (WindowManager) getSystemService(WINDOW_SERVICE);
+            if (gestor == null) {
+                return;
+            }
+            int ancho = anchoPanelObjetivo(gestor);
+            if (!forzar && Math.abs(ancho - anchoFlotanteAplicado) <= Math.max(4, anchoFlotanteAplicado / 50)) {
                 return;
             }
             ViewGroup.LayoutParams actuales = panelFlotante.getLayoutParams();
@@ -242,7 +263,7 @@ public class NavegacionGeneralActivity extends Activity {
                 WindowManager.LayoutParams lp = (WindowManager.LayoutParams) actuales;
                 lp.width = ancho;
                 lp.height = WindowManager.LayoutParams.MATCH_PARENT;
-                lp.gravity = Gravity.START | Gravity.TOP;
+                lp.gravity = (panelALaDerecha() ? Gravity.END : Gravity.START) | Gravity.TOP;
                 lp.x = 0;
                 lp.y = 0;
                 gestor.updateViewLayout(panelFlotante, lp);
@@ -250,6 +271,27 @@ public class NavegacionGeneralActivity extends Activity {
             }
         } catch (Throwable unused) {
         }
+    }
+
+    private void ajustarAnchoFlotante() {
+        aplicarGeometriaPanel(false);
+    }
+
+    /* Botones −/＋ del panel: 4 % cada pulsación, entre 20 % y 62 %. */
+    private void cambiarAnchoPanel(int delta) {
+        int actual = Tema.prefs(this).getInt("nav_panel_ancho", 0);
+        if (actual < 20 || actual > 62) {
+            android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+            actual = dm.widthPixels < dm.heightPixels ? 40 : 34;
+        }
+        int nuevo = Math.max(20, Math.min(62, actual + delta));
+        Tema.prefs(this).edit().putInt("nav_panel_ancho", nuevo).apply();
+        aplicarGeometriaPanel(true);
+    }
+
+    private void cambiarLadoPanel() {
+        Tema.prefs(this).edit().putBoolean("nav_panel_derecha", !panelALaDerecha()).apply();
+        aplicarGeometriaPanel(true);
     }
 
     private void quitarPanelFlotante() {
@@ -308,6 +350,17 @@ public class NavegacionGeneralActivity extends Activity {
         });
         cabecera.addView(flotVoz, new LinearLayout.LayoutParams(Math.round(78.0f * densidad), Math.round(38.0f * densidad)));
         raiz.addView(cabecera, new LinearLayout.LayoutParams(-1, -2));
+
+        /* v103: el usuario decide el ancho de la columna y de qué lado va. */
+        LinearLayout control = new LinearLayout(this);
+        control.setOrientation(LinearLayout.HORIZONTAL);
+        control.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams lpControl = new LinearLayout.LayoutParams(-1, -2);
+        lpControl.topMargin = Math.round(4.0f * densidad);
+        control.addView(botonControl("Ancho −", -4, false), pesoControl(densidad));
+        control.addView(botonControl("Ancho ＋", 4, false), pesoControl(densidad));
+        control.addView(botonControl("◧ Lado", 0, true), pesoControl(densidad));
+        raiz.addView(control, lpControl);
 
         flotDestino = textoFlotante(14.0f, true, 0xFFE8ECF2);
         raiz.addView(flotDestino, new LinearLayout.LayoutParams(-1, -2));
@@ -572,6 +625,35 @@ public class NavegacionGeneralActivity extends Activity {
                 }
             }
         }, 250L);
+    }
+
+    private Button botonControl(String texto, final int delta, final boolean lado) {
+        float densidad = getResources().getDisplayMetrics().density;
+        Button boton = new Button(this);
+        boton.setText(texto);
+        boton.setTextSize(11.0f);
+        boton.setAllCaps(false);
+        boton.setMinHeight(0);
+        boton.setMinimumHeight(0);
+        boton.setPadding(0, 0, 0, 0);
+        boton.setBackgroundResource(R.drawable.boton_nebulosa);
+        boton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (lado) {
+                    cambiarLadoPanel();
+                } else {
+                    cambiarAnchoPanel(delta);
+                }
+            }
+        });
+        return boton;
+    }
+
+    private LinearLayout.LayoutParams pesoControl(float densidad) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Math.round(34.0f * densidad), 1.0f);
+        lp.rightMargin = Math.round(4.0f * densidad);
+        return lp;
     }
 
     private void cerrarBuscadorEnPanel() {

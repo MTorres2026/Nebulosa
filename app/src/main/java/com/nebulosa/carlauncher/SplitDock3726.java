@@ -156,35 +156,16 @@ public class SplitDock3726 implements View.OnClickListener {
         referencia[0] = constructor.show();
     }
 
-    /* v101: dos maneras de crear un par, dichas en claro. */
+    /* v103: un solo camino para crear pares: el propio de Nebulosa (funciona
+       siempre). La opción de la app Split de terceros se ha quitado porque no
+       dejaba crear pares nuevos desde fuera. */
     private void preguntarCreacion() {
-        new AlertDialog.Builder(this.a)
-                .setTitle("Crear un par")
-                .setItems(new String[]{
-                        "Par propio de Nebulosa (elige 2 apps)",
-                        "Con la app Split (Waze, Maps…)…"
-                }, new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface dialogInterface, int i) {
-                        if (i == 0) {
-                            ParesNebulosa.crear(a, new Runnable() {
-                                @Override
-                                public void run() {
-                                    mostrar();
-                                }
-                            });
-                        } else {
-                            AccesosSplit.abrirCreador(a, new Runnable() {
-                                @Override
-                                public void run() {
-                                    mostrar();
-                                }
-                            });
-                        }
-                    }
-                })
-                .setNegativeButton("Cerrar", null)
-                .show();
+        ParesNebulosa.crear(this.a, new Runnable() {
+            @Override
+            public void run() {
+                mostrar();
+            }
+        });
     }
 
     private LinearLayout celda(Activity actividad, String etiqueta, Drawable icono, int colorTexto,
