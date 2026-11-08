@@ -27,26 +27,46 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # Se guarda el keystore de depuración para que la firma sea la misma en
-      # cada compilación (así se puede actualizar el APK sin desinstalar).
-      - name: Cache del keystore de depuración
-        uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: nebulosa-debug-keystore-v1
+      # Firma ESTABLE: el keystore se guarda una vez en la etiqueta git
+      # `nebulosa-signing` y se reutiliza en cada compilación, así los APK se
+      # instalan encima del anterior sin desinstalar (la caché de Actions no
+      # funciona en este repo: devuelve 400). Sustitúyelo por tu keystore
+      # cuando quieras firmar con el tuyo.
+      - name: Preparar firma estable
+        run: |
+          set -e
+          git fetch -q --depth=1 origin refs/tags/nebulosa-signing:refs/tags/nebulosa-signing || true
+          mkdir -p app/keystore
+          if git cat-file -e nebulosa-signing:nebulosa-signing.jks 2>/dev/null; then
+            git show nebulosa-signing:nebulosa-signing.jks > app/keystore/nebulosa.jks
+            echo "Usando keystore existente de la etiqueta nebulosa-signing"
+          else
+            keytool -genkeypair -keystore app/keystore/nebulosa.jks -storetype PKCS12 \
+              -alias nebulosa -keyalg RSA -keysize 2048 -validity 10950 \
+              -storepass nebulosa2026 -keypass nebulosa2026 \
+              -dname "CN=Nebulosa, O=Nebulosa, C=ES"
+            cp app/keystore/nebulosa.jks nebulosa-signing.jks
+            git add -f nebulosa-signing.jks
+            git commit -qm "keystore de firma estable de Nebulosa"
+            git tag -f nebulosa-signing
+            git push -f origin refs/tags/nebulosa-signing
+            echo "Keystore generado y guardado en la etiqueta nebulosa-signing"
+          fi
+          printf 'storeFile=keystore/nebulosa.jks\nstorePassword=nebulosa2026\nkeyAlias=nebulosa\nkeyPassword=nebulosa2026\n' > keystore.properties
+          cat keystore.properties
 
       - name: Gradle 8.7
         uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: '8.7'
 
-      - name: Compilar APK
-        run: gradle :app:assembleDebug --no-daemon --stacktrace
+      - name: Compilar APK firmado
+        run: gradle :app:assembleRelease --no-daemon --stacktrace
 
       - name: Preparar artefacto
         run: |
           mkdir -p out
-          cp app/build/outputs/apk/debug/app-debug.apk "out/${{ env.APK_NAME }}"
+          cp app/build/outputs/apk/release/app-release.apk "out/${{ env.APK_NAME }}"
           ls -l out
 
       - name: Subir APK
@@ -70,7 +90,7 @@ jobs:
             --notes "Navegación dividida: el mapa sigue al coche con flecha de rumbo, zoom de navegación y botón «Vamos». Botonera fija abajo (Vamos / Destino / Centrar / Salir / Abrir GPS completo).
 
           versionCode 88 · versionName 3.7.45-gps25 · minSdk 24 · target 34
-          Firma: clave de depuración (desinstala la Nebulosa anterior antes de instalar)."
+          Firma estable de Nebulosa (se instala encima de la v88 anterior sin desinstalar)."
           gh release upload "$RELEASE_TAG" "out/${{ env.APK_NAME }}" --clobber
 
       # Además se publica como etiqueta git: así el APK se puede traer por git
