@@ -48,6 +48,8 @@ public class NavegacionGeneralActivity extends Activity {
     private LocationManager locationManager;
     private boolean registrada;
     private MapaRutaView mapa;
+    /* v91: mapa 3D real (MapLibre). Si arranca, tapa al mapa dibujado a mano. */
+    private MapaNav3D mapa3d;
     private VistaManiobra maniobra;
     private TextView txtDestino;
     private TextView txtDist;
@@ -353,6 +355,21 @@ public class NavegacionGeneralActivity extends Activity {
             }
         }
         mapa = (MapaRutaView) findViewById(R.id.mapa_nav);
+        if (!soloPanel) {
+            try {
+                FrameLayout caja = (FrameLayout) findViewById(R.id.contenedor_mapa_nav);
+                if (caja != null) {
+                    MapaNav3D candidato = new MapaNav3D(this, caja);
+                    if (candidato.iniciar(savedInstanceState)) {
+                        mapa3d = candidato;
+                    } else {
+                        candidato.destruir();
+                    }
+                }
+            } catch (Throwable t) {
+                mapa3d = null;
+            }
+        }
         txtDestino = (TextView) findViewById(R.id.nav_destino);
         txtDist = (TextView) findViewById(R.id.nav_dist);
         txtInstruccion = (TextView) findViewById(R.id.nav_instruccion);
@@ -407,6 +424,9 @@ public class NavegacionGeneralActivity extends Activity {
                     mapa.centrarEnCoche();
                 } catch (Throwable unused) {
                 }
+                if (mapa3d != null) {
+                    mapa3d.centrar();
+                }
                 Toast.makeText(NavegacionGeneralActivity.this, "Mapa centrado en el coche", 0).show();
             }
         });
@@ -420,6 +440,9 @@ public class NavegacionGeneralActivity extends Activity {
                         mapa.zoomMas();
                     } catch (Throwable unused) {
                     }
+                    if (mapa3d != null) {
+                        mapa3d.zoom(1);
+                    }
                 }
             });
         }
@@ -431,6 +454,9 @@ public class NavegacionGeneralActivity extends Activity {
                     try {
                         mapa.zoomMenos();
                     } catch (Throwable unused) {
+                    }
+                    if (mapa3d != null) {
+                        mapa3d.zoom(-1);
                     }
                 }
             });
@@ -491,7 +517,7 @@ public class NavegacionGeneralActivity extends Activity {
                 btnVamos.setText("Elegir destino");
             } else if (gps.llegado()) {
                 btnVamos.setText("Has llegado");
-            } else if (mapa != null && mapa.siguiendo()) {
+            } else if (siguiendo()) {
                 btnVamos.setText("En ruta · centrar");
             } else {
                 btnVamos.setText("Vamos");
@@ -509,6 +535,9 @@ public class NavegacionGeneralActivity extends Activity {
             }
             maniobra.setManiobra(0, 0, "");
             mapa.setRutaNavegacion(null, null, Double.NaN, Double.NaN);
+            if (mapa3d != null) {
+                mapa3d.actualizar(null, null, Double.NaN, Double.NaN, false);
+            }
             return;
         }
         if (gps.llegado()) {
@@ -551,6 +580,24 @@ public class NavegacionGeneralActivity extends Activity {
         mapa.setRutaNavegacion(gps.ruta(), gps.ultima(),
                 gps.tieneDestino() ? gps.destLat() : Double.NaN,
                 gps.tieneDestino() ? gps.destLon() : Double.NaN);
+        if (mapa3d != null) {
+            mapa3d.actualizar(gps.ruta(), gps.ultima(),
+                    gps.tieneDestino() ? gps.destLat() : Double.NaN,
+                    gps.tieneDestino() ? gps.destLon() : Double.NaN,
+                    siguiendo());
+            if (mapa3d.listo() && mapa.getVisibility() != View.GONE) {
+                /* El 3D ya pinta: el mapa a mano se oculta (queda de respaldo). */
+                mapa.setVisibility(View.GONE);
+            }
+        }
+    }
+
+    /* v91: true si el mapa que se está viendo sigue al coche (3D o propio). */
+    private boolean siguiendo() {
+        if (mapa3d != null && mapa3d.listo()) {
+            return mapa3d.siguiendo();
+        }
+        return mapa != null && mapa.siguiendo();
     }
 
     private String resumen(GpsConduccion3718 gps) {
@@ -595,6 +642,9 @@ public class NavegacionGeneralActivity extends Activity {
             mapa.iniciarNavegacion();
         } catch (Throwable unused) {
         }
+        if (mapa3d != null) {
+            mapa3d.iniciarNavegacion();
+        }
         Toast.makeText(this, "Navegación activa: mapa siguiendo al coche", 0).show();
         actualizarPanel();
     }
@@ -624,6 +674,9 @@ public class NavegacionGeneralActivity extends Activity {
         handler.removeCallbacks(refresco);
         handler.post(refresco);
         actualizarPanel();
+        if (mapa3d != null) {
+            mapa3d.reanudar();
+        }
         if (soloPanel) {
             comprobarPantallaDividida();
         }
@@ -733,6 +786,9 @@ public class NavegacionGeneralActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        if (mapa3d != null) {
+            mapa3d.pausar();
+        }
         if (flotante) {
             /* Detrás del GPS: el panel flotante tiene que seguir actualizándose,
                así que no se para el bucle ni se suelta el GPS. */
@@ -747,6 +803,13 @@ public class NavegacionGeneralActivity extends Activity {
     protected void onDestroy() {
         handler.removeCallbacks(refresco);
         desregistrarGps();
+        if (mapa3d != null) {
+            try {
+                mapa3d.destruir();
+            } catch (Throwable unused) {
+            }
+            mapa3d = null;
+        }
         quitarPanelFlotante();
         if (escena != null) {
             try {

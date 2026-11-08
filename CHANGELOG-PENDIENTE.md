@@ -1,3 +1,34 @@
+# Lote v91 (versionCode 91) — PENDIENTE DE PROBAR EN EL COCHE
+
+## v91 · Mapa de navegación 3D real (MapLibre) y vuelta al horizontal
+Reporte del usuario (v90, capturas): *«En el teléfono no aparece en horizontal,
+solo vertical. Y el gps sigue siendo de juguete. ¿No puede ser algo parecido a
+esto?»* (fotos del navegador del BYD: mapa inclinado con edificios 3D y lista de
+indicaciones a la izquierda).
+
+- **Horizontal otra vez**: `NavegacionGeneralActivity` vuelve a declarar
+  `screenOrientation="landscape"`. En la v90 se quitó para probar la pantalla
+  dividida y en el teléfono se abría en vertical.
+- **Mapa 3D vectorial (MapLibre Native 11.11)**: nueva clase `MapaNav3D`.
+  - Estilo vectorial sin clave de API: `tiles.openfreemap.org/styles/liberty`
+    (datos de OpenStreetMap; incluye extrusión de edificios), con
+    `…/styles/bright` como segundo intento y, si no hay red o el equipo no
+    soporta MapLibre, un estilo raster de OSM generado en el propio código.
+  - Cámara de navegación: **zoom 17, inclinación 55°, rumbo del coche** → la
+    carretera queda hacia arriba y el horizonte al fondo, como en los navegadores
+    del coche (la referencia que mandó el usuario).
+  - **Ruta** dibujada como `LineLayer` azul con borde oscuro encima del mapa
+    vectorial; **coche** como punto azul con halo y borde blanco; **destino** en
+    rojo.
+  - Gesto del usuario → suelta el seguimiento (igual que en el mapa propio);
+    «Vamos» y «Centrar» lo recuperan.
+  - Ciclo de vida del `MapView` enganchado a la actividad; si algo falla, se
+    destruye y se sigue usando el `MapaRutaView` de siempre (nunca negro).
+- Dependencias: `org.maplibre.gl:android-sdk:11.11.0` y `android.useAndroidX=true`
+  (el proyecto no usaba ninguna librería de soporte, así que el cambio es directo).
+- El panel de instrucciones de la izquierda y la opción «GPS real + panel
+  flotante encima» de la v90 se mantienen.
+
 # Lote v90 (versionCode 90) — PENDIENTE DE PROBAR EN EL COCHE
 
 ## v90 · El GPS de verdad (Waze/Maps/Magic Earth) con el panel de Nebulosa al lado
