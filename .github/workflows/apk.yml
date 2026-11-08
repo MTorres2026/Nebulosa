@@ -1,10 +1,8 @@
 name: Compilar APK
 
-# Genera un APK instalable en cada push a la rama de trabajo.
-# No publica nada: solo deja el APK como artefacto descargable.
+# Compila el APK a petición (Actions → Compilar APK → Run workflow) y lo deja
+# como artefacto descargable y en la etiqueta `apk-vNN`.
 on:
-  push:
-    branches: [ arena/203e4db6-nebulosa, main ]
   workflow_dispatch:
 
 permissions:

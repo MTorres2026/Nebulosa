@@ -51,7 +51,13 @@ tiene Waze, Google Maps y Magic Earth).
 - **Visibilidad de paquetes (Android 11+).** `<queries>` incluye ahora
   `com.generalmagic.magicearth`, `net.osmand(.plus)` y `com.sygic.aura`, para
   que `getLaunchIntentForPackage()` no devuelva `null` con esas apps.
-- Versión: versionCode 87 / 3.7.44-gps24. Sin cambios de recursos ni de datos.
+- **APK v87 generado y verificado** (`Nebulosa-v87-gps24.apk`, 8,2 MB):
+  package `com.nebulosa.carlauncher`, versionCode 87 / 3.7.44-gps24,
+  minSdk 24 / target 34, firmado v2 (clave de depuración).
+  Nuevo `.github/workflows/apk.yml`: compila con Gradle 8.7 + JDK 17 y publica
+  el APK en la etiqueta `apk-v87` y como artefacto de Actions. Se lanza a mano
+  (workflow_dispatch) para no recompilar en cada commit.
+- Versión: versionCode 87 / 3.7.44-gps24. Sin cambios de datos.
 
 # Lote v86 (versionCode 86) — COMPILADO (8-nov-2026)
 
