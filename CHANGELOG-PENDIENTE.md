@@ -1,3 +1,22 @@
+# Lote v102 (versionCode 102) — PENDIENTE DE PROBAR
+
+## v102 · Opción 2 sin pantalla dividida impuesta y salida clara del GPS
+Reporte del usuario (captura con **Magic Earth**): *«no me lo ajusta bien a la
+pantalla, corta cosas… y tampoco tiene el botón de salir del GPS»*.
+
+En la captura se ve el problema: Android le dio a Nebulosa casi todo el ancho y
+Magic Earth quedó en una franja con su interfaz recortada.
+
+- **`abrirGpsConPanel()` ya no pide pantalla dividida** (`SplitGps.abrirPanelDividido`).
+  Va directo al **panel flotante**: el GPS del coche se abre a **pantalla
+  completa, sin reajustar**, y Nebulosa ocupa solo una **columna** encima. Nada
+  del GPS sale cortado porque su ventana no se toca.
+- `comprobarPantallaDividida()` queda neutralizado (ya no lanza el GPS «al
+  lado»), y el modo «solo panel» se convierte automáticamente en flotante.
+- Columna algo más estrecha en vertical (**42 %**; 38 % en horizontal).
+- **Salida clara**: el panel flotante tiene ahora tres botones —
+  **Destino**, **Nebulosa** (quita el panel y vuelve al inicio) y
+  **Salir** (quita el panel, deja el GPS abierto y cierra la pantalla).
 # Lote v101 (versionCode 101) — PENDIENTE DE PROBAR
 
 ## v101 · Pares propios de Nebulosa («Crear par» que sí funciona)

@@ -2913,20 +2913,15 @@ public class MainActivity extends Activity {
         return info.activityInfo.packageName;
     }
 
-    /* v94: primer intento, pantalla dividida de Android (panel como ventana
-       primaria y el GPS del coche al lado). Si el equipo no la admite, el propio
-       panel se pasa solo a «flotante»: GPS a pantalla completa con las
-       instrucciones encima, sin preguntar nada. */
+    /* v102: el GPS real va SIEMPRE a pantalla completa con nuestro panel
+       flotante encima. Antes se le pedía a Android una pantalla dividida y en
+       muchos equipos el GPS acababa en una franja estrecha con su interfaz
+       cortada (reportado con Magic Earth). El panel flotante no reajusta la app
+       del coche: la deja entera y solo ocupa una columna a la izquierda. */
     private void abrirGpsConPanel() {
         try {
-            if (SplitGps.abrirPanelDividido(this)) {
-                return;
-            }
-        } catch (Throwable unused) {
-        }
-        try {
             Intent intent = new Intent(this, (Class<?>) NavegacionGeneralActivity.class);
-            intent.putExtra(SplitGps.EXTRA_SOLO_PANEL, true);
+            intent.putExtra("flotante", true);
             startActivity(intent);
         } catch (Throwable t) {
             Toast.makeText(this, "No se pudo abrir el panel de navegación", 1).show();

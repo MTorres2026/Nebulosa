@@ -181,7 +181,7 @@ public class NavegacionGeneralActivity extends Activity {
                descuadrada. */
             int anchoPantalla = getResources().getDisplayMetrics().widthPixels;
             int altoPantalla = getResources().getDisplayMetrics().heightPixels;
-            float fraccion = anchoPantalla < altoPantalla ? 0.46f : 0.38f;
+            float fraccion = anchoPantalla < altoPantalla ? 0.42f : 0.38f;
             int ancho = Math.min((int) (anchoPantalla * fraccion), Math.round(560.0f * getResources().getDisplayMetrics().density));
             int tipo = Build.VERSION.SDK_INT >= 26
                     ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -231,7 +231,7 @@ public class NavegacionGeneralActivity extends Activity {
                 anchoPantalla = dm.widthPixels;
                 altoPantalla = dm.heightPixels;
             }
-            float fraccion = anchoPantalla < altoPantalla ? 0.46f : 0.38f;
+            float fraccion = anchoPantalla < altoPantalla ? 0.42f : 0.38f;
             int ancho = Math.min((int) (anchoPantalla * fraccion),
                     Math.round(560.0f * getResources().getDisplayMetrics().density));
             if (Math.abs(ancho - anchoFlotanteAplicado) <= Math.max(4, anchoFlotanteAplicado / 50)) {
@@ -369,7 +369,7 @@ public class NavegacionGeneralActivity extends Activity {
 
         Button volver = new Button(this);
         volver.setText("Nebulosa");
-        volver.setTextSize(13.0f);
+        volver.setTextSize(12.0f);
         volver.setMinHeight(0);
         volver.setMinimumHeight(0);
         volver.setPadding(0, 0, 0, 0);
@@ -377,13 +377,30 @@ public class NavegacionGeneralActivity extends Activity {
         volver.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                quitarPanelFlotante();
-                finish();
+                irANebulosa();
             }
         });
         LinearLayout.LayoutParams lpVolver = new LinearLayout.LayoutParams(0, Math.round(44.0f * densidad), 1.0f);
         lpVolver.leftMargin = Math.round(6.0f * densidad);
         fila.addView(volver, lpVolver);
+
+        /* v102: salida clara del GPS. Cierra el panel y deja el GPS abierto. */
+        Button salir = new Button(this);
+        salir.setText("Salir");
+        salir.setTextSize(12.0f);
+        salir.setMinHeight(0);
+        salir.setMinimumHeight(0);
+        salir.setPadding(0, 0, 0, 0);
+        salir.setBackgroundResource(R.drawable.boton_nebulosa);
+        salir.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                cerrarPanelYSalir();
+            }
+        });
+        LinearLayout.LayoutParams lpSalir = new LinearLayout.LayoutParams(0, Math.round(44.0f * densidad), 1.0f);
+        lpSalir.leftMargin = Math.round(6.0f * densidad);
+        fila.addView(salir, lpSalir);
         raiz.addView(fila, lpFila);
 
         /* v97: buscador dentro del panel */
@@ -499,6 +516,27 @@ public class NavegacionGeneralActivity extends Activity {
             gestor.updateViewLayout(panelFlotante, lp);
         } catch (Throwable unused) {
         }
+    }
+
+    /* v102: «Nebulosa» quita el panel y vuelve a la pantalla de inicio. */
+    private void irANebulosa() {
+        try {
+            quitarPanelFlotante();
+            startActivity(new Intent(this, (Class<?>) MainActivity.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP));
+        } catch (Throwable unused) {
+        }
+        finish();
+    }
+
+    /* v102: «Salir» quita el panel, deja el GPS como estaba y cierra esta
+       pantalla. */
+    private void cerrarPanelYSalir() {
+        try {
+            quitarPanelFlotante();
+        } catch (Throwable unused) {
+        }
+        finish();
     }
 
     private void abrirBuscadorEnPanel() {
@@ -778,6 +816,11 @@ public class NavegacionGeneralActivity extends Activity {
         setContentView(R.layout.activity_navegacion_general);
         soloPanel = getIntent() != null && getIntent().getBooleanExtra(SplitGps.EXTRA_SOLO_PANEL, false);
         flotante = getIntent() != null && getIntent().getBooleanExtra("flotante", false);
+        if (soloPanel) {
+            /* v102: «solo panel» ya no significa media pantalla vacía: se
+               convierte en el panel flotante sobre el GPS real. */
+            flotante = true;
+        }
         if (soloPanel) {
             /* Sin mapa propio: el mapa es la app de GPS real, en la otra mitad.
                El panel se estira a todo el ancho de su ventana. */
@@ -1188,42 +1231,11 @@ public class NavegacionGeneralActivity extends Activity {
         }
     }
 
-    /* v90: si venimos del modo «GPS real a la derecha», comprobamos que Android
-       nos haya dado una ventana dividida de verdad; si sí, abrimos Waze/Maps
-       (la app de siempre) en la otra mitad; si no, lo decimos y ofrecemos
-       alternativas en vez de dejar al usuario con media pantalla vacía. */
+    /* v102: ya no se pide pantalla dividida a Android. El GPS real se queda a
+       pantalla completa y el panel va flotante encima, así su interfaz nunca
+       sale recortada. */
     private void comprobarPantallaDividida() {
-        if (chequeoSplitHecho || gpsAlLadoLanzado) {
-            return;
-        }
         chequeoSplitHecho = true;
-        handler.postDelayed(new Runnable() {
-            @Override
-            public void run() {
-                if (isFinishing()) {
-                    return;
-                }
-                boolean dividido = false;
-                try {
-                    dividido = isInMultiWindowMode();
-                } catch (Throwable unused) {
-                }
-                if (dividido) {
-                    gpsAlLadoLanzado = true;
-                    boolean ok = SplitGps.abrirGpsAlLado(NavegacionGeneralActivity.this);
-                    if (!ok) {
-                        Toast.makeText(NavegacionGeneralActivity.this,
-                                "No se pudo abrir el GPS al lado", 1).show();
-                    }
-                } else {
-                    /* v94: sin pantalla dividida no se pregunta nada: se abre el
-                       GPS del coche a pantalla completa con el panel encima. */
-                    Toast.makeText(NavegacionGeneralActivity.this,
-                            "Este equipo no parte la pantalla: abro el GPS con el panel encima", 1).show();
-                    abrirPanelFlotante();
-                }
-            }
-        }, 800L);
     }
 
     /* v94: panel flotante = la misma pantalla, pero solo el panel, encima del
