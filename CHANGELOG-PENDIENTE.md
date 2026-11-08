@@ -1,3 +1,19 @@
+# Lote v115 (versionCode 115) — PENDIENTE DE PROBAR
+
+## v115 · «Buscando la calle…» eterno en la ficha «Dónde estoy»
+Con la captura del usuario del 08/11 a las 20:53: coordenadas, precisión y altitud
+bien, pero la calle se quedaba en «Buscando la calle…» para siempre.
+
+- Causa: la consulta iba a Photon con `lang=es`; si esa petición falla, no se
+  pintaba nada y no había reintento visible.
+- **Nominatim primero** (`/reverse?format=jsonv2&zoom=18&addressdetails=1`) que es el
+  que ya funciona en la búsqueda de la app, y **Photon como respaldo sin `lang`**.
+- Si fallan los dos, la ficha dice **«No he podido leer la calle (motivo)»** (con el
+  error de verdad, para poder diagnosticarlo) y añade un botón **Reintentar**.
+- Se reintenta como mucho una vez cada 10 s; el hilo nunca se queda «pillado»
+  (`catch Throwable`), que era lo que dejaba el aviso fijo.
+- La ficha repinta el error también en el refresco periódico.
+
 # Lote v114 (versionCode 114) — PENDIENTE DE PROBAR
 
 ## v114 · Botón «Dónde estoy» (posición real, no una ciudad supuesta)

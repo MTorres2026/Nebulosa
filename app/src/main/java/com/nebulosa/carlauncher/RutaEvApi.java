@@ -94,13 +94,94 @@ public final class RutaEvApi {
         return salida;
     }
 
-    /* v114: «¿dónde estoy?». Dirección legible del punto exacto del GPS. */
+    /* v115: «¿dónde estoy?». Dirección legible del punto exacto del GPS.
+       Nominatim primero (es el que ya usa la app para buscar y responde bien),
+       Photon como respaldo y, si los dos fallan, se lanza el error para poder
+       enseñarlo en pantalla. */
     public static String direccion(double lat, double lon) throws Exception {
         if (!Double.isFinite(lat) || !Double.isFinite(lon)) {
             return "";
         }
+        Exception primero = null;
+        try {
+            String texto = direccionNominatim(lat, lon);
+            if (texto != null && texto.length() > 0) {
+                return texto;
+            }
+        } catch (Exception e) {
+            primero = e;
+        }
+        try {
+            String texto = direccionPhoton(lat, lon);
+            if (texto != null && texto.length() > 0) {
+                return texto;
+            }
+        } catch (Exception e) {
+            if (primero == null) {
+                primero = e;
+            }
+        }
+        if (primero != null) {
+            throw primero;
+        }
+        return "";
+    }
+
+    private static String direccionNominatim(double lat, double lon) throws Exception {
+        JSONObject raiz = getJson("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18"
+                + "&addressdetails=1&accept-language=es&lat=" + num(lat) + "&lon=" + num(lon), 12000);
+        JSONObject direccion = raiz.optJSONObject("address");
+        String nombre = raiz.optString("display_name", "");
+        if (direccion == null) {
+            return nombre;
+        }
+        String via = primeroNoVacio(direccion, "road", "pedestrian", "footway", "residential", "path");
+        String numero = direccion.optString("house_number", "");
+        String postal = direccion.optString("postcode", "");
+        String poblacion = primeroNoVacio(direccion, "city", "town", "village", "municipality", "hamlet");
+        if (poblacion.isEmpty()) {
+            poblacion = primeroNoVacio(direccion, "suburb", "county", "state");
+        }
+        StringBuilder linea = new StringBuilder();
+        if (via.isEmpty()) {
+            String lugar = primeroNoVacio(direccion, "amenity", "building", "leisure", "tourism", "shop");
+            if (!lugar.isEmpty()) {
+                linea.append(lugar);
+            } else if (!nombre.isEmpty()) {
+                int coma = nombre.indexOf(',');
+                linea.append(coma > 0 ? nombre.substring(0, coma) : nombre);
+            }
+        } else {
+            linea.append(via);
+            if (!numero.isEmpty()) {
+                linea.append(' ').append(numero);
+            }
+        }
+        if (!poblacion.isEmpty() && !poblacion.equalsIgnoreCase(linea.toString())) {
+            if (linea.length() > 0) {
+                linea.append(", ");
+            }
+            if (!postal.isEmpty()) {
+                linea.append(postal).append(' ');
+            }
+            linea.append(poblacion);
+        }
+        return linea.toString();
+    }
+
+    private static String primeroNoVacio(JSONObject objeto, String... claves) {
+        for (String clave : claves) {
+            String valor = objeto.optString(clave, "");
+            if (valor != null && valor.trim().length() > 0) {
+                return valor.trim();
+            }
+        }
+        return "";
+    }
+
+    private static String direccionPhoton(double lat, double lon) throws Exception {
         JSONArray features = getJson("https://photon.komoot.io/reverse?lat=" + num(lat)
-                + "&lon=" + num(lon) + "&limit=1&lang=es", 12000).optJSONArray("features");
+                + "&lon=" + num(lon) + "&limit=1", 12000).optJSONArray("features");
         if (features == null || features.length() == 0) {
             return "";
         }
@@ -113,34 +194,28 @@ public final class RutaEvApi {
         String calle = propiedades.optString("street", "");
         String numero = propiedades.optString("housenumber", "");
         String ciudad = propiedades.optString("city", "");
-        String municipio = propiedades.optString("district", "");
         String provincia = propiedades.optString("state", "");
         String postal = propiedades.optString("postcode", "");
         StringBuilder linea = new StringBuilder();
-        if (nombre != null && !nombre.isEmpty() && (calle == null || calle.isEmpty())) {
-            linea.append(nombre);
-        } else if (calle != null && !calle.isEmpty()) {
+        if (calle != null && !calle.isEmpty()) {
             linea.append(calle);
             if (numero != null && !numero.isEmpty()) {
                 linea.append(' ').append(numero);
             }
+        } else if (nombre != null && !nombre.isEmpty()) {
+            linea.append(nombre);
         }
-        StringBuilder resto = new StringBuilder();
-        String poblacion = ciudad != null && !ciudad.isEmpty() ? ciudad
-                : (municipio != null && !municipio.isEmpty() ? municipio : provincia);
+        String poblacion = ciudad != null && !ciudad.isEmpty() ? ciudad : provincia;
         if (poblacion != null && !poblacion.isEmpty() && !poblacion.equalsIgnoreCase(linea.toString())) {
-            if (postal != null && !postal.isEmpty()) {
-                resto.append(postal).append(' ');
+            if (linea.length() > 0) {
+                linea.append(", ");
             }
-            resto.append(poblacion);
+            if (postal != null && !postal.isEmpty()) {
+                linea.append(postal).append(' ');
+            }
+            linea.append(poblacion);
         }
-        if (linea.length() == 0) {
-            return resto.toString();
-        }
-        if (resto.length() == 0) {
-            return linea.toString();
-        }
-        return linea + ", " + resto;
+        return linea.toString();
     }
 
     /** Photon: una sola consulta por etiqueta de OSM, muy estable. */

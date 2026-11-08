@@ -287,7 +287,9 @@ final class AyudasConduccion {
     private double dondeLat = Double.NaN;
     private double dondeLon = Double.NaN;
     private String dondeDireccion = "";
+    private String dondeError = "";
     private boolean dondeConsultando;
+    private long dondeUltimoIntento;
 
     private void alternarDondeEstoy() {
         if (dondeAbierto) {
@@ -334,10 +336,41 @@ final class AyudasConduccion {
         if (detalles.length() > 0) {
             textoPanel(detalles.toString(), 0xFF9FB0C4);
         }
-        if (dondeDireccion == null || dondeDireccion.length() == 0) {
-            textoPanel("Buscando la calle…", 0xFF9FB0C4);
-        } else {
+        if (dondeDireccion != null && dondeDireccion.length() > 0) {
             textoPanel(dondeDireccion, 0xFF4FC3F7);
+        } else if (dondeError != null && dondeError.length() > 0) {
+            textoPanel("No he podido leer la calle (" + dondeError
+                    + "). Las coordenadas de arriba son las buenas.", 0xFFFFB020);
+            Button reintentar = new Button(actividad);
+            reintentar.setText("Reintentar");
+            reintentar.setAllCaps(false);
+            reintentar.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+            reintentar.setTextColor(0xFFFFFFFF);
+            reintentar.setBackground(redondo(0xFF2F6FD0, 0xFF4FC3F7));
+            reintentar.setMinWidth(0);
+            reintentar.setMinimumWidth(0);
+            reintentar.setMinHeight(0);
+            reintentar.setMinimumHeight(0);
+            reintentar.setPadding(dp(12), 0, dp(12), 0);
+            LinearLayout.LayoutParams lpRe = new LinearLayout.LayoutParams(dp(120), dp(32));
+            lpRe.topMargin = dp(6);
+            reintentar.setLayoutParams(lpRe);
+            reintentar.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    dondeError = "";
+                    dondeDireccion = "";
+                    dondeUltimoIntento = 0L;
+                    Location ahora = ubicacion();
+                    if (ahora != null) {
+                        pedirDireccion(ahora);
+                    }
+                    pintarDondeEstoy();
+                }
+            });
+            panelLista.addView(reintentar);
+        } else {
+            textoPanel("Buscando la calle…", 0xFF9FB0C4);
         }
         textoPanel("La ruta siempre se calcula desde este punto del GPS, no desde "
                 + "una ciudad supuesta.", 0xFF9FB0C4);
@@ -348,6 +381,10 @@ final class AyudasConduccion {
         if (dondeConsultando) {
             return;
         }
+        if (System.currentTimeMillis() - dondeUltimoIntento < 10000L) {
+            /* no se insiste más de una vez cada 10 s */
+            return;
+        }
         boolean mismoSitio = !Double.isNaN(dondeLat)
                 && (float) RutaEvApi.distanciaMetros(dondeLat, dondeLon,
                 aqui.getLatitude(), aqui.getLongitude()) < 40.0f;
@@ -355,28 +392,35 @@ final class AyudasConduccion {
             return;
         }
         dondeConsultando = true;
+        dondeUltimoIntento = System.currentTimeMillis();
         final double lat = aqui.getLatitude();
         final double lon = aqui.getLongitude();
         hilo.execute(new Runnable() {
             @Override
             public void run() {
                 String direccion = "";
+                String fallo = null;
                 try {
                     direccion = RutaEvApi.direccion(lat, lon);
-                } catch (Exception ignorada) {
-                    // sin red: se queda lo que hubiera
+                } catch (Throwable t) {
+                    String mensaje = t.getMessage();
+                    fallo = (mensaje == null || mensaje.trim().length() == 0)
+                            ? t.getClass().getSimpleName() : mensaje.trim();
                 }
                 final String resultado = direccion;
+                final String error = fallo;
                 manejador.post(new Runnable() {
                     @Override
                     public void run() {
                         dondeConsultando = false;
-                        if (resultado == null || resultado.length() == 0) {
-                            return;
+                        if (resultado != null && resultado.length() > 0) {
+                            dondeLat = lat;
+                            dondeLon = lon;
+                            dondeDireccion = resultado;
+                            dondeError = "";
+                        } else {
+                            dondeError = error == null ? "sin datos en el mapa" : error;
                         }
-                        dondeLat = lat;
-                        dondeLon = lon;
-                        dondeDireccion = resultado;
                         if (dondeAbierto) {
                             pintarDondeEstoySinPedir();
                         }
@@ -396,7 +440,11 @@ final class AyudasConduccion {
         panelTitulo.setText("Estás aquí");
         textoPanel(String.format(java.util.Locale.US, "%.6f, %.6f",
                 aqui.getLatitude(), aqui.getLongitude()), 0xFFF2F5F8);
-        textoPanel(dondeDireccion, 0xFF4FC3F7);
+        if (dondeDireccion != null && dondeDireccion.length() > 0) {
+            textoPanel(dondeDireccion, 0xFF4FC3F7);
+        } else if (dondeError != null && dondeError.length() > 0) {
+            textoPanel("No he podido leer la calle (" + dondeError + ")", 0xFFFFB020);
+        }
         textoPanel("La ruta siempre se calcula desde este punto del GPS, no desde "
                 + "una ciudad supuesta.", 0xFF9FB0C4);
     }
