@@ -170,7 +170,8 @@ public class NavegacionGeneralActivity extends Activity {
             if (panelFlotante == null) {
                 ScrollView marco = new ScrollView(this);
                 marco.setFillViewport(true);
-                marco.setBackgroundColor(0xF20E1620);
+                /* v106: el panel deja ver el GPS por debajo. */
+                marco.setBackgroundColor(0xB30E1620);
                 marco.addView(construirPanelFlotante(),
                         new ScrollView.LayoutParams(ScrollView.LayoutParams.MATCH_PARENT,
                                 ScrollView.LayoutParams.WRAP_CONTENT));
@@ -342,6 +343,9 @@ public class NavegacionGeneralActivity extends Activity {
         }
         vista.setTextColor(color);
         vista.setMaxLines(2);
+        /* v106: sombra suave: el panel ahora es translúcido y debajo puede haber
+           un mapa claro. */
+        vista.setShadowLayer(4.0f, 0.0f, 1.0f, 0xCC000000);
         return vista;
     }
 
@@ -396,7 +400,7 @@ public class NavegacionGeneralActivity extends Activity {
         LinearLayout tarjeta = new LinearLayout(this);
         tarjeta.setOrientation(LinearLayout.VERTICAL);
         android.graphics.drawable.GradientDrawable fondo = new android.graphics.drawable.GradientDrawable();
-        fondo.setColor(0xE60E1620);
+        fondo.setColor(0xC40E1620);
         fondo.setCornerRadius(16.0f * densidad);
         fondo.setStroke(Math.max(1, Math.round(densidad)), 0x332E9BFF);
         tarjeta.setBackground(fondo);

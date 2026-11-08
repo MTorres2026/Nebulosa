@@ -1,3 +1,16 @@
+# Lote v106 (versionCode 106) — PENDIENTE DE PROBAR
+
+## v106 · Panel flotante translúcido
+Petición del usuario: *«haz la tarjeta de opciones del GPS con el fondo negro
+mucho más transparente, para ver también más parte del mapa; no la hagas tan
+opaca»*.
+
+- Fondo de la columna: `0xF20E1620` (95 %) → **`0xB30E1620` (70 %)**. Se ve el
+  mapa del GPS por debajo en toda la columna.
+- Tarjeta de maniobra: `0xE6…` (90 %) → **`0xC4…` (77 %)**, algo más clara que el
+  resto para que la distancia y la instrucción sigan mandando.
+- Todos los textos del panel flotante llevan ahora **sombra** (radio 4, negro al
+  80 %): con el fondo translúcido y un mapa claro debajo se leen igual.
 # Lote v105 (versionCode 105) — PENDIENTE DE PROBAR
 
 ## v105 · Drácula: carroza en el camino y música que cabe
