@@ -24,7 +24,10 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -32,6 +35,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 
 /* v86: pantalla de navegación general dividida.
@@ -74,6 +78,12 @@ public class NavegacionGeneralActivity extends Activity {
     private boolean flotanteVisible;
     private ScrollView panelFlotante;
     private int anchoFlotanteAplicado;
+    /* v97: buscador que vive DENTRO del panel flotante. Un diálogo de la
+       actividad se quedaría detrás del GPS y parecería que «Destino» no hace
+       nada. */
+    private LinearLayout cajaBusqueda;
+    private EditText campoBusqueda;
+    private LinearLayout listaBusqueda;
     private TextView flotDestino;
     private TextView flotDist;
     private TextView flotInstr;
@@ -333,7 +343,283 @@ public class NavegacionGeneralActivity extends Activity {
         lpVolver.leftMargin = Math.round(6.0f * densidad);
         fila.addView(volver, lpVolver);
         raiz.addView(fila, lpFila);
+
+        /* v97: buscador dentro del panel */
+        cajaBusqueda = new LinearLayout(this);
+        cajaBusqueda.setOrientation(LinearLayout.VERTICAL);
+        cajaBusqueda.setVisibility(View.GONE);
+        LinearLayout.LayoutParams lpCaja = new LinearLayout.LayoutParams(-1, -2);
+        lpCaja.topMargin = Math.round(10.0f * densidad);
+
+        TextView titulo = new TextView(this);
+        titulo.setText("¿A dónde vamos?");
+        titulo.setTextSize(15.0f);
+        titulo.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        titulo.setTextColor(0xFFFFFFFF);
+        cajaBusqueda.addView(titulo, new LinearLayout.LayoutParams(-1, -2));
+
+        LinearLayout filaBuscar = new LinearLayout(this);
+        filaBuscar.setOrientation(LinearLayout.HORIZONTAL);
+        filaBuscar.setGravity(Gravity.CENTER_VERTICAL);
+
+        campoBusqueda = new EditText(this);
+        campoBusqueda.setHint("Dirección o lugar");
+        campoBusqueda.setSingleLine(true);
+        campoBusqueda.setTextSize(15.0f);
+        campoBusqueda.setTextColor(0xFFE8ECF2);
+        campoBusqueda.setHintTextColor(0xFF93A0B4);
+        campoBusqueda.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        campoBusqueda.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+            @Override
+            public boolean onEditorAction(TextView vista, int accion, android.view.KeyEvent evento) {
+                if (accion == EditorInfo.IME_ACTION_SEARCH || accion == EditorInfo.IME_ACTION_DONE
+                        || (evento != null && evento.getKeyCode() == android.view.KeyEvent.KEYCODE_ENTER)) {
+                    buscarEnPanel();
+                    return true;
+                }
+                return false;
+            }
+        });
+        filaBuscar.addView(campoBusqueda, new LinearLayout.LayoutParams(0, -2, 1.0f));
+
+        Button botonBuscar = new Button(this);
+        botonBuscar.setText("Buscar");
+        botonBuscar.setTextSize(13.0f);
+        botonBuscar.setMinHeight(0);
+        botonBuscar.setMinimumHeight(0);
+        botonBuscar.setPadding(0, 0, 0, 0);
+        botonBuscar.setBackgroundResource(R.drawable.boton_nebulosa);
+        botonBuscar.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                buscarEnPanel();
+            }
+        });
+        LinearLayout.LayoutParams lpBuscar = new LinearLayout.LayoutParams(Math.round(84.0f * densidad), Math.round(44.0f * densidad));
+        lpBuscar.leftMargin = Math.round(6.0f * densidad);
+        filaBuscar.addView(botonBuscar, lpBuscar);
+
+        Button cerrar = new Button(this);
+        cerrar.setText("✕");
+        cerrar.setTextSize(13.0f);
+        cerrar.setMinHeight(0);
+        cerrar.setMinimumHeight(0);
+        cerrar.setPadding(0, 0, 0, 0);
+        cerrar.setBackgroundResource(R.drawable.boton_nebulosa);
+        cerrar.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                cerrarBuscadorEnPanel();
+            }
+        });
+        LinearLayout.LayoutParams lpCerrar = new LinearLayout.LayoutParams(Math.round(44.0f * densidad), Math.round(44.0f * densidad));
+        lpCerrar.leftMargin = Math.round(6.0f * densidad);
+        filaBuscar.addView(cerrar, lpCerrar);
+
+        LinearLayout.LayoutParams lpFilaBuscar = new LinearLayout.LayoutParams(-1, -2);
+        lpFilaBuscar.topMargin = Math.round(6.0f * densidad);
+        cajaBusqueda.addView(filaBuscar, lpFilaBuscar);
+
+        listaBusqueda = new LinearLayout(this);
+        listaBusqueda.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams lpLista = new LinearLayout.LayoutParams(-1, -2);
+        lpLista.topMargin = Math.round(6.0f * densidad);
+        cajaBusqueda.addView(listaBusqueda, lpLista);
+
+        raiz.addView(cajaBusqueda, lpCaja);
         return raiz;
+    }
+
+    /* v97: el panel flotante tiene que ser capaz de pedir el foco del teclado,
+       si no el EditText de la búsqueda no abre el teclado nunca. */
+    private void focoFlotante(boolean foco) {
+        if (!flotanteVisible || panelFlotante == null) {
+            return;
+        }
+        try {
+            WindowManager gestor = (WindowManager) getSystemService(WINDOW_SERVICE);
+            if (gestor == null) {
+                return;
+            }
+            ViewGroup.LayoutParams actuales = panelFlotante.getLayoutParams();
+            if (!(actuales instanceof WindowManager.LayoutParams)) {
+                return;
+            }
+            WindowManager.LayoutParams lp = (WindowManager.LayoutParams) actuales;
+            if (foco) {
+                lp.flags = lp.flags & ~WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
+                lp.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+                        | WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE;
+            } else {
+                lp.flags = lp.flags | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
+                lp.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN;
+            }
+            gestor.updateViewLayout(panelFlotante, lp);
+        } catch (Throwable unused) {
+        }
+    }
+
+    private void abrirBuscadorEnPanel() {
+        if (cajaBusqueda == null) {
+            Toast.makeText(this, "El panel no está listo todavía", 0).show();
+            return;
+        }
+        cajaBusqueda.setVisibility(View.VISIBLE);
+        focoFlotante(true);
+        if (campoBusqueda == null) {
+            return;
+        }
+        campoBusqueda.requestFocus();
+        final EditText campo = campoBusqueda;
+        handler.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    InputMethodManager teclado = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+                    if (teclado != null) {
+                        teclado.showSoftInput(campo, InputMethodManager.SHOW_IMPLICIT);
+                    }
+                } catch (Throwable unused) {
+                }
+            }
+        }, 250L);
+    }
+
+    private void cerrarBuscadorEnPanel() {
+        try {
+            InputMethodManager teclado = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            if (teclado != null && campoBusqueda != null) {
+                teclado.hideSoftInputFromWindow(campoBusqueda.getWindowToken(), 0);
+            }
+        } catch (Throwable unused) {
+        }
+        if (campoBusqueda != null) {
+            campoBusqueda.clearFocus();
+        }
+        if (cajaBusqueda != null) {
+            cajaBusqueda.setVisibility(View.GONE);
+        }
+        focoFlotante(false);
+    }
+
+    private void buscarEnPanel() {
+        if (campoBusqueda == null || listaBusqueda == null) {
+            return;
+        }
+        final String texto = campoBusqueda.getText().toString().trim();
+        if (texto.isEmpty()) {
+            return;
+        }
+        try {
+            InputMethodManager teclado = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            if (teclado != null) {
+                teclado.hideSoftInputFromWindow(campoBusqueda.getWindowToken(), 0);
+            }
+        } catch (Throwable unused) {
+        }
+        listaBusqueda.removeAllViews();
+        TextView aviso = new TextView(this);
+        aviso.setText("Buscando…");
+        aviso.setTextSize(13.0f);
+        aviso.setTextColor(0xFF93A0B4);
+        listaBusqueda.addView(aviso, new LinearLayout.LayoutParams(-1, -2));
+
+        double lat = 40.4168d;
+        double lon = -3.7038d;
+        try {
+            Location ultima = null;
+            if (escena != null && escena.gps() != null) {
+                ultima = escena.gps().ultima();
+            }
+            if (ultima == null && locationManager != null) {
+                ultima = locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER);
+            }
+            if (ultima != null) {
+                lat = ultima.getLatitude();
+                lon = ultima.getLongitude();
+            }
+        } catch (Throwable unused) {
+        }
+        final double latitud = lat;
+        final double longitud = lon;
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                List<RutaEvApi.Lugar> encontrados = null;
+                String fallo = null;
+                try {
+                    encontrados = RutaEvApi.buscarLugares(texto, latitud, longitud);
+                } catch (Throwable t) {
+                    fallo = "Sin conexión para buscar";
+                }
+                final List<RutaEvApi.Lugar> lista = encontrados;
+                final String error = fallo;
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        pintarResultadosPanel(lista, error);
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private void pintarResultadosPanel(List<RutaEvApi.Lugar> lugares, String error) {
+        if (listaBusqueda == null) {
+            return;
+        }
+        listaBusqueda.removeAllViews();
+        float densidad = getResources().getDisplayMetrics().density;
+        if (error != null || lugares == null || lugares.isEmpty()) {
+            TextView nada = new TextView(this);
+            nada.setText(error != null ? error : "Sin resultados");
+            nada.setTextSize(13.0f);
+            nada.setTextColor(0xFF93A0B4);
+            listaBusqueda.addView(nada, new LinearLayout.LayoutParams(-1, -2));
+            return;
+        }
+        int maximo = Math.min(lugares.size(), 6);
+        for (int i = 0; i < maximo; i++) {
+            final RutaEvApi.Lugar lugar = lugares.get(i);
+            Button boton = new Button(this);
+            boton.setText(lugar.etiqueta());
+            boton.setAllCaps(false);
+            boton.setTextSize(13.0f);
+            boton.setMinHeight(0);
+            boton.setMinimumHeight(0);
+            boton.setBackgroundResource(R.drawable.boton_nebulosa);
+            boton.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    elegirLugarPanel(lugar);
+                }
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.topMargin = Math.round(4.0f * densidad);
+            listaBusqueda.addView(boton, lp);
+        }
+    }
+
+    private void elegirLugarPanel(RutaEvApi.Lugar lugar) {
+        if (lugar == null) {
+            return;
+        }
+        if (escena == null) {
+            Toast.makeText(this, "La navegación no está disponible", 1).show();
+            return;
+        }
+        try {
+            escena.elegirDestino(lugar);
+        } catch (Throwable t) {
+            Toast.makeText(this, "No se pudo poner el destino", 1).show();
+            return;
+        }
+        if (campoBusqueda != null) {
+            campoBusqueda.setText("");
+        }
+        cerrarBuscadorEnPanel();
+        volcarFlotante();
+        Toast.makeText(this, "Destino: " + lugar.nombre, 0).show();
     }
 
     /* Copia lo que ya se pinta en el panel de la actividad al panel flotante. */
@@ -725,6 +1011,10 @@ public class NavegacionGeneralActivity extends Activity {
     }
 
     private void abrirBusqueda() {
+        if (flotante) {
+            abrirBuscadorEnPanel();
+            return;
+        }
         if (escena == null) {
             Toast.makeText(this, "La navegación no está disponible: usa «Abrir GPS completo»", 1).show();
             return;

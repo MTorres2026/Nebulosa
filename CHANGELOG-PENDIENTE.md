@@ -1,3 +1,26 @@
+# Lote v97 (versionCode 97) — PENDIENTE DE PROBAR EN EL COCHE
+
+## v97 · El botón «Destino» funciona con el panel flotante
+Reporte del usuario (v96): *«el botón de destino no funciona, lo pulsas y no te
+abre el teclado ni nada»*.
+
+Causa: con el panel flotante, la pantalla de Nebulosa está **detrás** del GPS y
+el buscador era un `Dialog` de esa actividad (`NavegacionEscena3741.buscarDestino`)
+→ se abría en una ventana que no se ve, y la ventana del panel llevaba
+`FLAG_NOT_FOCUSABLE`, así que nunca podía coger el teclado.
+
+- **Buscador dentro del panel**: al pulsar «Destino» (o «Vamos» sin destino) se
+  despliega en la propia columna un campo «Dirección o lugar», botón «Buscar» y
+  la lista de resultados. Hasta 6 resultados; al tocar uno se fija el destino y
+  el panel cambia a la maniobra.
+- **Teclado**: mientras se busca, la ventana flotante se pone enfocable
+  (`focoFlotante(true)`, se le quita `FLAG_NOT_FOCUSABLE`) y se pide el teclado
+  al `InputMethodManager`; al cerrar (✕) vuelve a ser no enfocable para no
+  molestar al GPS.
+- Búsqueda con `RutaEvApi.buscarLugares` (Photon y, si falla, Nominatim) en un
+  hilo aparte, usando la última posición conocida como centro.
+- Puerta nueva `NavegacionEscena3741.elegirDestino(Lugar)` para fijar destino
+  sin pasar por el diálogo.
 # Lote v96 (versionCode 96) — PENDIENTE DE PROBAR EN EL COCHE
 
 ## v96 · En pantallas estrechas no se parte la pantalla

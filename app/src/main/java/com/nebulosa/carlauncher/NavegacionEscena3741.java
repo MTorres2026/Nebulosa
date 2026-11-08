@@ -2194,6 +2194,11 @@ public class NavegacionEscena3741 {
         dialog.dismiss();
     }
 
+    /* v97: desde el panel flotante se elige destino sin usar el diálogo. */
+    public void elegirDestino(RutaEvApi.Lugar lugar) {
+        seleccionar(lugar);
+    }
+
     private void seleccionar(RutaEvApi.Lugar lugar) {
         if (lugar == null) {
             return;
