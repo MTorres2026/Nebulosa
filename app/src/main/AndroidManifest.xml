@@ -135,6 +135,11 @@
             android:exported="false"
             android:screenOrientation="landscape"
             android:resizeableActivity="true"/>
+        <activity
+            android:name="com.nebulosa.carlauncher.NavegacionGeneralActivity"
+            android:exported="false"
+            android:screenOrientation="landscape"
+            android:resizeableActivity="true"/>
         <service
             android:label="Nebulosa · Música"
             android:name="com.nebulosa.carlauncher.ServicioMusica"

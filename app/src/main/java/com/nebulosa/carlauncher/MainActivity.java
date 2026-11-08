@@ -70,7 +70,7 @@ public class MainActivity extends Activity {
     private long conduccionParadaDesde379;
     private boolean demoConduccion379;
     private float demoDistancia379;
-    private GridLayout favGridDer;
+    private LinearLayout favGridDer;
     private TextView favHint;
     private FondoNebulosaView fondo;
     private TextView fuenteVel;
@@ -555,8 +555,8 @@ public class MainActivity extends Activity {
         this.valVoltaje = (TextView) findViewById(R.id.val_voltaje);
         this.valCombustible = (TextView) findViewById(R.id.val_combustible);
         this.lblEnergia = (TextView) findViewById(R.id.lbl_energia);
-        this.favHint = (TextView) findViewById(R.id.fav_hint);
-        this.favGridDer = (GridLayout) findViewById(R.id.fav_grid_der);
+        this.favHint = null; // v86: barra superior sin pista
+        this.favGridDer = (LinearLayout) findViewById(R.id.fav_grid_der);
         this.panelFavDer = findViewById(R.id.panel_fav_der);
         this.overlayNoche = findViewById(R.id.overlay_noche);
         this.scrollWidgets = (ScrollView) findViewById(R.id.scroll_widgets);
@@ -1379,6 +1379,7 @@ public class MainActivity extends Activity {
     private void configurarGaugePrincipal() {
         boolean zUsarMph = Tema.usarMph(this);
         this.gaugeVel.setRango(0.0f, zUsarMph ? 160.0f : 260.0f, zUsarMph ? 124.0f : 200.0f);
+        this.gaugeVel.setZonasVelocidad(true);
         this.gaugeVel.setEtiqueta("Velocidad", Tema.unidadVelocidad(this), 0);
     }
 
@@ -1386,10 +1387,18 @@ public class MainActivity extends Activity {
         String str;
         LinearLayout linearLayout = (LinearLayout) findViewById(R.id.dock);
         linearLayout.removeAllViews();
-        anadirBotonDock(linearLayout, android.R.drawable.ic_dialog_map, "Mapas", new View.OnClickListener() { // from class: com.nebulosa.carlauncher.MainActivity.27
+        LinearLayout btnMapas = anadirBotonDock(linearLayout, android.R.drawable.ic_dialog_map, "Mapas", new View.OnClickListener() { // from class: com.nebulosa.carlauncher.MainActivity.27
             @Override // android.view.View.OnClickListener
             public final void onClick(View view) {
                 MainActivity.this.m29lambda$crearDock$21$comnebulosacarlauncherMainActivity(view);
+            }
+        });
+        btnMapas.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public final boolean onLongClick(View view) {
+                Tema.prefs(MainActivity.this).edit().remove("nav_mapas_modo").apply();
+                Toast.makeText(MainActivity.this, "Mapas: volverá a preguntar completo / dividido", 0).show();
+                return true;
             }
         });
         boolean z = intentDePaquete(PAQUETE_ABRP) != null;
@@ -1475,7 +1484,7 @@ public class MainActivity extends Activity {
     }
 
     void m29lambda$crearDock$21$comnebulosacarlauncherMainActivity(View view) {
-        abrirMapas();
+        elegirModoMapas();
     }
 
     void m30lambda$crearDock$22$comnebulosacarlauncherMainActivity(View view) {
@@ -2632,16 +2641,19 @@ public class MainActivity extends Activity {
     }
 
     private void cargarFavoritos() {
-        GridLayout gridLayout = this.favGridDer;
+        LinearLayout gridLayout = this.favGridDer;
         if (gridLayout == null) {
             return;
         }
         gridLayout.removeAllViews();
         List<String> listCargar = Favoritos.cargar(this);
-        this.favHint.setVisibility(listCargar.isEmpty() ? 0 : 8);
+        List<String> visibles = listCargar.size() > 4 ? listCargar.subList(0, 4) : listCargar;
+        if (this.favHint != null) {
+            this.favHint.setVisibility(listCargar.isEmpty() ? 0 : 8);
+        }
         PackageManager packageManager = getPackageManager();
         int iColorAcento = Tema.colorAcento(this);
-        for (final String str : listCargar) {
+        for (final String str : visibles) {
             try {
                 ApplicationInfo applicationInfo = packageManager.getApplicationInfo(str, 0);
                 Drawable applicationIcon = packageManager.getApplicationIcon(str);
@@ -2664,7 +2676,7 @@ public class MainActivity extends Activity {
             } catch (PackageManager.NameNotFoundException unused) {
             }
         }
-        if (listCargar.size() < 6) {
+        if (visibles.size() < 4) {
             LinearLayout linearLayoutCrearCeldaFavorita2 = crearCeldaFavorita(getDrawable(android.R.drawable.ic_input_add), "Añadir", true, iColorAcento);
             linearLayoutCrearCeldaFavorita2.setContentDescription("Añadir aplicación favorita");
             linearLayoutCrearCeldaFavorita2.setOnClickListener(new View.OnClickListener() { // from class: com.nebulosa.carlauncher.MainActivity.55
@@ -2695,35 +2707,21 @@ public class MainActivity extends Activity {
 
     private LinearLayout crearCeldaFavorita(Drawable drawable, String str, boolean z, int i) {
         LinearLayout linearLayout = new LinearLayout(this);
-        linearLayout.setOrientation(1);
+        linearLayout.setOrientation(0);
         linearLayout.setGravity(17);
         linearLayout.setClickable(true);
         linearLayout.setFocusable(true);
-        linearLayout.setBackgroundResource(this.claro ? R.drawable.card_clara : R.drawable.card);
-        linearLayout.setPadding(dp(5), dp(6), dp(5), dp(5));
-        GridLayout.LayoutParams layoutParams = new GridLayout.LayoutParams();
-        layoutParams.width = dp(76);
-        layoutParams.height = dp(82);
-        layoutParams.setMargins(dp(3), dp(3), dp(3), dp(3));
+        linearLayout.setPadding(dp(4), dp(4), dp(4), dp(4));
+        LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(dp(48), dp(48));
+        layoutParams.setMargins(dp(2), 0, dp(2), 0);
         linearLayout.setLayoutParams(layoutParams);
         ImageView imageView = new ImageView(this);
-        imageView.setLayoutParams(new LinearLayout.LayoutParams(dp(44), dp(44)));
+        imageView.setLayoutParams(new LinearLayout.LayoutParams(dp(40), dp(40)));
         imageView.setImageDrawable(drawable);
         if (z) {
             imageView.setColorFilter(i);
         }
         linearLayout.addView(imageView);
-        TextView textView = new TextView(this);
-        textView.setText(str);
-        textView.setTextColor(this.cTexto);
-        textView.setTextSize(11.0f);
-        textView.setGravity(17);
-        textView.setSingleLine(true);
-        textView.setEllipsize(TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams layoutParams2 = new LinearLayout.LayoutParams(-1, -2);
-        layoutParams2.topMargin = dp(3);
-        textView.setLayoutParams(layoutParams2);
-        linearLayout.addView(textView);
         return linearLayout;
     }
 
@@ -2733,6 +2731,60 @@ public class MainActivity extends Activity {
         }
         Toast.makeText(this, "ABRP no está instalado: abro el planificador de Nebulosa", 1).show();
         startActivity(new Intent(this, (Class<?>) RutaEvActivity.class));
+    }
+
+    private void elegirModoMapas() {
+        int modo = Tema.prefs(this).getInt("nav_mapas_modo", 0);
+        if (modo == 1) {
+            abrirMapas();
+            return;
+        }
+        if (modo == 2) {
+            startActivity(new Intent(this, (Class<?>) NavegacionGeneralActivity.class));
+            return;
+        }
+        LinearLayout raiz = new LinearLayout(this);
+        raiz.setOrientation(LinearLayout.VERTICAL);
+        int pad = dp(18);
+        raiz.setPadding(pad, pad, pad, pad);
+        android.widget.Button completo = new android.widget.Button(this);
+        completo.setText("GPS pantalla completa");
+        completo.setTextSize(18.0f);
+        android.widget.Button dividido = new android.widget.Button(this);
+        dividido.setText("Nebulosa dividido: mapa + instrucciones");
+        dividido.setTextSize(18.0f);
+        final android.widget.CheckBox recordar = new android.widget.CheckBox(this);
+        recordar.setText("Recordar elección");
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        raiz.addView(completo, lp);
+        LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(-1, -2);
+        lp2.topMargin = dp(10);
+        raiz.addView(dividido, lp2);
+        LinearLayout.LayoutParams lp3 = new LinearLayout.LayoutParams(-1, -2);
+        lp3.topMargin = dp(12);
+        raiz.addView(recordar, lp3);
+        final AlertDialog dlg = new AlertDialog.Builder(this).setTitle("Mapas").setView(raiz).create();
+        completo.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                if (recordar.isChecked()) {
+                    Tema.prefs(MainActivity.this).edit().putInt("nav_mapas_modo", 1).apply();
+                }
+                dlg.dismiss();
+                abrirMapas();
+            }
+        });
+        dividido.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                if (recordar.isChecked()) {
+                    Tema.prefs(MainActivity.this).edit().putInt("nav_mapas_modo", 2).apply();
+                }
+                dlg.dismiss();
+                startActivity(new Intent(MainActivity.this, (Class<?>) NavegacionGeneralActivity.class));
+            }
+        });
+        dlg.show();
     }
 
     private void abrirMapas() {

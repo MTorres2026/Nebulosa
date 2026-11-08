@@ -53,6 +53,7 @@ public final class GpsConduccion3718 {
     private boolean llegado;
     private final Paint lp;
     private int maniobraCodigo;
+    private int maniobraExit;
     private double maniobraDistM;
     private String maniobraTexto;
     private int pasoIndex;
@@ -105,6 +106,7 @@ public final class GpsConduccion3718 {
         this.limite = -1;
         this.pasoIndex = -1;
         this.maniobraCodigo = 0;
+        this.maniobraExit = 0;
         this.destNombre = "";
         this.estado = "Sin destino";
         this.calle = "";
@@ -134,6 +136,7 @@ public final class GpsConduccion3718 {
         this.maniobraDistM = 0.0d;
         this.siguienteDistM = 0.0d;
         this.maniobraCodigo = 0;
+        this.maniobraExit = 0;
         this.maniobraTexto = "";
         this.siguienteTexto = "";
         this.estado = this.ultima == null ? "Esperando GPS…" : "Calculando ruta…";
@@ -454,6 +457,7 @@ public final class GpsConduccion3718 {
         if (paso != null) {
             this.maniobraDistM = Math.max(0.0d, paso.atM - this.traveledM);
             this.maniobraCodigo = paso.codigo;
+            this.maniobraExit = paso.exit;
             this.maniobraTexto = paso.instruccion;
             this.estado = paso.instruccion + " · " + distTxt(this.maniobraDistM);
             this.calle = (paso.nombre == null || paso.nombre.isEmpty()) ? this.destNombre : paso.nombre;
@@ -469,6 +473,7 @@ public final class GpsConduccion3718 {
         } else {
             this.maniobraDistM = this.restM;
             this.maniobraCodigo = 0;
+        this.maniobraExit = 0;
             this.maniobraTexto = "Continúa";
             this.estado = "Continúa · " + distTxt(this.restM);
             this.calle = this.destNombre;
@@ -611,6 +616,10 @@ public final class GpsConduccion3718 {
 
     public double siguienteDistM() {
         return this.siguienteDistM;
+    }
+
+    public int maniobraExit() {
+        return this.maniobraExit;
     }
 
     public int maniobraCodigo() {

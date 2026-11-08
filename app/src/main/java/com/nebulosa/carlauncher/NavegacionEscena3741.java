@@ -52,6 +52,7 @@ public class NavegacionEscena3741 {
     public static final int REQ_VOZ_DESTINO = 7416;
     /* P2 (B1): estado de histéresis de "en marcha" para no parpadear en el umbral. */
     private boolean enMarchaEstado = false;
+    private boolean modoManiobraGrande = false;
     private int acento;
     private boolean arrivedHandled;
     private boolean buscando;
@@ -219,6 +220,11 @@ public class NavegacionEscena3741 {
         this.limiteVia = i;
         this.radarM = f;
         this.gps.setLimite(i);
+        this.repintar.run();
+    }
+
+    public void setModoManiobraGrande(boolean z) {
+        this.modoManiobraGrande = z;
         this.repintar.run();
     }
 
@@ -529,7 +535,9 @@ public class NavegacionEscena3741 {
         this.offR.setEmpty();
         int i = this.mapaModo;
         boolean z = i == 2;
-        if (i != 1) {
+        if (this.modoManiobraGrande) {
+            fMin = Math.min(f * 0.58f, Math.max(320.0f * fDp, f * 0.45f));
+        } else if (i != 1) {
             fMin = Math.min(240.0f * fDp, Math.max(fDp * 180.0f, 0.26f * f));
         } else {
             fMin = Math.min(fDp * 180.0f, Math.max(140.0f * fDp, 0.2f * f));
@@ -546,9 +554,10 @@ public class NavegacionEscena3741 {
         }
         this.mapR.set(f4, f5, fMin + f4, fMin2 + f5);
         float f6 = fDp * 28.0f;
-        float fMin3 = Math.min(560.0f * fDp, Math.max(150.0f * fDp, f4 - f6));
+        float fMin3 = this.modoManiobraGrande ? Math.max(150.0f * fDp, f4 - f6) : Math.min(560.0f * fDp, Math.max(150.0f * fDp, f4 - f6));
         boolean z2 = !this.gps.tieneDestino();
-        this.panel.set(f3, f3, fMin3 + f3, ((z2 ? 118.0f : 104.0f) * fDp) + f3);
+        float panelAlto = z2 ? 118.0f : (this.modoManiobraGrande ? 330.0f : 104.0f);
+        this.panel.set(f3, f3, fMin3 + f3, (panelAlto * fDp) + f3);
         glass(canvas, this.panel, 20.0f * fDp);
         if (!z2) {
             this.searchRow.setEmpty();
@@ -557,11 +566,13 @@ public class NavegacionEscena3741 {
             this.chipRecientes.setEmpty();
             float f7 = this.panel.top + (44.0f * fDp);
             float f8 = fDp * 40.0f;
-            badge(canvas, this.panel.left + f8, f7, f6, false);
-            if (this.gps.llegado()) {
-                bandera(canvas, this.panel.left + f8, f7, fDp * 21.0f, this.acento);
-            } else {
-                dibujarManiobra(canvas, this.panel.left + f8, f7, fDp * 22.0f, this.gps.maniobraCodigo());
+            if (!this.modoManiobraGrande || this.gps.ruta().isEmpty() || this.gps.llegado()) {
+                badge(canvas, this.panel.left + f8, f7, f6, false);
+                if (this.gps.llegado()) {
+                    bandera(canvas, this.panel.left + f8, f7, fDp * 21.0f, this.acento);
+                } else {
+                    dibujarManiobra(canvas, this.panel.left + f8, f7, fDp * 22.0f, this.gps.maniobraCodigo());
+                }
             }
             float f9 = this.panel.left + (78.0f * fDp);
             float f10 = (this.panel.right - f9) - (fDp * 16.0f);
@@ -585,6 +596,34 @@ public class NavegacionEscena3741 {
                 this.t.setTextSize(11.5f * fDp);
                 this.t.setColor(-4799791);
                 canvas.drawText(fit(this.gps.destinoNombre(), f10), f9, this.panel.top + (62.0f * fDp), this.t);
+            } else if (this.modoManiobraGrande) {
+                RectF bigR = new RectF(this.panel.left + (14.0f * fDp), this.panel.top + (14.0f * fDp), this.panel.right - (14.0f * fDp), this.panel.top + (224.0f * fDp));
+                ManiobraGrande3746.dibujar(canvas, bigR, this.gps.maniobraCodigo(), this.gps.maniobraExit(), this.gps.maniobraTexto(), this.acento, !esNoche(), fDp);
+                this.t.setTextAlign(Paint.Align.CENTER);
+                this.t.setTextSize(26.0f * fDp);
+                this.t.setColor(this.acento);
+                canvas.drawText(distTxt(this.gps.maniobraDistM()), this.panel.centerX(), bigR.bottom + (30.0f * fDp), this.t);
+                this.t.setTextSize(15.0f * fDp);
+                this.t.setColor(-1);
+                canvas.drawText(fit(this.gps.maniobraTexto(), this.panel.width() - (28.0f * fDp)), this.panel.centerX(), bigR.bottom + (54.0f * fDp), this.t);
+                this.t.setTextSize(11.0f * fDp);
+                this.t.setColor(-4799791);
+                String strSiguienteTexto = this.gps.siguienteTexto();
+                if (strSiguienteTexto == null || strSiguienteTexto.isEmpty()) {
+                    strSiguienteTexto = this.gps.calle();
+                }
+                canvas.drawText(fit(strSiguienteTexto, this.panel.width() - (28.0f * fDp)), this.panel.centerX(), bigR.bottom + (74.0f * fDp), this.t);
+                float f11 = this.panel.bottom - f3;
+                float f12 = (fDp * 4.0f) + f11;
+                float px = this.panel.left + (14.0f * fDp);
+                float pw = this.panel.width() - (28.0f * fDp);
+                this.tmp.set(px, f11, px + pw, f12);
+                this.p.setColor(859356664);
+                float f13 = 2.0f * fDp;
+                canvas.drawRoundRect(this.tmp, f13, f13, this.p);
+                this.tmp.set(px, f11, (pw * (this.gps.totalM() > 0.0d ? (float) Math.max(0.0d, Math.min(1.0d, 1.0d - (this.gps.restanteM() / this.gps.totalM()))) : 0.0f)) + px, f12);
+                this.p.setColor(this.acento);
+                canvas.drawRoundRect(this.tmp, f13, f13, this.p);
             } else {
                 this.t.setTextSize(27.0f * fDp);
                 this.t.setColor(this.acento);

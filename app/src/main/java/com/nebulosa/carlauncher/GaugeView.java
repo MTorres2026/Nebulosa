@@ -26,6 +26,9 @@ public class GaugeView extends View {
     private String unidad;
     private float valor;
     private float zonaRoja;
+    private boolean zonasVelocidad;
+    private final Paint arcoEco = new Paint(1);
+    private final Paint textoZona = new Paint(1);
 
     public GaugeView(Context context) {
         super(context);
@@ -83,6 +86,12 @@ public class GaugeView extends View {
         this.arcoRojo.setStrokeWidth(f2);
         this.arcoRojo.setStrokeCap(Paint.Cap.ROUND);
         this.arcoRojo.setColor(-1750963);
+        this.arcoEco.setStyle(Paint.Style.STROKE);
+        this.arcoEco.setStrokeWidth(f2);
+        this.arcoEco.setStrokeCap(Paint.Cap.ROUND);
+        this.arcoEco.setColor(-13254823);
+        this.textoZona.setTextAlign(Paint.Align.CENTER);
+        this.textoZona.setFakeBoldText(true);
         this.marcas.setStyle(Paint.Style.STROKE);
         this.marcas.setStrokeWidth(f * 2.0f);
         this.marcas.setColor(-1996488705);
@@ -91,6 +100,11 @@ public class GaugeView extends View {
         this.textoGrande.setFakeBoldText(true);
         this.textoPequeno.setColor(-4607015);
         this.textoPequeno.setTextAlign(Paint.Align.CENTER);
+    }
+
+    public void setZonasVelocidad(boolean z) {
+        this.zonasVelocidad = z;
+        invalidate();
     }
 
     public void setRango(float f, float f2, float f3) {
@@ -161,6 +175,9 @@ public class GaugeView extends View {
         float f5 = height / 2.0f;
         float f6 = fMin / 2.0f;
         canvas.drawArc(this.rect, 135.0f, 270.0f, false, this.arcoFondo);
+        if (this.zonasVelocidad) {
+            canvas.drawArc(this.rect, 135.0f, 90.0f, false, this.arcoEco);
+        }
         if (!Float.isNaN(this.zonaRoja)) {
             float f7 = this.maximo;
             float f8 = this.minimo;
@@ -192,5 +209,19 @@ public class GaugeView extends View {
         canvas.drawText(this.textoValor, f4, (0.06f * fMin) + f5, this.textoGrande);
         canvas.drawText(this.unidad, f4, (fMin * 0.19f) + f5, this.textoPequeno);
         canvas.drawText(this.etiqueta.toUpperCase(Locale.ROOT), f4, f5 + f13, this.textoPequeno);
+        if (this.zonasVelocidad) {
+            float radioEtiqueta = f6 - (34.0f * f);
+            float tamZona = Math.max(10.0f * f, 0.06f * fMin);
+            this.textoZona.setTextSize(tamZona);
+            double angEco = Math.toRadians(180.0d);
+            this.textoZona.setColor(-13254823);
+            canvas.drawText("ECO", (float) (f4 + (Math.cos(angEco) * radioEtiqueta)), (float) (f5 + (Math.sin(angEco) * radioEtiqueta) + (tamZona * 0.35f)), this.textoZona);
+            if (!Float.isNaN(this.zonaRoja) && this.maximo > this.minimo) {
+                float fracRoja = Math.max(0.0f, Math.min(1.0f, (this.zonaRoja - this.minimo) / (this.maximo - this.minimo)));
+                double angHigh = Math.toRadians(135.0d + (((fracRoja + 1.0f) / 2.0f) * 270.0d));
+                this.textoZona.setColor(-1750963);
+                canvas.drawText("HIGH", (float) (f4 + (Math.cos(angHigh) * radioEtiqueta)), (float) (f5 + (Math.sin(angHigh) * radioEtiqueta) + (tamZona * 0.35f)), this.textoZona);
+            }
+        }
     }
 }

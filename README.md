@@ -1,4 +1,6 @@
-# Nebulosa — Código fuente recuperado
+# Nebulosa
+
+**v86 (versionCode 86 / 3.7.43-gps23):** favoritas en barra superior, botón Mapas con elección completo/dividido, navegación general dividida con maniobras grandes y anillo ECO/HIGH. — Código fuente recuperado
 
 > **Estado (7-nov-2026):** el proyecto **compila** y genera un APK firmado
 > (v3.7.42-gps22, versionCode 85). Ver `CHANGELOG-P0.md` (recuperación + fix

@@ -1,3 +1,58 @@
+# Lote v86 (versionCode 86) — COMPILADO (8-nov-2026)
+
+## v86 · Favoritas arriba, Mapas completo/dividido, maniobras grandes y ECO/HIGH
+- **Barra superior de favoritas:** fila horizontal arriba a la derecha-centro,
+  máximo 4 apps + “+”, iconos 40 dp, sin título ni pista. Mantiene almacenamiento
+  `Favoritos`, pulsación larga para quitar y “+” para añadir.
+- **Botón general “Mapas”:** al pulsar pregunta “GPS pantalla completa” o
+  “Nebulosa dividido: mapa + instrucciones”. Opción “Recordar elección”; mantener
+  pulsado el botón Mapas borra la preferencia. No toca el botón EV/ABRP.
+- **Navegación general dividida:** nueva `NavegacionGeneralActivity` reutiliza
+  `NavegacionEscena3741`: panel izquierdo con maniobra grande, distancia,
+  instrucciones y progreso; mapa a la derecha. Botones “Abrir GPS completo” y
+  “Salir”. GPS propio en la actividad, voz y búsqueda de destino heredadas.
+- **Maniobras grandes tipo iGO/Here WeGo:** `ManiobraGrande3746` dibuja rotondas
+  con salida, bifurcaciones/desvíos, giros, cambio de sentido, llegada y recto.
+  Usa códigos OSRM y `maniobraExit`; fallback genérico si faltan datos.
+- **Anillo de velocidad:** `GaugeView` colorea el primer tercio como **ECO** y
+  etiqueta la zona roja como **HIGH**, compatible km/h/mph y temas.
+- APK: `Nebulosa-v86-gps23.apk`, versionCode 86 / 3.7.43-gps23, firma v2+v3 con
+  el mismo certificado de v85. Imágenes fuente 25/25 sin cambios.
+
+# Lote v86 — COMPILADO (8-nov-2026) · histórico de peticiones
+
+## Anillo de velocidad: ECO / HIGH (IMPLEMENTADO en v86)
+- En `GaugeView` / `gauge_vel`: colorear el **primer tercio** del anillo y
+  etiquetarlo **“ECO”**; en la **zona roja** existente etiquetar **“HIGH”**.
+- ECO = primer tercio del rango (km/h o mph). HIGH = desde `zonaRoja` actual.
+- No tapar valor central/unidad; compatible claro/Drácula/noche. No compilar ahora.
+- Nota: `/home/user/Nebulosa-PENDIENTE-v86-anillo-velocidad-eco-high.md`.
+
+## Botón GENERAL “Mapas”/GPS + vista de cruces/maniobras grandes (IMPLEMENTADO en v86)
+- **No es el botón EV/ABRP.** Es el primer botón del dock: “Mapas”, que llama
+  a `abrirMapas()` y abre la app GPS/mapas a pantalla completa.
+- Confirmado: al pulsar “Mapas” debe **dejar elegir** entre “GPS pantalla
+  completa” y “Nebulosa dividido” (mapa derecha + panel izquierdo). Opcional:
+  recordar elección / ajuste. Dentro de dividido, botón “Abrir GPS completo”.
+- Maniobras tipo **iGO/Here WeGo**: dibujo grande y anticipado de rotondas con
+  salida correcta, bifurcaciones/desvíos con carretera principal y rama,
+  carriles si hay datos, incorporaciones/salidas, giros, cambio de sentido.
+  Reutilizar códigos OSRM de `GpsConduccion3718`; aprovechar intersections/
+  bearings/lanes si existen; fallback genérico si faltan datos.
+- No compilar ahora. Nota completa:
+  `/home/user/Nebulosa-PENDIENTE-v86-navegador-split.md`.
+
+## Barra superior de apps favoritas (IMPLEMENTADO en v86)
+- El usuario pidió mover los accesos directos de apps favoritas desde la
+  tarjeta cuadrada derecha (`panel_fav_der` / `fav_grid_der`) a una **fila
+  horizontal alargada arriba**, centrada pero tirando hacia la derecha.
+- Diseño acordado: **máximo 5 huecos = 4 apps + botón “+”**, iconos 40–44 dp,
+  altura 56–64 dp, sin título ni pista, fondo redondeado suave. Mantener
+  pulsado para editar/quitar; “+” abre añadir favorita. No cambiar datos de
+  `Favoritos`. Evitar solape con la pastilla de giro/navegación activa.
+- **No hacer ahora ni compilar.** Esperar a acumular más cambios.
+- Nota completa: `/home/user/Nebulosa-PENDIENTE-v86-favoritas.md`.
+
 # Lote v85 (versionCode 85) — COMPILADO y entregado (7-nov-2026)
 
 ## v85 · Planificador EV: calibración real, incertidumbre y plan B
