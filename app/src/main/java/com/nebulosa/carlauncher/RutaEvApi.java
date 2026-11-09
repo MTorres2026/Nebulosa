@@ -85,7 +85,7 @@ public final class RutaEvApi {
             for (final String servidor : SERVIDORES_OVERPASS) {
                 trabajos.add(pool.submit(new java.util.concurrent.Callable<List<PuntoCercano>>() {
                     @Override
-                    public List<PuntoCercano> call() {
+                    public List<PuntoCercano> call() throws Exception {
                         return cercanosOverpass(lat, lon, tipo, radio, servidor);
                     }
                 }));
@@ -93,7 +93,7 @@ public final class RutaEvApi {
             if (conPhoton) {
                 trabajos.add(pool.submit(new java.util.concurrent.Callable<List<PuntoCercano>>() {
                     @Override
-                    public List<PuntoCercano> call() {
+                    public List<PuntoCercano> call() throws Exception {
                         return cercanosPhoton(lat, lon, tipo, radio);
                     }
                 }));
