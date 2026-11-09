@@ -26,10 +26,10 @@ import java.util.concurrent.Executors;
 /**
  * v111: ayudas a la conducción sobre el mapa 3D.
  *
- * Botones para encender y apagar chinchetas (cargadores, radares, gasolineras,
- * aparcamientos y señales), lista de los más cercanos con su distancia y un
- * botón «Ir» que pone la ruta. Los datos salen de OpenStreetMap (Overpass), con
- * caché por zona para no machacar el servidor.
+ * v122: señales, radares y cargadores se pintan SOLOS en el mapa mientras
+ * conduces (radios de 500 m, 2 km y 900 m). Solo cargadores y parking conservan
+ * botón, porque ahí sí tiene sentido abrir una lista con su distancia y su «Ir».
+ * Los datos salen de OpenStreetMap (Overpass).
  */
 final class AyudasConduccion {
 
@@ -84,11 +84,18 @@ final class AyudasConduccion {
     }
 
     private final java.util.HashMap<String, Auto> autos = new java.util.HashMap<String, Auto>();
-    /** Radio y nombre de cada tipo que se pinta solo. */
+    /** Radio y nombre de cada tipo que se pinta solo, sin pulsar nada. */
+    /* v122: señales, radares y cargadores aparecen solos mientras conduces.
+       Se quitaron sus botones porque una lista de radares no sirve de nada al
+       volante: lo que hace falta es verlos venir en el mapa. */
     private static final String[][] AUTOS = {
             {"senal", "Señales", "500"},
+            {"radar", "Radares", "2000"},
             {"cargador", "Cargadores", "900"}
     };
+
+    /** Los únicos tipos que conservan botón (lista a demanda). */
+    private static final String[] CON_PASTILLA = {"cargador", "parking"};
 
     private String tipoActivo = "";
     private List<RutaEvApi.PuntoCercano> ultimos = new ArrayList<RutaEvApi.PuntoCercano>();
@@ -135,13 +142,23 @@ final class AyudasConduccion {
         if (contenedor == null) {
             return;
         }
-        for (String[] tipo : TIPOS) {
-            filaBotones.addView(pastilla(tipo[1], tipo[0]));
+        for (String tipo : CON_PASTILLA) {
+            filaBotones.addView(pastilla(nombreDe(tipo), tipo));
         }
         filaBotones.addView(pastilla("Dónde estoy", "donde"));
         filaBotones.addView(pastilla("Radar aquí", "aqui"));
         android.content.SharedPreferences prefsAyudas =
                 actividad.getSharedPreferences("nav_ayudas", Context.MODE_PRIVATE);
+        /* v122: primera vez que se abre esta versión, los tres automáticos
+           quedan encendidos aunque en versiones anteriores se apagara alguno. */
+        if (!prefsAyudas.getBoolean("autos_v122", false)) {
+            android.content.SharedPreferences.Editor editor = prefsAyudas.edit();
+            editor.putBoolean("autos_v122", true);
+            for (String[] definicion : AUTOS) {
+                editor.putBoolean(claveAuto(definicion[0]), true);
+            }
+            editor.apply();
+        }
         for (String[] definicion : AUTOS) {
             Auto auto = new Auto();
             auto.activo = prefsAyudas.getBoolean(claveAuto(definicion[0]), true);

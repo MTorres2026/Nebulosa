@@ -11,8 +11,8 @@ permissions:
   contents: write
 
 env:
-  APK_NAME: Nebulosa-v121-cargadores2.apk
-  RELEASE_TAG: v121
+  APK_NAME: Nebulosa-v122-sin-botones.apk
+  RELEASE_TAG: v122
 
 jobs:
   apk:
@@ -123,11 +123,11 @@ jobs:
         run: |
           gh release view "$RELEASE_TAG" >/dev/null 2>&1 || gh release create "$RELEASE_TAG" \
             --target "$GITHUB_SHA" \
-            --title "Nebulosa $RELEASE_TAG · 3.7.61-cargadores2" \
-            --notes "La búsqueda de cargadores ya no se queda en «Buscando…»: se pregunta a la vez a los tres servidores de OpenStreetMap y al buscador Photon, con tope de 12 segundos, y se juntan los resultados sin repetir. Si no hay ninguno, lo dice con el radio consultado.
+            --title "Nebulosa $RELEASE_TAG · 3.7.62-sin-botones" \
+            --notes "Fuera los botones de Gasolineras, Señales y Radares: una lista de radares no sirve al volante. Ahora señales, radares y cargadores se pintan solos en el mapa mientras conduces (500 m, 2 km y 900 m), sin pulsar nada. Quedan solo Cargadores, Parking, Dónde estoy y Radar aquí.
 
-          versionCode 121 · versionName 3.7.61-cargadores2 · minSdk 24 · target 34
-          Firma estable de Nebulosa: se instala encima de la v120 sin desinstalar."
+          versionCode 122 · versionName 3.7.62-sin-botones · minSdk 24 · target 34
+          Firma estable de Nebulosa: se instala encima de la v121 sin desinstalar."
           gh release upload "$RELEASE_TAG" "out/${{ env.APK_NAME }}" --clobber
 
       # Además se publica como etiqueta git: así el APK se puede traer por git
@@ -138,6 +138,6 @@ jobs:
           git config user.email "ci@nebulosa.local"
           cp "out/${{ env.APK_NAME }}" "./$APK_NAME"
           git add -f "$APK_NAME"
-          git commit -qm "APK v121 (artefacto de compilacion)"
+          git commit -qm "APK v122 (artefacto de compilacion)"
           git tag -f "apk-$RELEASE_TAG"
           git push -f origin "refs/tags/apk-$RELEASE_TAG"

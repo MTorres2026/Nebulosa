@@ -1,3 +1,19 @@
+# Lote v122 (versionCode 122) — PENDIENTE DE PROBAR
+
+## v122 · Fuera los botones de Gasolineras, Señales y Radares
+Reportado: *«un botón de radares no lo entiendo… lo que quiero es que me
+aparezcan mientras conduzco»*.
+
+- Se quitan las pastillas **Gasolineras**, **Señales** y **Radares**. Quedan
+  **Cargadores**, **Parking**, **Dónde estoy** y **Radar aquí**.
+- Los `TIPOS` siguen en la tabla (se usan para pintar y para los nombres), pero
+  en la botonera solo entran los de `CON_PASTILLA = {cargador, parking}`.
+- **Automáticos** (`AUTOS`): señales **500 m**, radares **2 km**, cargadores
+  **900 m**. Se pintan solos cada 20 s o cada 400 m de avance.
+- Primera apertura de esta versión: los tres automáticos se ponen a **true** de
+  una vez (pref `nav_ayudas/autos_v122`), aunque en v120 se hubiera apagado
+  alguno con la pulsación larga.
+
 # Lote v121 (versionCode 121) — PENDIENTE DE PROBAR
 
 ## v121 · «Buscando…» eterno en cargadores
