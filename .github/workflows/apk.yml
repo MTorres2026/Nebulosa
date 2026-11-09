@@ -5,6 +5,9 @@ name: Compilar APK
 on:
   push:
     branches: [ arena/203e4db6-nebulosa ]
+    # Un commit que solo toca documentación no compila nada.
+    paths-ignore:
+      - '**.md'
   workflow_dispatch:
 
 permissions:
