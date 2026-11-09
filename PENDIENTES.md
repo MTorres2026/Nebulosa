@@ -170,3 +170,37 @@ escalar antes de desplazar, o no se puede.
 **Decisión:** el usuario solo lo ha propuesto como alternativa; no ha elegido.
 Si dice «hazlo así», hacer B con `desplazamientoFondo` acotado + escala 1.08 solo
 si falta margen.
+
+## 4. Sombras blancas en las patas de los caballos (reportado 2026-11-08, v125)
+
+> «En la animación del carro se ven sombras blancas en las patas de los caballos.
+> Eso para cuando haya más cambios.»
+
+**No es una sombra: es el polvo.** `CarreteraAnimadaView.dibujarPolvoCarroza()`,
+rama `integradaDracula`, pinta 24 círculos con color **`argb(alfa, 154, 137, 112)`**
+(un beige claro) y alfa hasta ~136. En una escena nocturna eso se lee como manchas
+blancuzcas.
+
+Tres causas, las tres en el mismo sitio:
+
+1. **Se dibuja DESPUÉS del sprite** (`onDraw` llama a `dibujarCoche` y luego a
+   `dibujarPolvoCarroza`), así que el polvo cae **encima** de las patas y del carro.
+2. Las dos primeras posiciones del array (`0.105f`, `0.205f` del ancho del sprite)
+   están justo **sobre las patas de los caballos**, que es la parte izquierda del
+   sprite.
+3. El color es **claro** (154,137,112) para una escena de noche.
+
+**Arreglo propuesto (siguiente compilación):**
+- Llamar a `dibujarPolvoCarroza` **antes** de `dibujarCoche` → el polvo queda detrás.
+- Quitar las posiciones `0.105` y `0.205` (patas) y dejar solo las del carro
+  (`0.355`, `0.465`, `0.605`, `0.745`).
+- Oscurecer a algo tipo `argb(alfa/2, 96, 88, 78)` y bajar el alfa máximo a ~70.
+
+**Ojo con el espejo (fondo 12):** el polvo se calcula con
+`destinoSprite.left + width * fracción`, sin tener en cuenta el
+`canvas.scale(-1,1)` del sprite, así que en la pared Drácula III sale **al lado
+contrario**. Al arreglarlo, invertir la fracción (`1 - fracción`) cuando
+`fondo == 12`.
+
+**Nota del usuario:** ya puede borrar el fondo Drácula (7) desde Ajustes; no hace
+falta tocarlo en el código.
