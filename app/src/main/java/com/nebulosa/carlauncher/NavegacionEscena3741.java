@@ -227,6 +227,98 @@ public class NavegacionEscena3741 {
         return true;
     }
 
+    /* v123: curvatura de la ruta por delante, para que la animación de la
+       carretera dibuje las curvas de verdad. -1 = izquierda, +1 = derecha. */
+    private float curvaturaValor;
+    private long curvaturaMs;
+    private int curvaturaIndice;
+
+    public float curvatura() {
+        long ahora = System.currentTimeMillis();
+        if (ahora - this.curvaturaMs < 400L) {
+            return this.curvaturaValor;
+        }
+        this.curvaturaMs = ahora;
+        this.curvaturaValor = calcularCurvatura();
+        return this.curvaturaValor;
+    }
+
+    private float calcularCurvatura() {
+        try {
+            if (this.gps == null || !this.gps.tieneDestino()) {
+                this.curvaturaIndice = 0;
+                return 0.0f;
+            }
+            ArrayList<double[]> puntos = this.gps.ruta();
+            Location aqui = this.gps.ultima();
+            if (puntos == null || puntos.size() < 4 || aqui == null) {
+                return 0.0f;
+            }
+            /* Punto de la ruta más cercano al coche, buscando alrededor del
+               último encontrado (no se recorre toda la ruta cada vez). */
+            int centro = Math.max(0, Math.min(this.curvaturaIndice, puntos.size() - 1));
+            int desde = Math.max(0, centro - 60);
+            int hasta = Math.min(puntos.size() - 1, centro + 300);
+            int mejor = centro;
+            double mejorDist = Double.MAX_VALUE;
+            double lat = aqui.getLatitude();
+            double lon = aqui.getLongitude();
+            for (int i = desde; i <= hasta; i++) {
+                double[] punto = puntos.get(i);
+                double dLat = punto[0] - lat;
+                double dLon = (punto[1] - lon) * Math.cos(Math.toRadians(lat));
+                double d2 = (dLat * dLat) + (dLon * dLon);
+                if (d2 < mejorDist) {
+                    mejorDist = d2;
+                    mejor = i;
+                }
+            }
+            this.curvaturaIndice = mejor;
+            /* 300 m por delante desde ahí. */
+            double recorrido = 0.0d;
+            int finalIndice = mejor;
+            while (finalIndice + 1 < puntos.size() && recorrido < 300.0d) {
+                recorrido += distancia(puntos.get(finalIndice), puntos.get(finalIndice + 1));
+                finalIndice++;
+            }
+            int a = Math.max(0, mejor - 2);
+            int b = Math.min(puntos.size() - 1, mejor + 2);
+            int c = Math.max(0, finalIndice - 2);
+            int d = Math.min(puntos.size() - 1, finalIndice);
+            double ahora = rumbo(puntos.get(a), puntos.get(b));
+            double alli = rumbo(puntos.get(c), puntos.get(d));
+            double delta = alli - ahora;
+            while (delta > 180.0d) {
+                delta -= 360.0d;
+            }
+            while (delta < -180.0d) {
+                delta += 360.0d;
+            }
+            /* 70° de giro = curvatura máxima en pantalla. */
+            return (float) Math.max(-1.0d, Math.min(1.0d, delta / 70.0d));
+        } catch (Throwable ignorado) {
+            return 0.0f;
+        }
+    }
+
+    private static double distancia(double[] p1, double[] p2) {
+        double dLat = Math.toRadians(p2[0] - p1[0]);
+        double dLon = Math.toRadians(p2[1] - p1[1]);
+        double a = Math.sin(dLat / 2.0d) * Math.sin(dLat / 2.0d)
+                + Math.cos(Math.toRadians(p1[0])) * Math.cos(Math.toRadians(p2[0]))
+                * Math.sin(dLon / 2.0d) * Math.sin(dLon / 2.0d);
+        return 6371000.0d * 2.0d * Math.atan2(Math.sqrt(a), Math.sqrt(1.0d - a));
+    }
+
+    private static double rumbo(double[] p1, double[] p2) {
+        double radianes = Math.toRadians(p2[1] - p1[1]);
+        double y = Math.sin(radianes) * Math.cos(Math.toRadians(p2[0]));
+        double x = Math.cos(Math.toRadians(p1[0])) * Math.sin(Math.toRadians(p2[0]))
+                - Math.sin(Math.toRadians(p1[0])) * Math.cos(Math.toRadians(p2[0]))
+                * Math.cos(radianes);
+        return (Math.toDegrees(Math.atan2(y, x)) + 360.0d) % 360.0d;
+    }
+
     public GpsConduccion3718 gps() {
         return this.gps;
     }

@@ -20,8 +20,8 @@ android {
         applicationId "com.nebulosa.carlauncher"
         minSdk 24
         targetSdk 34
-        versionCode 122
-        versionName "3.7.62-sin-botones"
+        versionCode 123
+        versionName "3.7.63-curvas"
     }
 
     compileOptions {

@@ -1,3 +1,21 @@
+# Lote v123 (versionCode 123) — PENDIENTE DE PROBAR
+
+## v123 · La carretera animada dibuja las curvas de la ruta
+Pedido: *«en vez de que sea la carretera recta, si hay una curva que se reproduzca
+la curva»*. Opción 1 (curvatura simulada a partir de la ruta), la elegida.
+
+- `NavegacionEscena3741.curvatura()`: busca el punto de ruta más cercano al
+  coche, avanza **300 m** por delante y compara el rumbo de allí con el de ahora.
+  Devuelve **−1 (izquierda) … +1 (derecha)**; 70° de giro = curvatura máxima.
+  Se recalcula cada 400 ms y la búsqueda del punto cercano va acotada alrededor
+  del último índice, sin recorrer la ruta entera.
+- `CarreteraAnimadaView`: `curvaSuave` se acerca a la curvatura real con un
+  filtro (7 % por fotograma) para que no tiemble, y `desvioCurva(d)` desplaza en
+  horizontal la calzada según la profundidad (`d^1.5`, 34 % del ancho como
+  máximo): abajo no se mueve nada, arriba se abre la curva.
+- Se aplica a las **cuatro series de rayas** de la calzada y a la raya central.
+- Sin ruta o sin GPS: curvatura 0 y calzada recta, como hasta ahora.
+
 # Lote v122 (versionCode 122) — PENDIENTE DE PROBAR
 
 ## v122 · Fuera los botones de Gasolineras, Señales y Radares

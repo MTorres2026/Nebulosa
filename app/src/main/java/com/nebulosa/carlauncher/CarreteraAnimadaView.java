@@ -28,6 +28,9 @@ public class CarreteraAnimadaView extends View {
     private final RectF destinoSprite;
     private float distanciaRadarM;
     private double distanciaVisual;
+    /* v123: curvatura de la ruta suavizada (-1 izquierda … +1 derecha). */
+    private float curvaSuave;
+    private float curvaObjetivo;
     private final Handler handler;
     private boolean integradaDracula;
     private boolean modoTrasero;
@@ -457,6 +460,7 @@ public class CarreteraAnimadaView extends View {
         if (width <= 0 || height <= 0) {
             return;
         }
+        actualizarCurva();
         this.pintor.setAlpha(255);
         this.texto.setAlpha(255);
         Bitmap bitmapSpriteActual = spriteActual();
@@ -563,7 +567,8 @@ public class CarreteraAnimadaView extends View {
                 this.pintor.setColor(Color.argb((int) ((((double) (Math.min(1.0f, this.velocidadKmh / 100.0f) * 125.0f)) * d2) + 95.0d), Color.red(this.acento), Color.green(this.acento), Color.blue(this.acento)));
                 this.pintor.setStrokeWidth(dp((float) ((d2 * 1.4d) + 0.7d)));
                 float f6 = fMitadSuelo * 0.25f;
-                canvas.drawLine(f - f6, fYSuelo, f + f6, fYSuelo, this.pintor);
+                float dv = desvioCurva(d2);
+                canvas.drawLine(f - f6 + dv, fYSuelo, f + f6 + dv, fYSuelo, this.pintor);
             }
         }
         this.pintor.setAlpha(255);
@@ -586,8 +591,8 @@ public class CarreteraAnimadaView extends View {
             if (d3 >= 0.03d && d3 < 1.0d) {
                 float fYSuelo = ySuelo(d3, f2, f3);
                 float fYSuelo2 = ySuelo(dMin, f2, f3);
-                float fMitadSuelo = f + (mitadSuelo(d3, f4, f5) * f6);
-                float fMitadSuelo2 = f + (mitadSuelo(dMin, f4, f5) * f6);
+                float fMitadSuelo = f + (mitadSuelo(d3, f4, f5) * f6) + desvioCurva(d3);
+                float fMitadSuelo2 = f + (mitadSuelo(dMin, f4, f5) * f6) + desvioCurva(dMin);
                 float fDp = dp((float) ((z ? 1.0d : 0.8d) + ((z ? 6.8d : 4.8d) * d3)));
                 int i5 = (int) ((30.0d * d3) + 225.0d);
                 int i6 = (int) (((d3 * 65.0d) + 190.0d) * ((double) ((0.18f * fMin) + 0.82f)));
@@ -606,6 +611,35 @@ public class CarreteraAnimadaView extends View {
             d = d4;
         }
         this.pintor.setAlpha(255);
+    }
+
+    /* v123: la calzada se tuerce siguiendo la ruta. La curvatura viene de los
+       próximos 300 m (NavegacionEscena3741.curvatura()) y se suaviza aquí para
+       que no tiemble al pasar de una recta a una curva. */
+    private void actualizarCurva() {
+        float objetivo = 0.0f;
+        try {
+            if (this.navegacion != null) {
+                objetivo = this.navegacion.curvatura();
+            }
+        } catch (Throwable ignorado) {
+            objetivo = 0.0f;
+        }
+        this.curvaObjetivo = objetivo;
+        this.curvaSuave += (objetivo - this.curvaSuave) * 0.07f;
+        if (Math.abs(this.curvaSuave) < 0.004f) {
+            this.curvaSuave = 0.0f;
+        }
+    }
+
+    /** Cuánto se desplaza la calzada en horizontal a una profundidad 0..1. */
+    private float desvioCurva(double d) {
+        if (this.curvaSuave == 0.0f) {
+            return 0.0f;
+        }
+        double profundidad = Math.min(1.0d, Math.max(0.0d, d));
+        return (float) (((double) (this.curvaSuave * getWidth() * 0.34f))
+                * Math.pow(profundidad, 1.5d));
     }
 
     private float ySuelo(double d, float f, float f2) {
