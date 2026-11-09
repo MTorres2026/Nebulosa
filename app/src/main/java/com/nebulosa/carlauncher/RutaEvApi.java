@@ -49,6 +49,12 @@ public final class RutaEvApi {
 
     /* v111: sitios cercanos para las ayudas a la conducción (cargadores, radares,
        gasolineras, aparcamientos y señales). Una sola consulta a Overpass por tipo. */
+    private static final String[] SERVIDORES_OVERPASS = {
+            "https://overpass-api.de/api/interpreter",
+            "https://overpass.kumi.systems/api/interpreter",
+            "https://overpass.private.coffee/api/interpreter"
+    };
+
     public static final class PuntoCercano {
         public String tipo = "";
         public String id = "";
@@ -67,21 +73,19 @@ public final class RutaEvApi {
             return salida;
         }
         int radio = Math.max(200, Math.min(6000, radioM));
-        /* v112: primero Photon (el mismo servicio que ya usa la app para las
-           vías; responde casi siempre) y si no devuelve nada, Overpass. Antes
-           solo se usaba Overpass y cuando estaba saturado (HTTP 429/504) el
-           panel decía «Exception» y no salía nada. */
+        /* v120: Overpass PRIMERO (consulta geométrica: encuentra todo lo que hay
+           en el radio, tenga nombre o no) y Photon solo de respaldo. Photon es un
+           buscador de sitios con nombre y se saltaba cargadores sin nombre como
+           los del parking de un supermercado, que es justo lo que faltaba. */
         Exception ultimoFallo = null;
-        if (!"senal".equals(tipo)) {
+        try {
+            salida = cercanosOverpass(lat, lon, tipo, radio);
+        } catch (Exception e) {
+            ultimoFallo = e;
+        }
+        if (salida.isEmpty() && !"senal".equals(tipo)) {
             try {
                 salida = cercanosPhoton(lat, lon, tipo, radio);
-            } catch (Exception e) {
-                ultimoFallo = e;
-            }
-        }
-        if (salida.isEmpty()) {
-            try {
-                salida = cercanosOverpass(lat, lon, tipo, radio);
                 ultimoFallo = null;
             } catch (Exception e) {
                 ultimoFallo = e;
@@ -318,6 +322,11 @@ public final class RutaEvApi {
         } else {
             return salida;
         }
+        if ("cargador".equals(tipo)) {
+            /* también los puntos sueltos de carga y las gasolineras con electricidad */
+            filtro = filtro + ";nwr[\"man_made\"=\"charge_point\"];nwr[\"amenity\"]"
+                    + "[\"fuel:electricity\"=\"yes\"]";
+        }
         String consulta = "[out:json][timeout:25];(";
         StringBuilder cuerpo = new StringBuilder();
         for (String trozo : filtro.split(";")) {
@@ -328,8 +337,21 @@ public final class RutaEvApi {
                     .append(num(lat)).append(',').append(num(lon)).append(");");
         }
         consulta = consulta + cuerpo + ");out center tags;";
-        JSONArray elementos = getJson("https://overpass-api.de/api/interpreter?data=" + enc(consulta), 30000)
-                .optJSONArray("elements");
+        JSONArray elementos = null;
+        Exception ultimo = null;
+        for (String servidor : SERVIDORES_OVERPASS) {
+            try {
+                elementos = getJson(servidor + "?data=" + enc(consulta), 30000).optJSONArray("elements");
+                if (elementos != null) {
+                    break;
+                }
+            } catch (Exception e) {
+                ultimo = e;
+            }
+        }
+        if (elementos == null && ultimo != null) {
+            throw ultimo;
+        }
         if (elementos == null) {
             return salida;
         }

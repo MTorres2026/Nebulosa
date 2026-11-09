@@ -1,3 +1,24 @@
+# Lote v120 (versionCode 120) — PENDIENTE DE PROBAR
+
+## v120 · Cargadores cercanos: aparecen los del parking
+Reportado: *«los cargadores que están al lado del Carrefour, a 0,5 km, no los
+encuentra y me manda a dos kilómetros»*.
+
+- **Causa**: la búsqueda iba primero a **Photon**, que es un buscador de *sitios con
+  nombre*; un cargador sin nombre (un nodo suelto dentro del parking) no entra en su
+  índice y por eso no salía, y la lista solo traía los lejanos que sí tenían nombre.
+- **Arreglo**: `buscarCercanos` hace **Overpass primero** (consulta geométrica:
+  `around:radio` devuelve todo lo que hay, con nombre o sin él) y Photon solo de
+  respaldo para radares/gasolineras/parking.
+- Se añaden al filtro de cargadores `man_made=charge_point` y
+  `amenity=fuel + fuel:electricity=yes`.
+- **Tres servidores Overpass** por si uno está saturado: `overpass-api.de`,
+  `overpass.kumi.systems`, `overpass.private.coffee`.
+- Radio de cargadores de 3 → **5 km** y lista de 12 → **15** resultados.
+- **Cargadores automáticos**: los de 900 m se pintan solos en el mapa mientras
+  conduces (pref `cargador_auto`, por defecto sí). Mantener pulsado *Cargadores*
+  para apagarlos. Mismo mecanismo que las señales (`AUTOS` + `autoPintar`).
+
 # Lote v119 (versionCode 119) — PENDIENTE DE PROBAR
 
 ## v119 · Al abrir la app no debe arrancar la ruta ni hablar solo

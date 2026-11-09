@@ -42,7 +42,7 @@ final class AyudasConduccion {
     private static final float MOVER_M = 600.0f;
 
     private static final String[][] TIPOS = {
-            {"cargador", "Cargadores", "3DDC84", "3000"},
+            {"cargador", "Cargadores", "3DDC84", "5000"},
             {"radar", "Radares", "FF4D5A", "2000"},
             {"senal", "Señales", "E8EDF5", "800"},
             {"gasolinera", "Gasolineras", "FFB020", "3000"},
@@ -74,12 +74,21 @@ final class AyudasConduccion {
     private final java.util.HashMap<String, Cache> cache = new java.util.HashMap<String, Cache>();
 
     /** Señales que se pintan solas mientras conduces (sin pulsar nada). */
-    private boolean senalesAuto = true;
-    private final java.util.HashMap<String, Cache> cacheAuto = new java.util.HashMap<String, Cache>();
-    private double autoLat = Double.NaN;
-    private double autoLon = Double.NaN;
-    private long autoCuando;
-    private boolean autoConsultando;
+    /** Pintado automático de un tipo mientras conduces (señales, cargadores…). */
+    private static final class Auto {
+        boolean activo;
+        double lat = Double.NaN;
+        double lon = Double.NaN;
+        long cuando;
+        boolean consultando;
+    }
+
+    private final java.util.HashMap<String, Auto> autos = new java.util.HashMap<String, Auto>();
+    /** Radio y nombre de cada tipo que se pinta solo. */
+    private static final String[][] AUTOS = {
+            {"senal", "Señales", "500"},
+            {"cargador", "Cargadores", "900"}
+    };
 
     private String tipoActivo = "";
     private List<RutaEvApi.PuntoCercano> ultimos = new ArrayList<RutaEvApi.PuntoCercano>();
@@ -131,8 +140,13 @@ final class AyudasConduccion {
         }
         filaBotones.addView(pastilla("Dónde estoy", "donde"));
         filaBotones.addView(pastilla("Radar aquí", "aqui"));
-        senalesAuto = actividad.getSharedPreferences("nav_ayudas", Context.MODE_PRIVATE)
-                .getBoolean("senales_auto", true);
+        android.content.SharedPreferences prefsAyudas =
+                actividad.getSharedPreferences("nav_ayudas", Context.MODE_PRIVATE);
+        for (String[] definicion : AUTOS) {
+            Auto auto = new Auto();
+            auto.activo = prefsAyudas.getBoolean(claveAuto(definicion[0]), true);
+            autos.put(definicion[0], auto);
+        }
 
         HorizontalScrollView desplazable = new HorizontalScrollView(actividad);
         desplazable.setHorizontalScrollBarEnabled(false);
@@ -181,11 +195,11 @@ final class AyudasConduccion {
                 }
             }
         });
-        if ("senal".equals(tipo)) {
+        if (tieneAuto(tipo)) {
             boton.setOnLongClickListener(new View.OnLongClickListener() {
                 @Override
                 public boolean onLongClick(View v) {
-                    alternarSenalesAuto();
+                    alternarAuto(tipo);
                     return true;
                 }
             });
@@ -231,7 +245,7 @@ final class AyudasConduccion {
         String anterior = tipoActivo;
         tipoActivo = "";
         ultimos = new ArrayList<RutaEvApi.PuntoCercano>();
-        if (anterior.length() > 0 && mapa != null && !("senal".equals(anterior) && senalesAuto)) {
+        if (anterior.length() > 0 && mapa != null && !estaEnAuto(anterior)) {
             mapa.ponerPuntos(anterior, "");
         }
         panel.setVisibility(View.GONE);
@@ -458,41 +472,86 @@ final class AyudasConduccion {
         panelLista.addView(vista);
     }
 
-    /** Mantener pulsado «Señales»: se pintan solas mientras conduces, o no. */
-    private void alternarSenalesAuto() {
-        senalesAuto = !senalesAuto;
+    private static String claveAuto(String tipo) {
+        return ("senal".equals(tipo) ? "senales" : tipo) + "_auto";
+    }
+
+    private boolean tieneAuto(String tipo) {
+        for (String[] definicion : AUTOS) {
+            if (definicion[0].equals(tipo)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean estaEnAuto(String tipo) {
+        Auto auto = autos.get(tipo);
+        return auto != null && auto.activo;
+    }
+
+    private String nombreAuto(String tipo) {
+        for (String[] definicion : AUTOS) {
+            if (definicion[0].equals(tipo)) {
+                return definicion[1];
+            }
+        }
+        return tipo;
+    }
+
+    private int radioAuto(String tipo) {
+        for (String[] definicion : AUTOS) {
+            if (definicion[0].equals(tipo)) {
+                return Integer.parseInt(definicion[2]);
+            }
+        }
+        return 600;
+    }
+
+    /** Mantener pulsado un botón: su tipo se pinta solo al conducir, o no. */
+    private void alternarAuto(String tipo) {
+        Auto auto = autos.get(tipo);
+        if (auto == null) {
+            auto = new Auto();
+            autos.put(tipo, auto);
+        }
+        auto.activo = !auto.activo;
         actividad.getSharedPreferences("nav_ayudas", Context.MODE_PRIVATE)
-                .edit().putBoolean("senales_auto", senalesAuto).apply();
-        Toast.makeText(actividad, senalesAuto
-                ? "Señales automáticas: aparecen solas al conducir"
-                : "Señales automáticas desactivadas", Toast.LENGTH_SHORT).show();
-        if (!senalesAuto && tipoActivo.length() == 0 && mapa != null) {
-            mapa.ponerPuntos("senal", "");
+                .edit().putBoolean(claveAuto(tipo), auto.activo).apply();
+        Toast.makeText(actividad, auto.activo
+                ? nombreAuto(tipo) + ": aparecen solos al conducir"
+                : nombreAuto(tipo) + ": se apagan (los enciendes con el botón)",
+                Toast.LENGTH_SHORT).show();
+        if (!auto.activo && tipoActivo.length() == 0 && mapa != null) {
+            mapa.ponerPuntos(tipo, "");
         }
     }
 
-    /** Señales a la vista sin tocar nada: se refrescan solas cada pocos metros. */
-    private void autoSenales(Location aqui) {
-        if (!senalesAuto || tipoActivo.length() > 0 || mapa == null || autoConsultando) {
+    /** Pinta solo un tipo alrededor del coche, sin tocar el panel ni la lista. */
+    private void autoPintar(String tipo, Location aqui) {
+        Auto auto = autos.get(tipo);
+        if (auto == null || !auto.activo || tipoActivo.length() > 0 || mapa == null || auto.consultando) {
             return;
         }
-        boolean lejos = Double.isNaN(autoLat)
-                || (float) RutaEvApi.distanciaMetros(autoLat, autoLon, aqui.getLatitude(), aqui.getLongitude()) > 400.0f;
-        if (!lejos || System.currentTimeMillis() - autoCuando < 20000L) {
+        boolean lejos = Double.isNaN(auto.lat)
+                || (float) RutaEvApi.distanciaMetros(auto.lat, auto.lon,
+                aqui.getLatitude(), aqui.getLongitude()) > 400.0f;
+        if (!lejos || System.currentTimeMillis() - auto.cuando < 20000L) {
             return;
         }
-        autoConsultando = true;
-        autoLat = aqui.getLatitude();
-        autoLon = aqui.getLongitude();
-        autoCuando = System.currentTimeMillis();
+        auto.consultando = true;
+        auto.lat = aqui.getLatitude();
+        auto.lon = aqui.getLongitude();
+        auto.cuando = System.currentTimeMillis();
         final double lat = aqui.getLatitude();
         final double lon = aqui.getLongitude();
+        final int radio = radioAuto(tipo);
         hilo.execute(new Runnable() {
             @Override
             public void run() {
                 List<RutaEvApi.PuntoCercano> lista = null;
                 try {
-                    lista = RutaEvApi.buscarCercanos(lat, lon, "senal", 500);
+                    lista = RutaEvApi.buscarCercanos(lat, lon, tipo, radio);
                 } catch (Exception ignorada) {
                     // sin red: se queda lo que hubiera
                 }
@@ -500,11 +559,14 @@ final class AyudasConduccion {
                 manejador.post(new Runnable() {
                     @Override
                     public void run() {
-                        autoConsultando = false;
-                        if (resultado == null || tipoActivo.length() > 0 || !senalesAuto) {
+                        Auto actual = autos.get(tipo);
+                        if (actual != null) {
+                            actual.consultando = false;
+                        }
+                        if (resultado == null || tipoActivo.length() > 0 || actual == null || !actual.activo) {
                             return;
                         }
-                        pintarEnMapa("senal", resultado);
+                        pintarEnMapa(tipo, resultado);
                     }
                 });
             }
@@ -517,10 +579,12 @@ final class AyudasConduccion {
         if (aqui == null) {
             return;
         }
-        try {
-            autoSenales(aqui);
-        } catch (Throwable ignorado) {
-            // nada
+        for (String[] definicion : AUTOS) {
+            try {
+                autoPintar(definicion[0], aqui);
+            } catch (Throwable ignorado) {
+                // nada
+            }
         }
         if (dondeAbierto) {
             /* se repinta solo si te has movido o cada 4 s: así no parpadea */
@@ -658,7 +722,7 @@ final class AyudasConduccion {
         }
         panelTitulo.setText(nombreDe(tipo) + " · " + lista.size() + " cerca · toca «Ir» para navegar");
         panel.setVisibility(View.VISIBLE);
-        int tope = Math.min(12, lista.size());
+        int tope = Math.min(15, lista.size());
         for (int i = 0; i < tope; i++) {
             final RutaEvApi.PuntoCercano punto = lista.get(i);
             LinearLayout fila = new LinearLayout(actividad);
