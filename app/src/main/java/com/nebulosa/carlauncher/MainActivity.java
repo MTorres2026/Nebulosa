@@ -1080,6 +1080,7 @@ public class MainActivity extends Activity {
             trasera = false;
         }
         carreteraAnimadaView.setModoTrasero(trasera);
+        carreteraAnimadaView.setFondo(Tema.fondo(this));
         carreteraAnimadaView.setVehiculoAnimado(iVehiculoAnimadoEfectivo, z);
         if (z) {
             str = trasera ? "Carroza trasera integrada en el camino al castillo (Drácula II)" : "Coche de caballos integrado en el fondo Drácula";
@@ -1828,6 +1829,7 @@ public class MainActivity extends Activity {
                     CarreteraAnimadaView carreteraAnimadaView = new CarreteraAnimadaView(this);
                     carreteraAnimadaView.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(220)));
                     carreteraAnimadaView.setColores(iColorAcento, this.claro);
+                    carreteraAnimadaView.setFondo(Tema.fondo(this));
                     carreteraAnimadaView.setVehiculoAnimado(Tema.vehiculoAnimadoEfectivo(this), false);
                     carreteraAnimadaView.setVelocidadKmh(this.velocidadActualKmh, Tema.usarMph(this));
                     carreteraAnimadaView.setAvisosCarretera(this.limiteViaKmh, this.distanciaRadarM);

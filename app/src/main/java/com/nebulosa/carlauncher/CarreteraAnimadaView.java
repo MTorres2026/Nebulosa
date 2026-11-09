@@ -28,6 +28,8 @@ public class CarreteraAnimadaView extends View {
     private final RectF destinoSprite;
     private float distanciaRadarM;
     private double distanciaVisual;
+    /** Fondo activo (índice de Tema.FONDOS), para colocar la carroza en cada pared. */
+    private int fondo;
     /* v123: curvatura de la ruta suavizada (-1 izquierda … +1 derecha). */
     private float curvaSuave;
     private float curvaObjetivo;
@@ -343,6 +345,13 @@ public class CarreteraAnimadaView extends View {
 
     /* Vista trasera de la carroza (Drácula II): sprite de espaldas centrado
        en el camino, sin galope lateral ni rayas de suelo. */
+    public void setFondo(int i) {
+        if (this.fondo != i) {
+            this.fondo = i;
+            invalidate();
+        }
+    }
+
     public void setModoTrasero(boolean z) {
         if (this.modoTrasero == z) {
             return;
@@ -471,6 +480,13 @@ public class CarreteraAnimadaView extends View {
             f3 = xSegunPantalla(0.50f, f4t);
             fMin2 = Math.min(0.62f * f4t, height * 0.66f * width2);
             f2 = 0.94f;
+        } else if (this.integradaDracula && this.fondo == 12) {
+            /* v124: pared nueva «Drácula III» (carretera al pie del castillo). La
+               carroza va en el centro, sobre el asfalto del primer plano. */
+            float f4 = width;
+            f3 = xSegunPantalla(0.50f, f4);
+            fMin2 = Math.min(0.86f * f4, height * 0.60f * width2);
+            f2 = 0.962f;
         } else if (this.integradaDracula) {
             float f4 = width;
             /* v105: la carroza va SOBRE el camino de piedras del fondo (que está

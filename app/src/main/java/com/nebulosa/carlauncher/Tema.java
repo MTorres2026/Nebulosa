@@ -96,8 +96,8 @@ public final class Tema {
     public static final String WIDGETS_DEFECTO = "reloj,viaje,rpm,temp,gps,musica,split,telegram";
     public static final int[] ACENTOS = {-13722650, -5796870, -13254034, -290244, -757066, -495247};
     public static final String[] NOMBRES_ACENTO = {"Azul", "Morado", "Verde", "Naranja", "Rosa", "Rojo"};
-    public static final int[][] FONDOS = {new int[]{-2697514, -6053486, -9803424, -6184808, -9803424}, new int[]{-6315115, -8091786, -10135737, -8159120, -10135737}, new int[]{-8959443, -9613250, -10664389, -9745609, -10664389}, new int[]{-13737062, -11967614, -12362632, -12689273, -12362632}, new int[]{-5141370, -7773109, -11321293, -8100521, -11321293}, new int[]{-6051657, -5988954, -5461836, -5856079, -5461836}, new int[]{-10192768, -12694194, -11443860, -11443608, -12694194}, new int[]{-12296850, -13021088, -14076095, -13153190, -14076095}, new int[]{-14933469, -13419973, -14737118, -14341590, -14737118}, new int[]{-15519666, -12231306, -11374713, -13020050, -11374713}, new int[]{-15315365, -12694196, -10718594, -12887455, -10718594}, new int[]{-14935012, -13816532, -12566464, -14211288, -12566464}};
-    public static final String[] NOMBRES_FONDO = {"Primavera", "Verano", "Otoño", "Invierno", "Desierto", "Ciudad", "Fjord", "Drácula", "Alien", "La cosa", "Vampiros", "Drácula II"};
+    public static final int[][] FONDOS = {new int[]{-2697514, -6053486, -9803424, -6184808, -9803424}, new int[]{-6315115, -8091786, -10135737, -8159120, -10135737}, new int[]{-8959443, -9613250, -10664389, -9745609, -10664389}, new int[]{-13737062, -11967614, -12362632, -12689273, -12362632}, new int[]{-5141370, -7773109, -11321293, -8100521, -11321293}, new int[]{-6051657, -5988954, -5461836, -5856079, -5461836}, new int[]{-10192768, -12694194, -11443860, -11443608, -12694194}, new int[]{-12296850, -13021088, -14076095, -13153190, -14076095}, new int[]{-14933469, -13419973, -14737118, -14341590, -14737118}, new int[]{-15519666, -12231306, -11374713, -13020050, -11374713}, new int[]{-15315365, -12694196, -10718594, -12887455, -10718594}, new int[]{-14935012, -13816532, -12566464, -14211288, -12566464}, new int[]{-14737117, -13419972, -12040144, -14276568, -12040144}};
+    public static final String[] NOMBRES_FONDO = {"Primavera", "Verano", "Otoño", "Invierno", "Desierto", "Ciudad", "Fjord", "Drácula", "Alien", "La cosa", "Vampiros", "Drácula II", "Drácula III"};
     public static final String[][] WIDGETS = {new String[]{"reloj", "Reloj y fecha"}, new String[]{"viaje", "Viaje y 0-100"}, new String[]{"rpm", "RPM del motor (OBD)"}, new String[]{"temp", "Temperatura (OBD)"}, new String[]{"voltaje", "Voltaje y motor (OBD)"}, new String[]{"gps", "GPS: altitud y posición"}, new String[]{"brujula", "Brújula"}, new String[]{"carretera", "Coche en movimiento"}, new String[]{"musica", "Controles de música"}, new String[]{"atajos", "Atajos rápidos"}, new String[]{"limite", "Límite de velocidad"}, new String[]{"split", "Pantalla dividida (accesos Split)"}, new String[]{"telegram", "Llamadas Telegram"}};
 
     public static boolean esClaroFondo(int i) {
@@ -107,7 +107,7 @@ public final class Tema {
     /* Drácula II (fondo 11): mismo carruaje integrado pero vista trasera
        sobre el camino al castillo (concepto aprobado, película de 1931). */
     public static boolean esDracula(int i) {
-        return i == 7 || i == 11;
+        return i == 7 || i == 11 || i == 12;
     }
 
     public static boolean esDraculaCamino(int i) {
@@ -257,6 +257,9 @@ public final class Tema {
         }
         if (i == 10) {
             return R.drawable.fondo_baile_vampiros_seal;
+        }
+        if (i == 12) {
+            return R.drawable.fondo_dracula_iii_carretera;
         }
         return i == 11 ? R.drawable.fondo_dracula_ii_camino_seal : R.drawable.fondo_primavera_seal;
     }

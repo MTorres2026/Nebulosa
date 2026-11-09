@@ -1,3 +1,22 @@
+# Lote v124 (versionCode 124) — PENDIENTE DE PROBAR
+
+## v124 · Pared nueva «Drácula III» con la carroza sobre el asfalto
+Idea del usuario: *«¿y si haces un fondo nuevo y solo mantienes el carro?»*.
+
+- Fondo nuevo `fondo_dracula_iii_carretera.jpg` (1600×900, 202 KB): castillo al
+  fondo, luna, puerta y puente, y **carretera de asfalto en el primer plano**.
+- Registrado como fondo **12**: `Tema.recursoFondo`, paleta en `Tema.FONDOS`,
+  nombre «Drácula III» en `NOMBRES_FONDO`, y `Tema.esDracula(12) = true`
+  (**no** `esDraculaCamino`, así que va la carroza de perfil, no la trasera).
+- `CarreteraAnimadaView.setFondo(int)` nuevo, llamado desde `MainActivity`:
+  con el fondo 12 la carroza se coloca en el centro (0,50 del ancho), con el
+  suelo al **96,2 %** del alto y tamaño **60 %** del alto de la vista, para que
+  las ruedas apoyen en el asfalto y no tape el castillo.
+- La carroza y su galope son **los mismos sprites** de siempre (no se toca nada).
+
+**Pendiente de gustos:** si se ve pequeña o grande con esta pared, es
+`height * 0.60f`; y si hay que subirla o bajarla, `f2 = 0.962f`.
+
 # Lote v123 (versionCode 123) — PENDIENTE DE PROBAR
 
 ## v123 · La carretera animada dibuja las curvas de la ruta

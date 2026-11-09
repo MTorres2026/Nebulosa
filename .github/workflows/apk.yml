@@ -14,8 +14,8 @@ permissions:
   contents: write
 
 env:
-  APK_NAME: Nebulosa-v123-curvas.apk
-  RELEASE_TAG: v123
+  APK_NAME: Nebulosa-v124-dracula-iii.apk
+  RELEASE_TAG: v124
 
 jobs:
   apk:
@@ -126,11 +126,11 @@ jobs:
         run: |
           gh release view "$RELEASE_TAG" >/dev/null 2>&1 || gh release create "$RELEASE_TAG" \
             --target "$GITHUB_SHA" \
-            --title "Nebulosa $RELEASE_TAG · 3.7.63-curvas" \
-            --notes "La carretera animada ya dibuja las curvas de verdad: la calzada se tuerce según lo que hace la ruta en los próximos 300 metros, a izquierda o a derecha, con el paisaje y los edificios en su sitio. Sin ruta, sigue recta como antes.
+            --title "Nebulosa $RELEASE_TAG · 3.7.64-dracula-iii" \
+            --notes "Pared nueva «Drácula III»: el castillo al fondo y una carretera de asfalto en el primer plano, con la carroza colocada encima del asfalto (no flotando). Se elige en Ajustes → Fondo, junto a Drácula y Drácula II.
 
-          versionCode 123 · versionName 3.7.63-curvas · minSdk 24 · target 34
-          Firma estable de Nebulosa: se instala encima de la v122 sin desinstalar."
+          versionCode 124 · versionName 3.7.64-dracula-iii · minSdk 24 · target 34
+          Firma estable de Nebulosa: se instala encima de la v123 sin desinstalar."
           gh release upload "$RELEASE_TAG" "out/${{ env.APK_NAME }}" --clobber
 
       # Además se publica como etiqueta git: así el APK se puede traer por git
@@ -141,6 +141,6 @@ jobs:
           git config user.email "ci@nebulosa.local"
           cp "out/${{ env.APK_NAME }}" "./$APK_NAME"
           git add -f "$APK_NAME"
-          git commit -qm "APK v123 (artefacto de compilacion)"
+          git commit -qm "APK v124 (artefacto de compilacion)"
           git tag -f "apk-$RELEASE_TAG"
           git push -f origin "refs/tags/apk-$RELEASE_TAG"
