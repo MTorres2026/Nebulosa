@@ -73,6 +73,21 @@ sprites encima. No usa ningún dato de la ruta, por eso siempre es recta.
    enseña las curvas reales, los edificios reales y la ruta azul inclinada. La
    carretera animada es un adorno; para conducir, el mapa es el que sirve.
 
-**Decisión pendiente:** el usuario aún no ha pedido hacerlo, solo saber si se
-puede. Cuando diga, empezar por la opción 1 y mantener el aspecto actual todo lo
-posible (mismo cochecito, mismos edificios, misma paleta).
+**DECIDIDO (2026-11-08): opción 1.** El usuario pide las curvas simuladas a
+partir de la ruta. La 2 y la 3 quedan descartadas como trabajo.
+
+### Cómo hacerlo (plan concreto)
+
+1. `NavegacionEscena3741` ya tiene la ruta y la posición: exponer un método que
+   devuelva los puntos de la ruta **entre los próximos 0 y 300 m**
+   (`puntosPorDelante(desdeM, hastaM)`), con su rumbo.
+2. Calcular `curva` = rumbo(300 m) − rumbo(ahora), normalizado a −180…180.
+   Suavizarlo (media de los últimos fotogramas) para que no tiemble.
+3. En `CarreteraAnimadaView.onDraw`: mover el **punto de fuga** en X con
+   `curva` (p. ej. `curva/180 * 0.35 * ancho`), dibujar los bordes de la calzada
+   como dos curvas (no dos rectas) hasta ese punto de fuga, y desplazar el
+   paisaje y los edificios de fondo en sentido contrario.
+4. Lo de siempre: mismo cochecito, misma paleta, mismos edificios; sin ruta
+   (o sin GPS) la calzada vuelve a ser recta y no se rompe nada.
+5. Probar a 90 km/h y en horizontal, y comprobar que no baja el rendimiento
+   (se dibuja cada 33 ms).
