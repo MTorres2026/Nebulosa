@@ -124,3 +124,49 @@ la de Drácula II (`modoTrasero`), que el usuario no ha pedido cambiar.
 **Cómo comprobarlo:** con el fondo Drácula 7 en horizontal, la carroza debe
 apoyar sobre el camino del fondo y no flotar. Si el usuario vuelve a decir
 «un poco más», es solo ese número.
+
+### 3-bis. Alternativa propuesta por el usuario: mover el FONDO, no el carro
+
+> «Otra solución es cambiar el fondo para adaptarlo a la posición actual del carro.»
+
+**Vale, y es más limpio de lo que parece**, porque el fondo ya se dibuja con
+recorte de sobra. En `FondoNebulosaView.onDraw`, la pared normal (`this.foto`):
+
+```java
+float fMax2 = Math.max(ancho / foto.ancho, alto / foto.alto);   // cubrir
+float alto3 = foto.alto * fMax2;                                 // ≥ alto
+float f8 = (alto - alto3) / 2.0f;                                // centrada en vertical
+destinoFoto.set(f7, f8, ancho3 + f7, alto3 + f8);
+```
+
+Es decir: la foto se escala hasta **cubrir** y se centra; normalmente **sobra
+alto por arriba y por abajo**, y ese sobrante (`(alto3 - alto) / 2` por cada
+lado) es margen gratis para desplazarla sin que aparezcan huecos.
+
+**Cómo hacerlo (si se elige esta vía).** No bajar el carro, sino **subir el fondo**
+≈ 56 dp:
+
+```java
+float f8 = ((alto - alto3) / 2.0f) + desplazamientoFondo;   // desplazamientoFondo < 0 sube
+```
+
+con `desplazamientoFondo` **acotado** a `±((alto3 - alto) / 2)` para no dejar
+ver el hueco. Si el sobrante es pequeño (foto con la misma proporción que la
+pantalla), hay que **escalar un poco más** (×1.06–1.10) y así siempre hay
+margen: `fMax2 * 1.08f`.
+
+**Ojo con la pared de carretera** (`modoCarretera`, `fotoCarretera`): esa está
+anclada **abajo** (`f4 = alto - alto2`), sin margen inferior, así que ahí hay que
+escalar antes de desplazar, o no se puede.
+
+**Comparación:**
+- **A (bajar el carro, 56 dp):** un número, cero riesgo de huecos. Puede recortar
+  las ruedas si ya está al borde.
+- **B (subir el fondo):** mueve también el castillo y el cielo (a veces mejor,
+  porque el camino es lo que está mal colocado), pero hay que vigilar el recorte
+  y el escalado.
+- Las dos juntas no: se sumarían.
+
+**Decisión:** el usuario solo lo ha propuesto como alternativa; no ha elegido.
+Si dice «hazlo así», hacer B con `desplazamientoFondo` acotado + escala 1.08 solo
+si falta margen.
