@@ -91,3 +91,36 @@ partir de la ruta. La 2 y la 3 quedan descartadas como trabajo.
    (o sin GPS) la calzada vuelve a ser recta y no se rompe nada.
 5. Probar a 90 km/h y en horizontal, y comprobar que no baja el rendimiento
    (se dibuja cada 33 ms).
+
+## 3. Bajar la carroza de Drácula de la primera pared (anotado 2026-11-08, v123)
+
+> «El carro de Drácula de la primera wall, hay que bajarla casi 1 centímetro.»
+
+**Dónde está.** `CarreteraAnimadaView.onDraw`, rama `integradaDracula` sin
+`modoTrasero` (fondo Drácula **7**; el 11 es Drácula II y va aparte):
+
+```java
+f3 = xSegunPantalla(0.46f, f4);
+fMin2 = Math.min(0.93f * f4, height * 0.82f * width2);
+f2 = 0.995f;                 // línea del suelo (fracción del alto)
+...
+float f10 = (f2 * f9) - f8;  // f9 = alto, f8 = traqueteo del carro
+```
+
+**Qué hacer.** Bajar la carroza ≈ **1 cm** de pantalla. En Android 1 cm ≈ **63 dp**,
+y «casi 1 cm» ≈ **55–60 dp**. Añadir una constante `DESCENSO_CARROZA_DP = 56f`
+y aplicarla **solo** a esa rama:
+
+```java
+float f10 = (f2 * f9) - f8 + (this.integradaDracula && !this.modoTrasero
+        ? dp(DESCENSO_CARROZA_DP) : 0.0f);
+```
+
+**Ojo:** `f2 = 0.995f` ya está casi al borde inferior; si con 56 dp se cortan las
+ruedas o el sprite sale por abajo, bajar el valor (40, 30…) hasta que apoye
+sobre el camino de piedras sin recortarse. **No tocar** la rama no-Drácula (BYD) ni
+la de Drácula II (`modoTrasero`), que el usuario no ha pedido cambiar.
+
+**Cómo comprobarlo:** con el fondo Drácula 7 en horizontal, la carroza debe
+apoyar sobre el camino del fondo y no flotar. Si el usuario vuelve a decir
+«un poco más», es solo ese número.
