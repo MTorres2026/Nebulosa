@@ -44,3 +44,35 @@ Un botón flotante «⌂ Inicio» que se añada a la raíz de cada `Activity` y 
 llame siempre al mismo método de limpieza. Comprobar también las pantallas
 estrechas (no tapar controles ni el velocímetro) y que en horizontal quede
 donde no estorbe.
+
+## 2. Curvas de verdad en la animación de la carretera (preguntado 2026-11-08, v122)
+
+> «En la animación 3D que tenemos de los coches y los edificios… en vez de que
+> sea la carretera recta, si hay una curva que se reproduzca la curva; si es a
+> la derecha, que haya una curva de verdad dibujada… manteniendo los edificios
+> al lado.»
+
+**Se puede.** La animación es `CarreteraAnimadaView` (882 líneas, dibujada a
+mano con `onDraw`/`Path`): hoy pinta una calzada recta con perspectiva falsa y
+sprites encima. No usa ningún dato de la ruta, por eso siempre es recta.
+
+### Tres caminos, de menos a más
+
+1. **Curvatura simulada desde la ruta (recomendado, lo más barato).**
+   Coger el trozo de ruta que hay por delante (150–300 m) de `NavegacionEscena3741`,
+   calcular el **cambio de rumbo** acumulado (`Location.bearingTo` entre puntos) y
+   usarlo para: desplazar el punto de fuga a izquierda/derecha, dibujar la
+   calzada como una franja que se tuerce, y mover el paisaje y los edificios en
+   sentido contrario. Resultado: se ve la curva a derecha o izquierda de verdad,
+   sin motor 3D. Riesgo: hay que rehacer el dibujo de la calzada, que es lo que
+   da el aspecto actual.
+2. **Geometría real en perspectiva.** Proyectar la polilínea real (lat/lon) con
+   una cámara, con ancho de calzada y edificios sacados de las huellas de OSM.
+   Es escribir un motor 3D pequeño: semanas, y es justo lo que ya hace MapLibre.
+3. **Usar el mapa 3D que ya tenemos.** El GPS a pantalla completa (MapLibre) ya
+   enseña las curvas reales, los edificios reales y la ruta azul inclinada. La
+   carretera animada es un adorno; para conducir, el mapa es el que sirve.
+
+**Decisión pendiente:** el usuario aún no ha pedido hacerlo, solo saber si se
+puede. Cuando diga, empezar por la opción 1 y mantener el aspecto actual todo lo
+posible (mismo cochecito, mismos edificios, misma paleta).
