@@ -72,30 +72,84 @@ public final class RutaEvApi {
         if (!Double.isFinite(lat) || !Double.isFinite(lon) || lat < -90.0d || lat > 90.0d) {
             return salida;
         }
-        int radio = Math.max(200, Math.min(6000, radioM));
-        /* v120: Overpass PRIMERO (consulta geométrica: encuentra todo lo que hay
-           en el radio, tenga nombre o no) y Photon solo de respaldo. Photon es un
-           buscador de sitios con nombre y se saltaba cargadores sin nombre como
-           los del parking de un supermercado, que es justo lo que faltaba. */
-        Exception ultimoFallo = null;
+        final int radio = Math.max(200, Math.min(6000, radioM));
+        /* v121: se pregunta a la vez a los tres servidores de Overpass y a Photon,
+           y se recoge lo que llegue en 12 s. Antes iban en fila con 30 s cada uno y
+           el panel se quedaba en «Buscando…» minuto y medio. */
+        java.util.concurrent.ExecutorService pool =
+                java.util.concurrent.Executors.newFixedThreadPool(4);
+        java.util.List<java.util.concurrent.Future<List<PuntoCercano>>> trabajos =
+                new ArrayList<java.util.concurrent.Future<List<PuntoCercano>>>();
+        final boolean conPhoton = !"senal".equals(tipo);
         try {
-            salida = cercanosOverpass(lat, lon, tipo, radio);
-        } catch (Exception e) {
-            ultimoFallo = e;
-        }
-        if (salida.isEmpty() && !"senal".equals(tipo)) {
-            try {
-                salida = cercanosPhoton(lat, lon, tipo, radio);
-                ultimoFallo = null;
-            } catch (Exception e) {
-                ultimoFallo = e;
+            for (final String servidor : SERVIDORES_OVERPASS) {
+                trabajos.add(pool.submit(new java.util.concurrent.Callable<List<PuntoCercano>>() {
+                    @Override
+                    public List<PuntoCercano> call() {
+                        return cercanosOverpass(lat, lon, tipo, radio, servidor);
+                    }
+                }));
             }
+            if (conPhoton) {
+                trabajos.add(pool.submit(new java.util.concurrent.Callable<List<PuntoCercano>>() {
+                    @Override
+                    public List<PuntoCercano> call() {
+                        return cercanosPhoton(lat, lon, tipo, radio);
+                    }
+                }));
+            }
+            long limite = System.currentTimeMillis() + 12000L;
+            boolean hayOverpass = false;
+            String ultimoError = null;
+            for (java.util.concurrent.Future<List<PuntoCercano>> trabajo : trabajos) {
+                if (hayOverpass) {
+                    trabajo.cancel(true);
+                    continue;
+                }
+                long quedan = limite - System.currentTimeMillis();
+                if (quedan <= 0L) {
+                    trabajo.cancel(true);
+                    continue;
+                }
+                try {
+                    List<PuntoCercano> parcial = trabajo.get(quedan, java.util.concurrent.TimeUnit.MILLISECONDS);
+                    if (parcial != null && !parcial.isEmpty()) {
+                        boolean esPhoton = trabajo == trabajos.get(trabajos.size() - 1) && conPhoton;
+                        if (!esPhoton) {
+                            /* Overpass trae todo lo que hay: con eso basta. */
+                            hayOverpass = true;
+                        }
+                        salida.addAll(parcial);
+                    }
+                } catch (Exception e) {
+                    ultimoError = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+                }
+            }
+            if (salida.isEmpty() && ultimoError != null) {
+                throw new Exception(ultimoError);
+            }
+        } finally {
+            pool.shutdownNow();
         }
-        if (salida.isEmpty() && ultimoFallo != null) {
-            throw ultimoFallo;
-        }
+        sinDuplicados(salida);
         ordenarCercanos(salida);
         return salida;
+    }
+
+    /* El mismo cargador puede llegar de Overpass y de Photon: se queda uno. */
+    private static void sinDuplicados(List<PuntoCercano> lista) {
+        java.util.LinkedHashMap<String, PuntoCercano> unicos =
+                new java.util.LinkedHashMap<String, PuntoCercano>();
+        for (PuntoCercano punto : lista) {
+            String clave = Math.round(punto.lat * 10000.0d) + ":" + Math.round(punto.lon * 10000.0d);
+            PuntoCercano previo = unicos.get(clave);
+            if (previo == null || (previo.detalle == null || previo.detalle.length() == 0)
+                    && punto.detalle != null && punto.detalle.length() > 0) {
+                unicos.put(clave, punto);
+            }
+        }
+        lista.clear();
+        lista.addAll(unicos.values());
     }
 
     /* v115: «¿dónde estoy?». Dirección legible del punto exacto del GPS.
@@ -305,7 +359,7 @@ public final class RutaEvApi {
         }
     }
 
-    private static List<PuntoCercano> cercanosOverpass(double lat, double lon, String tipo, int radio) throws Exception {
+    private static List<PuntoCercano> cercanosOverpass(double lat, double lon, String tipo, int radio, String servidor) throws Exception {
         List<PuntoCercano> salida = new ArrayList<PuntoCercano>();
         String filtro;
         if ("cargador".equals(tipo)) {
@@ -337,21 +391,7 @@ public final class RutaEvApi {
                     .append(num(lat)).append(',').append(num(lon)).append(");");
         }
         consulta = consulta + cuerpo + ");out center tags;";
-        JSONArray elementos = null;
-        Exception ultimo = null;
-        for (String servidor : SERVIDORES_OVERPASS) {
-            try {
-                elementos = getJson(servidor + "?data=" + enc(consulta), 30000).optJSONArray("elements");
-                if (elementos != null) {
-                    break;
-                }
-            } catch (Exception e) {
-                ultimo = e;
-            }
-        }
-        if (elementos == null && ultimo != null) {
-            throw ultimo;
-        }
+        JSONArray elementos = getJson(servidor + "?data=" + enc(consulta), 11000).optJSONArray("elements");
         if (elementos == null) {
             return salida;
         }

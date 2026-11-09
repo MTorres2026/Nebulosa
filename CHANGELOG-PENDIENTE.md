@@ -1,3 +1,18 @@
+# Lote v121 (versionCode 121) — PENDIENTE DE PROBAR
+
+## v121 · «Buscando…» eterno en cargadores
+Con la captura del usuario: el panel se quedaba en «Buscando…» sin lista.
+
+- **Causa**: la v120 probaba los tres servidores de Overpass **en fila**, con 30 s de
+  espera cada uno (hasta 90 s) y Photon detrás. El panel solo decía «Buscando…».
+- **Arreglo**: `buscarCercanos` lanza **en paralelo** los tres Overpass y Photon, con
+  **tope total de 12 s**, y se queda con lo que llegue. En cuanto un Overpass
+  responde con resultados se cancelan los demás (Overpass es el completo).
+- **Sin duplicados**: `sinDuplicados()` une por coordenadas redondeadas a 4
+  decimales, porque el mismo cargador puede venir de Overpass y de Photon.
+- Si no hay nada: «Cargadores: ninguno a menos de 5 km en OpenStreetMap».
+- Timeout por servidor 30 → **11 s**.
+
 # Lote v120 (versionCode 120) — PENDIENTE DE PROBAR
 
 ## v120 · Cargadores cercanos: aparecen los del parking

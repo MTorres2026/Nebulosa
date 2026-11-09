@@ -716,7 +716,9 @@ final class AyudasConduccion {
     private void pintarLista(final String tipo, List<RutaEvApi.PuntoCercano> lista) {
         panelLista.removeAllViews();
         if (lista.isEmpty()) {
-            panelTitulo.setText(nombreDe(tipo) + ": no hay ninguno cerca");
+            panelTitulo.setText(nombreDe(tipo) + ": ninguno a menos de "
+                    + (radioDe(tipo) >= 1000 ? (radioDe(tipo) / 1000) + " km" : radioDe(tipo) + " m")
+                    + " en OpenStreetMap");
             panel.setVisibility(View.VISIBLE);
             return;
         }
