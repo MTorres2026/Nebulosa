@@ -396,6 +396,22 @@ public class MainActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        /* v125: el botón «Inicio» pide volver sin dejar ruta ni voz en marcha. */
+        if (intent != null && intent.getBooleanExtra(InicioGlobal.EXTRA, false)) {
+            intent.removeExtra(InicioGlobal.EXTRA);
+            try {
+                if (this.navegacionEscena3741 != null) {
+                    this.navegacionEscena3741.cancelarDestino();
+                }
+            } catch (Throwable ignorado) {
+                // sin escena no hay nada que parar
+            }
+            try {
+                cambiarPagina(0);
+            } catch (Throwable ignorado) {
+                // nada
+            }
+        }
     }
 
     public void salirConduccion3718() {

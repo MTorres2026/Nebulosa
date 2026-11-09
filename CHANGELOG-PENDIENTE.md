@@ -1,3 +1,25 @@
+# Lote v125 (versionCode 125) — PENDIENTE DE PROBAR
+
+## v125 · Pared «Drácula III» en espejo
+- `fondo_dracula_iii_carretera.jpg` volteado en horizontal: **el castillo queda a
+  la derecha** y libre el lado del velocímetro.
+- La carroza se pinta **en espejo** (`canvas.scale(-1,1,…)`) solo con el fondo 12,
+  así mira hacia el castillo, y se coloca al **44 %** del ancho.
+
+## v125 · Botón «Inicio» (⌂) en todas las pantallas
+Pedido: *«cualquier pantalla de Nebulosa tenga un botón de regresar al inicio
+limpiamente, sin malabarismos»*.
+- Clase nueva `InicioGlobal` (implements `Application.ActivityLifecycleCallbacks`),
+  instalada una sola vez desde `CrashApp3721.onCreate`.
+- En `onActivityResumed` añade un botón redondo **⌂ 46 dp** arriba a la derecha al
+  `decorView` de cada pantalla, **menos MainActivity** (el inicio) y la pantalla
+  de error. Se identifica por tag, así no se duplica al volver a la pantalla.
+- Un toque: `MainActivity` con `CLEAR_TOP|SINGLE_TOP` + extra `volver_inicio`, y
+  `finish()` de la pantalla actual.
+- `MainActivity.onNewIntent` con ese extra: `navegacionEscena3741.cancelarDestino()`
+  (borra la ruta y para la voz), `cambiarPagina(0)` y se limpia el extra.
+  **No** se usa `apagarGps()`, que además deja el GPS apagado para siempre.
+
 # Lote v124 (versionCode 124) — PENDIENTE DE PROBAR
 
 ## v124 · Pared nueva «Drácula III» con la carroza sobre el asfalto

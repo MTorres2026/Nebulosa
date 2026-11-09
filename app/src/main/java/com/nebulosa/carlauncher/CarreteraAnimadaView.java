@@ -484,7 +484,7 @@ public class CarreteraAnimadaView extends View {
             /* v124: pared nueva «Drácula III» (carretera al pie del castillo). La
                carroza va en el centro, sobre el asfalto del primer plano. */
             float f4 = width;
-            f3 = xSegunPantalla(0.50f, f4);
+            f3 = xSegunPantalla(0.44f, f4);
             fMin2 = Math.min(0.86f * f4, height * 0.60f * width2);
             f2 = 0.962f;
         } else if (this.integradaDracula) {
@@ -714,7 +714,17 @@ public class CarreteraAnimadaView extends View {
         this.pintor.setColor(-1);
         this.pintor.setAlpha(255);
         this.pintor.setFilterBitmap(true);
+        /* v125: en la pared «Drácula III» (espejo, castillo a la derecha) la
+           carroza mira a la derecha, como si fuera hacia el castillo. */
+        boolean espejo = this.fondo == 12 && this.integradaDracula;
+        if (espejo) {
+            canvas.save();
+            canvas.scale(-1.0f, 1.0f, f, f2 + (f4 * 0.5f));
+        }
         canvas.drawBitmap(this.spriteCoche, this.rectSprite, this.destinoSprite, this.pintor);
+        if (espejo) {
+            canvas.restore();
+        }
         if (this.vehiculoAnimado == 0) {
             float f6 = f2 + (f4 * 0.402f);
             float f7 = f3 * 0.055f;
