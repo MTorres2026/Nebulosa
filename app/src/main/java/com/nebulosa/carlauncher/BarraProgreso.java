@@ -18,7 +18,7 @@ final class BarraProgreso extends View {
     private int colorRelleno = 0xFF4FC3F7;
 
     BarraProgreso(Context contexto) {
-        super(context);
+        super(contexto);
     }
 
     void fraccion(float nueva) {
