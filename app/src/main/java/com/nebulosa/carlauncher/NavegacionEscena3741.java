@@ -58,6 +58,8 @@ public class NavegacionEscena3741 {
     private boolean buscando;
     private final RectF chipCasa;
     private final RectF chipRecientes;
+    /* v128: acceso rápido a cargadores cerca del coche. */
+    private final RectF chipCargadores;
     private final RectF chipTrabajo;
     private final RectF compactoR;
     private final Context ctx;
@@ -118,6 +120,7 @@ public class NavegacionEscena3741 {
         this.chipCasa = new RectF();
         this.chipTrabajo = new RectF();
         this.chipRecientes = new RectF();
+        this.chipCargadores = new RectF();
         this.senalR = new RectF();
         this.repetirR = new RectF();
         this.powerR = new RectF();
@@ -621,6 +624,10 @@ public class NavegacionEscena3741 {
                 abrirFavorito("trabajo");
                 return true;
             }
+            if (this.chipCargadores.contains(f, f2)) {
+                abrirCargadores();
+                return true;
+            }
             if (this.chipRecientes.contains(f, f2)) {
                 buscarDestino();
                 return true;
@@ -632,6 +639,98 @@ public class NavegacionEscena3741 {
             return true;
         }
         return false;
+    }
+
+    /* v128: «Cargadores» del panel de inicio. Busca los que hay a menos de 5 km
+       (OpenStreetMap) y los ofrece para poner ruta. No depende de que tengan
+       nombre: los del parking de un supermercado también salen. */
+    private void abrirCargadores() {
+        Location aqui = null;
+        try {
+            if (this.gps != null) {
+                aqui = this.gps.ultima();
+            }
+        } catch (Throwable ignorado) {
+            aqui = null;
+        }
+        if (aqui == null) {
+            toast("Todavía no sé dónde estás: espera a que el GPS coja señal");
+            return;
+        }
+        final double lat = aqui.getLatitude();
+        final double lon = aqui.getLongitude();
+        toast("Buscando cargadores a menos de 5 km…");
+        this.io.execute(new Runnable() {
+            @Override
+            public void run() {
+                List<RutaEvApi.PuntoCercano> lista = null;
+                String fallo = null;
+                try {
+                    lista = RutaEvApi.buscarCercanos(lat, lon, "cargador", 5000);
+                } catch (Exception e) {
+                    fallo = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+                }
+                final List<RutaEvApi.PuntoCercano> resultado = lista;
+                final String error = fallo;
+                NavegacionEscena3741.this.handler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        mostrarCargadores(resultado, error);
+                    }
+                });
+            }
+        });
+    }
+
+    private static String nombreCargador(RutaEvApi.PuntoCercano punto) {
+        if (punto.nombre != null && punto.nombre.trim().length() > 0) {
+            return punto.nombre.trim();
+        }
+        return "Cargador";
+    }
+
+    private static String distanciaTexto(float metros) {
+        if (metros < 0.0f) {
+            return "";
+        }
+        if (metros < 1000.0f) {
+            return Math.round(metros) + " m";
+        }
+        return String.format(Locale.US, "%.1f km", metros / 1000.0f);
+    }
+
+    private void mostrarCargadores(final List<RutaEvApi.PuntoCercano> lista, String fallo) {
+        if (lista == null || lista.isEmpty()) {
+            toast(fallo != null
+                    ? "No he podido consultar el mapa (" + fallo + ")"
+                    : "Ningún cargador a menos de 5 km en OpenStreetMap");
+            return;
+        }
+        int tope = Math.min(8, lista.size());
+        CharSequence[] opciones = new CharSequence[tope];
+        for (int i = 0; i < tope; i++) {
+            RutaEvApi.PuntoCercano punto = lista.get(i);
+            String detalle = punto.detalle == null || punto.detalle.trim().length() == 0
+                    ? "" : " · " + punto.detalle.trim();
+            opciones[i] = "⚡ " + nombreCargador(punto) + " · "
+                    + distanciaTexto(punto.distanciaM) + detalle;
+        }
+        try {
+            new AlertDialog.Builder(this.ui)
+                    .setTitle("Cargadores cerca")
+                    .setItems(opciones, new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface dialogo, int i) {
+                            RutaEvApi.PuntoCercano punto = lista.get(i);
+                            seleccionar(DestinosNavegacion3742.lugar(
+                                    punto.lat, punto.lon, nombreCargador(punto), "Cargador"));
+                        }
+                    })
+                    .setNegativeButton("Cerrar", (DialogInterface.OnClickListener) null)
+                    .show();
+        } catch (Throwable ignorado) {
+            // sin pantalla donde enseñarlo
+        }
     }
 
     private void abrirFavorito(String str) {
@@ -686,6 +785,7 @@ public class NavegacionEscena3741 {
             this.chipCasa.setEmpty();
             this.chipTrabajo.setEmpty();
             this.chipRecientes.setEmpty();
+        this.chipCargadores.setEmpty();
             float f7 = this.panel.top + (44.0f * fDp);
             float f8 = fDp * 40.0f;
             if (!this.modoManiobraGrande || this.gps.ruta().isEmpty() || this.gps.llegado()) {
@@ -946,10 +1046,18 @@ public class NavegacionEscena3741 {
         RutaEvApi.Lugar lugarFavorito = this.destinos.favorito("casa");
         RutaEvApi.Lugar lugarFavorito2 = this.destinos.favorito("trabajo");
         float fChip = chip(canvas, chip(canvas, f4, f2, f3, this.chipCasa, 0, lugarFavorito != null ? "Casa" : "+ Casa", lugarFavorito != null) + f5, f2, f3, this.chipTrabajo, 1, lugarFavorito2 != null ? "Trabajo" : "+ Trabajo", lugarFavorito2 != null) + f5;
+        /* v128: «Cargadores» va antes que «Recientes»; si no cabe, se cae
+           Recientes (a Cargadores se llega igual desde las ayudas). */
+        if ((96.0f * f) + fChip < this.panel.right - (12.0f * f)) {
+            fChip = chip(canvas, fChip, f2, f3, this.chipCargadores, 3, "Cargadores", false) + f5;
+        } else {
+            this.chipCargadores.setEmpty();
+        }
         if ((90.0f * f) + fChip < this.panel.right - (12.0f * f)) {
             chip(canvas, fChip, f2, f3, this.chipRecientes, 2, "Recientes", false);
         } else {
             this.chipRecientes.setEmpty();
+        this.chipCargadores.setEmpty();
         }
     }
 
@@ -972,6 +1080,8 @@ public class NavegacionEscena3741 {
             casaIcon(canvas, f5, f6, fDp * 7.0f, i2);
         } else if (i == 1) {
             maletinIcon(canvas, f5, f6, fDp * 7.0f, i2);
+        } else if (i == 3) {
+            rayoIcon(canvas, f5, f6, fDp * 7.0f, i2);
         } else {
             relojIcon(canvas, f5, f6, fDp * 7.0f, i2);
         }
@@ -979,6 +1089,21 @@ public class NavegacionEscena3741 {
         this.t.setColor(z ? -1906448 : -4799791);
         canvas.drawText(str, f + (fDp * 26.0f), f6 + (this.t.getTextSize() * 0.35f), this.t);
         return rectF.right;
+    }
+
+    /* v128: rayo del chip «Cargadores». */
+    private void rayoIcon(Canvas canvas, float f, float f2, float f3, int i) {
+        this.p.setColor(i);
+        this.p.setStyle(Paint.Style.FILL);
+        this.icono.reset();
+        this.icono.moveTo(f + (0.25f * f3), f2 - f3);
+        this.icono.lineTo(f - (0.55f * f3), f2 + (0.1f * f3));
+        this.icono.lineTo(f - (0.05f * f3), f2 + (0.1f * f3));
+        this.icono.lineTo(f - (0.3f * f3), f2 + f3);
+        this.icono.lineTo(f + (0.55f * f3), f2 - (0.15f * f3));
+        this.icono.lineTo(f + (0.05f * f3), f2 - (0.15f * f3));
+        this.icono.close();
+        canvas.drawPath(this.icono, this.p);
     }
 
     private void casaIcon(Canvas canvas, float f, float f2, float f3, int i) {
@@ -1284,6 +1409,7 @@ public class NavegacionEscena3741 {
         this.chipCasa.setEmpty();
         this.chipTrabajo.setEmpty();
         this.chipRecientes.setEmpty();
+        this.chipCargadores.setEmpty();
         float f3 = 14.0f * fDp;
         this.offR.set(f3, f3, (212.0f * fDp) + f3, (48.0f * fDp) + f3);
         glass(canvas, this.offR, 16.0f * fDp);
@@ -1454,6 +1580,11 @@ public class NavegacionEscena3741 {
         LinearLayout.LayoutParams layoutParams6 = new LinearLayout.LayoutParams(0, -2, 1.0f);
         layoutParams6.leftMargin = i2;
         linearLayout4.addView(buttonQuickButton2, layoutParams6);
+        Button buttonCargadores = quickButton("Cargadores", false);
+        LinearLayout.LayoutParams layoutParamsCarga = new LinearLayout.LayoutParams(0, -2, 1.0f);
+        layoutParamsCarga.leftMargin = i2;
+        linearLayout4.addView(buttonCargadores, layoutParamsCarga);
+        layoutParams5.topMargin = i5;
         linearLayout.addView(linearLayout4, layoutParams5);
         buttonQuickButton.setOnClickListener(new View.OnClickListener() { // from class: com.nebulosa.carlauncher.NavegacionEscena3741$$ExternalSyntheticLambda11
             @Override // android.view.View.OnClickListener
@@ -1465,6 +1596,12 @@ public class NavegacionEscena3741 {
             @Override // android.view.View.OnClickListener
             public final void onClick(View view) {
                 NavegacionEscena3741.this.m9x2da35c65(lugarFavorito2, view);
+            }
+        });
+        buttonCargadores.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                NavegacionEscena3741.this.abrirCargadores();
             }
         });
         ScrollView scrollView = new ScrollView(this.ui);
