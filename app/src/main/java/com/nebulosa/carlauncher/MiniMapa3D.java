@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.graphics.RectF;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -24,6 +25,8 @@ final class MiniMapa3D {
     private boolean iniciado;
     private boolean visible;
     private final RectF sitio = new RectF(Float.NaN, Float.NaN, Float.NaN, Float.NaN);
+    private final long arranque = SystemClock.elapsedRealtime();
+    private boolean abandonado;
 
     MiniMapa3D(Activity actividad) {
         this.actividad = actividad;
@@ -54,7 +57,7 @@ final class MiniMapa3D {
 
     /** Coloca y dimensiona la caja donde la escena dibuja el mapa. */
     void colocar(RectF rect) {
-        if (rect == null || rect.width() < dp(40.0f) || rect.height() < dp(30.0f)) {
+        if (this.abandonado || rect == null || rect.width() < dp(40.0f) || rect.height() < dp(30.0f)) {
             visible(false);
             return;
         }
@@ -79,7 +82,7 @@ final class MiniMapa3D {
     }
 
     void visible(boolean ver) {
-        if (this.visible == ver) {
+        if (this.abandonado || this.visible == ver) {
             return;
         }
         this.visible = ver;
@@ -99,9 +102,45 @@ final class MiniMapa3D {
         return this.visible;
     }
 
+    /** ¿Está el mapa en condiciones de enseñarse? (estilo cargado y posición).
+     *  Si en 12 s no lo ha conseguido, se rinde y se libera: el panel se queda
+     *  con el mapa de siempre en vez de un hueco negro. */
+    boolean listo() {
+        if (this.abandonado) {
+            return false;
+        }
+        try {
+            if (this.mapa.conPosicion()) {
+                return true;
+            }
+        } catch (Throwable ignorado) {
+            // sigue intentándolo
+        }
+        if (SystemClock.elapsedRealtime() - this.arranque > 12000L) {
+            rendirse();
+        }
+        return false;
+    }
+
+    private void rendirse() {
+        if (this.abandonado) {
+            return;
+        }
+        this.abandonado = true;
+        this.visible = false;
+        try {
+            this.caja.setVisibility(View.GONE);
+        } catch (Throwable ignorado) {
+        }
+        try {
+            this.mapa.destruir();
+        } catch (Throwable ignorado) {
+        }
+    }
+
     /** Le pasa la posición y la ruta, como al mapa grande. */
     void actualizar(GpsConduccion3718 gps) {
-        if (!this.visible || gps == null) {
+        if (gps == null) {
             return;
         }
         try {

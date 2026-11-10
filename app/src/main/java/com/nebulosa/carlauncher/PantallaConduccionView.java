@@ -423,18 +423,22 @@ public class PantallaConduccionView extends View {
             if (this.mapa3d == null) {
                 return;
             }
-            boolean ver = isShown() && getVisibility() == 0 && this.navegacion != null;
+            /* v141: primero se le da la posición; solo se enseña cuando el mapa
+               tiene estilo y destino. Si no, el panel sigue con el mapa de
+               siempre en vez de quedarse en negro. */
+            long ahora = SystemClock.uptimeMillis();
+            if (ahora - this.ultimoMapa3d >= 700) {
+                this.ultimoMapa3d = ahora;
+                this.mapa3d.actualizar(this.gps);
+            }
+            boolean ver = isShown() && getVisibility() == 0 && this.navegacion != null
+                    && this.mapa3d.listo();
             this.mapa3d.visible(ver);
             this.navegacion.mapaExternoActivo = ver;
             if (!ver) {
                 return;
             }
             this.mapa3d.colocar(this.navegacion.rectMapaVisible);
-            long ahora = SystemClock.uptimeMillis();
-            if (ahora - this.ultimoMapa3d >= 700) {
-                this.ultimoMapa3d = ahora;
-                this.mapa3d.actualizar(this.gps);
-            }
         } catch (Throwable ignorado) {
             // sin mapa 3D, el panel se queda como estaba
         }

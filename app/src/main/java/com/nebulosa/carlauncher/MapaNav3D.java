@@ -631,6 +631,12 @@ final class MapaNav3D {
         return listo;
     }
 
+    /* v141: ¿hay estilo cargado y una posición conocida? Sin esto, el mapa se
+       quedaría en negro (cámara sin destino), que es lo que pasó en la demo. */
+    boolean conPosicion() {
+        return this.listo && !Double.isNaN(this.lat) && !Double.isNaN(this.lon);
+    }
+
     /* v111: pinta (o borra, con cadena vacía) las chinchetas de un tipo. */
     void ponerPuntos(String tipo, String geoJson) {
         if (tipo == null || tipo.length() == 0) {

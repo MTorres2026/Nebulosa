@@ -1,3 +1,18 @@
+# Lote v141 (versionCode 141) — PENDIENTE DE PROBAR
+
+## v141 · El panel ya no se queda en negro
+Reportado con captura: el hueco del mapa salía como rectángulo oscuro vacío.
+
+- `MapaNav3D.conPosicion()`: estilo cargado **y** posición conocida.
+- `MiniMapa3D.listo()`: solo entonces se enseña; y **si en 12 s no llega**
+  (sin red, sin GL para un segundo mapa, demo sin GPS) se rinde, oculta la caja y
+  destruye el MapView → el panel vuelve al mapa dibujado a mano.
+- `PantallaConduccionView`: ahora **primero alimenta** (ruta + posición) y
+  **después** hace visible; antes se hacía visible con la cámara sin destino, que
+  es lo que pintaba el rectángulo vacío.
+- `mapaExternoActivo` solo es `true` cuando el 3D se ve de verdad, así que el mapa
+  de teselas sigue dibujándose mientras tanto.
+
 # Lote v140 (versionCode 140) — PENDIENTE DE PROBAR
 
 ## v140 · Mapa 3D en el panel y flechas que avanzan (opción A)
