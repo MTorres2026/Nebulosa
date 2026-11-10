@@ -1,3 +1,33 @@
+# Lote v128 (versionCode 128) — PENDIENTE DE PROBAR
+
+## v128 · Velocímetro nuevo, estilo cuadro del coche
+Pedido: *«muy saturado, muchas rayas, los colores no combinan… me gustaría como el
+velocímetro que trae el coche, con el texto dentro en curva»*.
+
+`GaugeView.onDraw` reescrito:
+- **Un solo arco de 240°** (de 150° a 390°) con grosor `max(3 dp, 4,5 % del lado)`.
+  Fuera las 10 marcas, la escala, el arco ECO y el arco rojo de zona.
+- **Número grande dentro** del arco (40 % del lado), unidad pequeña debajo.
+- **La etiqueta «Velocidad» ya no se dibuja** (era redundante); si la etiqueta es
+  otra cosa, sale en una sola palabra debajo del número, del color del estado.
+- **Color por estado** con `setEstado(...)`: `ESTADO_NORMAL` (acento del tema),
+  `ESTADO_ECO` (verde), `ESTADO_SPORT` (rojo), `ESTADO_REGEN` (azul claro + flecha
+  circular dibujada arriba). Por ahora se queda en NORMAL hasta saber el modo real
+  del coche; el mecanismo ya está.
+- `setZonasVelocidad`, `setRango` y el resto de la API siguen igual, así que nada
+  más del código se rompe.
+
+## v128 · Resto del lote
+- Accesos directos de arriba a la derecha: celda 48→38 dp, icono 40→30 dp; con 5 o
+  6 se aprieta a 33/26 dp. **Límite de 4 a 6**.
+- Chip **⚡ Cargadores** en el panel de inicio (`chipCargadores`, rayo dibujado a
+  mano) y botón en el panel de vistas.
+- Cargadores: búsqueda **escalonada 5 → 10 → 20 → 40 km** en el chip, y 5 → 10 → 20
+  en el botón de ayudas. El radio máximo de `buscarCercanos` pasa de **6 a 60 km**
+  y la consulta a OSM lleva tope de resultados (`out tags center 150`).
+- Iconos de las pastillas del buscador: 7 → **4,6 dp**, chips algo más estrechos.
+- Demo: **dos rivales**, rojo (`#C0392B`) y negro (`#26262B`).
+
 # Lote v127 (versionCode 127) — PENDIENTE DE PROBAR
 
 ## v127 · Menos tráfico en la demo de conducción

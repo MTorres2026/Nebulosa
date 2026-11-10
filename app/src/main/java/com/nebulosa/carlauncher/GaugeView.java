@@ -27,6 +27,13 @@ public class GaugeView extends View {
     private float valor;
     private float zonaRoja;
     private boolean zonasVelocidad;
+    /* v128: color del arco según lo que hace el coche, como el cuadro del BYD. */
+    public static final int ESTADO_NORMAL = 0;
+    public static final int ESTADO_ECO = 1;
+    public static final int ESTADO_SPORT = 2;
+    public static final int ESTADO_REGEN = 3;
+    private int estado;
+
     private final Paint arcoEco = new Paint(1);
     private final Paint textoZona = new Paint(1);
 
@@ -133,6 +140,15 @@ public class GaugeView extends View {
         invalidate();
     }
 
+    public void setEstado(int i) {
+        this.estado = i;
+        invalidate();
+    }
+
+    public int estado() {
+        return this.estado;
+    }
+
     public void setColorAcento(int i) {
         this.colorAcento = i;
         invalidate();
@@ -161,67 +177,84 @@ public class GaugeView extends View {
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
         float f = getResources().getDisplayMetrics().density;
-        float width = getWidth();
-        float height = getHeight();
-        float fMin = Math.min(width, height) - ((9.0f * f) * 2.0f);
-        float fMax = 0.0f;
-        if (fMin <= 0.0f) {
+        float ancho = getWidth();
+        float alto = getHeight();
+        float lado = Math.min(ancho, alto) - ((9.0f * f) * 2.0f);
+        if (lado <= 0.0f) {
             return;
         }
-        float f2 = (width - fMin) / 2.0f;
-        float f3 = (height - fMin) / 2.0f;
-        this.rect.set(f2, f3, f2 + fMin, f3 + fMin);
-        float f4 = width / 2.0f;
-        float f5 = height / 2.0f;
-        float f6 = fMin / 2.0f;
-        canvas.drawArc(this.rect, 135.0f, 270.0f, false, this.arcoFondo);
-        if (this.zonasVelocidad) {
-            canvas.drawArc(this.rect, 135.0f, 90.0f, false, this.arcoEco);
+        float cx = ancho / 2.0f;
+        float cy = alto / 2.0f;
+        this.rect.set(cx - (lado / 2.0f), cy - (lado / 2.0f), cx + (lado / 2.0f), cy + (lado / 2.0f));
+
+        /* v128: un solo arco fino, sin rayas ni escala, como el cuadro del coche. */
+        float grosor = Math.max(3.0f * f, 0.045f * lado);
+        this.arcoFondo.setStrokeWidth(grosor);
+        this.arcoValor.setStrokeWidth(grosor);
+        canvas.drawArc(this.rect, 150.0f, 240.0f, false, this.arcoFondo);
+
+        float fraccion = 0.0f;
+        if (!Float.isNaN(this.valor) && this.maximo > this.minimo) {
+            fraccion = Math.max(0.0f, Math.min(1.0f, (this.valor - this.minimo) / (this.maximo - this.minimo)));
         }
-        if (!Float.isNaN(this.zonaRoja)) {
-            float f7 = this.maximo;
-            float f8 = this.minimo;
-            if (f7 > f8) {
-                float fMax2 = Math.max(0.0f, Math.min(1.0f, (this.zonaRoja - f8) / (f7 - f8)));
-                canvas.drawArc(this.rect, 135.0f + (fMax2 * 270.0f), (1.0f - fMax2) * 270.0f, false, this.arcoRojo);
-            }
+        int color = colorEstado();
+        this.arcoValor.setColor(color);
+        if (fraccion > 0.002f) {
+            canvas.drawArc(this.rect, 150.0f, fraccion * 240.0f, false, this.arcoValor);
         }
-        if (!Float.isNaN(this.valor)) {
-            float f9 = this.maximo;
-            float f10 = this.minimo;
-            if (f9 > f10) {
-                fMax = Math.max(0.0f, Math.min(1.0f, (this.valor - f10) / (f9 - f10)));
-            }
+
+        /* El número, dentro del arco. La unidad, pequeña debajo. */
+        this.textoGrande.setTextSize(0.40f * lado);
+        canvas.drawText(this.textoValor, cx, cy + (0.075f * lado), this.textoGrande);
+        this.textoPequeno.setTextSize(Math.max(9.0f * f, 0.075f * lado));
+        if (this.unidad != null && !this.unidad.isEmpty()) {
+            canvas.drawText(this.unidad, cx, cy + (0.255f * lado), this.textoPequeno);
         }
-        this.arcoValor.setColor(this.colorAcento);
-        if (fMax > 0.001f) {
-            canvas.drawArc(this.rect, 135.0f, fMax * 270.0f, false, this.arcoValor);
+
+        /* El modo, una sola palabra, y sin repetir «Velocidad». */
+        String etiqueta = this.etiqueta == null ? "" : this.etiqueta.trim();
+        if (etiqueta.length() > 0 && !"velocidad".equalsIgnoreCase(etiqueta)) {
+            this.textoZona.setTextSize(Math.max(9.0f * f, 0.062f * lado));
+            this.textoZona.setColor(color);
+            canvas.drawText(etiqueta.toUpperCase(Locale.ROOT), cx, cy + (0.395f * lado), this.textoZona);
         }
-        for (int i = 0; i <= 10; i++) {
-            double radians = Math.toRadians((((double) i) * 27.0d) + 135.0d);
-            float f11 = f6 - (16.0f * f);
-            float f12 = f6 - (24.0f * f);
-            canvas.drawLine((((float) Math.cos(radians)) * f11) + f4, f5 + (((float) Math.sin(radians)) * f11), (((float) Math.cos(radians)) * f12) + f4, f5 + (((float) Math.sin(radians)) * f12), this.marcas);
+
+        if (this.estado == ESTADO_REGEN) {
+            flechaRegeneracion(canvas, cx, cy, lado, color);
         }
-        float f13 = 0.3f * fMin;
-        this.textoGrande.setTextSize(f13);
-        this.textoPequeno.setTextSize(Math.max(f * 11.0f, 0.075f * fMin));
-        canvas.drawText(this.textoValor, f4, (0.06f * fMin) + f5, this.textoGrande);
-        canvas.drawText(this.unidad, f4, (fMin * 0.19f) + f5, this.textoPequeno);
-        canvas.drawText(this.etiqueta.toUpperCase(Locale.ROOT), f4, f5 + f13, this.textoPequeno);
-        if (this.zonasVelocidad) {
-            float radioEtiqueta = f6 - (34.0f * f);
-            float tamZona = Math.max(10.0f * f, 0.06f * fMin);
-            this.textoZona.setTextSize(tamZona);
-            double angEco = Math.toRadians(180.0d);
-            this.textoZona.setColor(-13254823);
-            canvas.drawText("ECO", (float) (f4 + (Math.cos(angEco) * radioEtiqueta)), (float) (f5 + (Math.sin(angEco) * radioEtiqueta) + (tamZona * 0.35f)), this.textoZona);
-            if (!Float.isNaN(this.zonaRoja) && this.maximo > this.minimo) {
-                float fracRoja = Math.max(0.0f, Math.min(1.0f, (this.zonaRoja - this.minimo) / (this.maximo - this.minimo)));
-                double angHigh = Math.toRadians(135.0d + (((fracRoja + 1.0f) / 2.0f) * 270.0d));
-                this.textoZona.setColor(-1750963);
-                canvas.drawText("HIGH", (float) (f4 + (Math.cos(angHigh) * radioEtiqueta)), (float) (f5 + (Math.sin(angHigh) * radioEtiqueta) + (tamZona * 0.35f)), this.textoZona);
-            }
+    }
+
+    private int colorEstado() {
+        if (this.estado == ESTADO_ECO) {
+            return -11612288;   /* verde */
         }
+        if (this.estado == ESTADO_SPORT) {
+            return -42406;       /* rojo */
+        }
+        if (this.estado == ESTADO_REGEN) {
+            return -8420097;     /* azul claro */
+        }
+        return this.colorAcento;
+    }
+
+    /* Flecha circular de «regenerando», arriba dentro del arco. */
+    private void flechaRegeneracion(Canvas canvas, float cx, float cy, float lado, int color) {
+        float radio = (0.5f * lado) - (0.16f * lado);
+        float grosor = Math.max(2.0f * getResources().getDisplayMetrics().density, 0.018f * lado);
+        this.arcoValor.setStrokeWidth(grosor);
+        this.arcoValor.setColor(color);
+        canvas.drawArc(new RectF(cx - radio, cy - radio, cx + radio, cy + radio), 205.0f, 130.0f, false, this.arcoValor);
+        double angulo = Math.toRadians(205.0d);
+        float puntaX = cx + ((float) Math.cos(angulo) * radio);
+        float puntaY = cy + ((float) Math.sin(angulo) * radio);
+        float tam = 0.045f * lado;
+        this.arcoValor.setStyle(Paint.Style.FILL);
+        android.graphics.Path punta = new android.graphics.Path();
+        punta.moveTo(puntaX - tam, puntaY - tam);
+        punta.lineTo(puntaX + tam, puntaY - (tam * 0.2f));
+        punta.lineTo(puntaX - (tam * 0.2f), puntaY + tam);
+        punta.close();
+        canvas.drawPath(punta, this.arcoValor);
+        this.arcoValor.setStyle(Paint.Style.STROKE);
     }
 }
