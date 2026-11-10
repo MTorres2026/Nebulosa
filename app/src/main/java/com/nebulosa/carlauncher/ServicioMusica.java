@@ -27,7 +27,7 @@ public class ServicioMusica extends NotificationListenerService {
     /* v148: qué app suena y qué apps de música hay activas (para la pantalla
        de Música: chips de reproductor y etiqueta "Desde ..."). */
     public static volatile String paquete = "";
-    public static volatile java.util.List<String[]> sesiones = new java.util.ArrayList<>();
+    public static volatile java.util.List<String[]> appsMusica = new java.util.ArrayList<>();
     private static volatile java.util.HashMap<String, MediaController> controladores =
             new java.util.HashMap<>();
     private MediaController controlador;
@@ -122,7 +122,7 @@ public class ServicioMusica extends NotificationListenerService {
                     lista.add(new String[]{nombrePaquete, nombreDeApp(nombrePaquete)});
                 }
             }
-            sesiones = lista;
+            appsMusica = lista;
             controladores = mapa;
             paquete = mediaController2 == null ? "" : String.valueOf(mediaController2.getPackageName());
         } catch (Throwable ignorado) {

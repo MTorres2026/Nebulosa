@@ -20,7 +20,7 @@ android {
         applicationId "com.nebulosa.carlauncher"
         minSdk 24
         targetSdk 34
-        versionCode 148
+        versionCode 149
         versionName "3.7.88-musica"
     }
 

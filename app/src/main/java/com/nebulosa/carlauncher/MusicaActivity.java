@@ -437,7 +437,7 @@ public class MusicaActivity extends Activity {
     }
 
     private void pintarSesiones() {
-        List<String[]> lista = ServicioMusica.sesiones;
+        List<String[]> lista = ServicioMusica.appsMusica;
         StringBuilder firma = new StringBuilder();
         if (lista != null) {
             for (int i = 0; i < lista.size(); i++) {
@@ -616,7 +616,7 @@ public class MusicaActivity extends Activity {
             if (paquete == null || paquete.length() == 0) {
                 return "";
             }
-            List<String[]> lista = ServicioMusica.sesiones;
+            List<String[]> lista = ServicioMusica.appsMusica;
             if (lista != null) {
                 for (int i = 0; i < lista.size(); i++) {
                     if (paquete.equals(lista.get(i)[0])) {
