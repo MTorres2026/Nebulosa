@@ -2840,32 +2840,33 @@ public class MainActivity extends Activity {
         startActivity(new Intent(this, (Class<?>) AppsActivity.class));
     }
 
-    /* v133: los accesos directos van junto al velocímetro, en columnas de 3. */
+    /* v135: los accesos directos se rellenan de ARRIBA a ABAJO: tres iconos por
+       columna y, al llenarse, se empieza otra columna a la derecha. */
     private void anadirCeldaFavorito(View celda) {
         LinearLayout grid = this.favGridDer;
         if (grid == null || celda == null) {
             return;
         }
-        grid.setOrientation(LinearLayout.VERTICAL);
+        grid.setOrientation(LinearLayout.HORIZONTAL);
         int total = 0;
         for (int i = 0; i < grid.getChildCount(); i++) {
-            View fila = grid.getChildAt(i);
-            if (fila instanceof ViewGroup) {
-                total += ((ViewGroup) fila).getChildCount();
+            View columna = grid.getChildAt(i);
+            if (columna instanceof ViewGroup) {
+                total += ((ViewGroup) columna).getChildCount();
             }
         }
-        int filaNecesaria = total / 3;
-        LinearLayout fila;
-        if (filaNecesaria >= grid.getChildCount()) {
-            fila = new LinearLayout(this);
-            fila.setOrientation(LinearLayout.HORIZONTAL);
-            fila.setGravity(17);
-            grid.addView(fila, new LinearLayout.LayoutParams(
+        int columnaNecesaria = total / 3;
+        LinearLayout columna;
+        if (columnaNecesaria >= grid.getChildCount()) {
+            columna = new LinearLayout(this);
+            columna.setOrientation(LinearLayout.VERTICAL);
+            columna.setGravity(1);
+            grid.addView(columna, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         } else {
-            fila = (LinearLayout) grid.getChildAt(filaNecesaria);
+            columna = (LinearLayout) grid.getChildAt(columnaNecesaria);
         }
-        fila.addView(celda);
+        columna.addView(celda);
     }
 
     private boolean favoritosCompactos;

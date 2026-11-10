@@ -1,3 +1,14 @@
+# Lote v135 (versionCode 135) — PENDIENTE DE PROBAR
+
+## v135 · Accesos directos de arriba abajo
+Pedido: *«que en vez de rellenarse de izquierda a derecha se rellene de arriba a
+abajo, tres iconos hacia abajo y luego otros tres a la derecha»*.
+
+- `fav_grid_der` pasa a **horizontal**: cada hijo es una **columna vertical**.
+- `anadirCeldaFavorito()` calcula la columna como `total / 3`: tres iconos por
+  columna, de arriba abajo, y al llenarse empieza otra columna a la derecha.
+- El botón **+** (añadir) cae en la siguiente casilla libre, abajo.
+
 # Lote v134 (versionCode 134) — PENDIENTE DE PROBAR
 
 ## v134 · Accesos directos arriba, no en el medio
