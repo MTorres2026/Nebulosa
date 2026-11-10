@@ -20,8 +20,8 @@ android {
         applicationId "com.nebulosa.carlauncher"
         minSdk 24
         targetSdk 34
-        versionCode 141
-        versionName "3.7.81-panel-sin-negro"
+        versionCode 142
+        versionName "3.7.82-panel-3d-arranque"
     }
 
     compileOptions {

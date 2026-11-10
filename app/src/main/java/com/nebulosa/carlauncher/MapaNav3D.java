@@ -113,6 +113,7 @@ final class MapaNav3D {
     private final ArrayList<double[]> rutaChevrones = new ArrayList<>();
     private int faseChevrones;
     private boolean animandoChevrones;
+    private boolean cicloIniciado;
     private final Runnable tickChevrones = new Runnable() {
         @Override // java.lang.Runnable
         public void run() {
@@ -1206,6 +1207,12 @@ final class MapaNav3D {
     void reanudar() {
         try {
             if (mapa != null) {
+                /* v142: faltaba onStart(); sin él el mapa no siempre llega a
+                   pintar (el panel se quedaba en negro). */
+                if (!this.cicloIniciado) {
+                    this.cicloIniciado = true;
+                    mapa.onStart();
+                }
                 mapa.onResume();
             }
         } catch (Throwable unused) {

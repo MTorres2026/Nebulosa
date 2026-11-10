@@ -14,8 +14,8 @@ permissions:
   contents: write
 
 env:
-  APK_NAME: Nebulosa-v141-panel-sin-negro.apk
-  RELEASE_TAG: v141
+  APK_NAME: Nebulosa-v142-panel-3d-arranque.apk
+  RELEASE_TAG: v142
 
 jobs:
   apk:
@@ -124,12 +124,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NOTAS="Arreglado el panel en negro: el mapa 3D solo se enseña cuando tiene estilo cargado y posición (si no, sigue el mapa de antes), y si en 12 segundos no arranca se libera para no dejar un hueco. También se alimenta antes de hacerse visible, que era el motivo del rectángulo vacío."
+          NOTAS="El mapa 3D del panel no llegaba a arrancar: la caja nacía oculta, el MapView no creaba superficie y el estilo no se cargaba nunca. Ahora arranca visible pero transparente y fuera de pantalla, se llama también a onStart() y, si aun así no arranca en 20 segundos, avisa con un mensaje y se queda el mapa de siempre."
           NOTAS="$NOTAS
-          versionCode 141 · versionName 3.7.81-panel-sin-negro · minSdk 24 · target 34. Firma estable: se instala encima de la v140 sin desinstalar."
+          versionCode 142 · versionName 3.7.82-panel-3d-arranque · minSdk 24 · target 34. Firma estable: se instala encima de la v141 sin desinstalar."
           gh release view "$RELEASE_TAG" >/dev/null 2>&1 || gh release create "$RELEASE_TAG" \
             --target "$GITHUB_SHA" \
-            --title "Nebulosa $RELEASE_TAG · 3.7.81-panel-sin-negro" \
+            --title "Nebulosa $RELEASE_TAG · 3.7.82-panel-3d-arranque" \
             --notes "$NOTAS"
           gh release upload "$RELEASE_TAG" "out/${{ env.APK_NAME }}" --clobber
 
@@ -141,6 +141,6 @@ jobs:
           git config user.email "ci@nebulosa.local"
           cp "out/${{ env.APK_NAME }}" "./$APK_NAME"
           git add -f "$APK_NAME"
-          git commit -qm "APK v141 (artefacto de compilacion)"
+          git commit -qm "APK v142 (artefacto de compilacion)"
           git tag -f "apk-$RELEASE_TAG"
           git push -f origin "refs/tags/apk-$RELEASE_TAG"

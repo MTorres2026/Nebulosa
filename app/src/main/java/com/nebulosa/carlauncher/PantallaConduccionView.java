@@ -431,14 +431,15 @@ public class PantallaConduccionView extends View {
                 this.ultimoMapa3d = ahora;
                 this.mapa3d.actualizar(this.gps);
             }
+            if (this.navegacion != null) {
+                this.mapa3d.colocar(this.navegacion.rectMapaVisible);
+            }
             boolean ver = isShown() && getVisibility() == 0 && this.navegacion != null
                     && this.mapa3d.listo();
             this.mapa3d.visible(ver);
-            this.navegacion.mapaExternoActivo = ver;
-            if (!ver) {
-                return;
+            if (this.navegacion != null) {
+                this.navegacion.mapaExternoActivo = ver;
             }
-            this.mapa3d.colocar(this.navegacion.rectMapaVisible);
         } catch (Throwable ignorado) {
             // sin mapa 3D, el panel se queda como estaba
         }

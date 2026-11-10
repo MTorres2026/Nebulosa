@@ -1,3 +1,20 @@
+# Lote v142 (versionCode 142) — PENDIENTE DE PROBAR
+
+## v142 · El mapa 3D del panel arranca de verdad
+Causa probable del panel sin 3D: la caja nacía `GONE`, así que el `MapView` **no
+creaba superficie** y `getMapAsync`/estilo no llegaban nunca → `listo()` siempre
+falso → se quedaba el mapa dibujado a mano (v141) o el rectángulo negro (v140).
+
+- `MiniMapa3D.iniciar()`: la caja arranca **VISIBLE con alpha 0 y en (−4000,−4000)**,
+  tamaño 260×170 dp; así el mapa carga sin tapar ni comer toques.
+- `MiniMapa3D.aplicarSitio()`: si no se enseña, se queda fuera de pantalla; al
+  enseñarse, salta a `rectMapaVisible` con alpha 1.
+- `MapaNav3D.reanudar()`: ahora llama también a **`onStart()`** (faltaba; se hace
+  una sola vez por ciclo). Afecta igual al GPS grande.
+- Alimentación (ruta + posición) cada 700 ms **antes** de decidir si se enseña.
+- Si en 20 s no hay estilo+posición: se destruye y sale un aviso único
+  («El mapa 3D no arrancó aquí…»).
+
 # Lote v141 (versionCode 141) — PENDIENTE DE PROBAR
 
 ## v141 · El panel ya no se queda en negro
