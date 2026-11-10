@@ -36,9 +36,12 @@ final class MiniMapa3D {
     }
 
     /** Mete la caja en la raíz de la pantalla y arranca MapLibre. */
-    void iniciar(ViewGroup raiz) {
+    void iniciar(ViewGroup raiz, RectF donde) {
         if (this.iniciado || raiz == null) {
             return;
+        }
+        if (donde != null && donde.width() > 0.0f && donde.height() > 0.0f) {
+            this.sitio.set(donde);
         }
         this.iniciado = true;
         try {
@@ -54,6 +57,10 @@ final class MiniMapa3D {
                la caja se estira hasta la caja del panel. */
             this.caja.setVisibility(View.VISIBLE);
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(140.0f), dp(90.0f));
+            if (this.sitioIsla()) {
+                lp.leftMargin = Math.max(0, Math.round(this.sitio.left));
+                lp.topMargin = Math.max(0, Math.round(this.sitio.top));
+            }
             raiz.addView(this.caja, lp);
             /* v143: primero onCreate (iniciar) y luego onStart/onResume; al revés
                el ciclo llegaba con el MapView todavía a null. */

@@ -1,3 +1,17 @@
+# Lote v144 (versionCode 144) — PENDIENTE DE PROBAR
+
+## v144 · El 3D aparecía en la esquina de la pantalla de inicio
+Síntoma (captura del usuario): un globo terráqueo MapLibre arriba a la izquierda
+del inicio. Causa: `PantallaConduccionView.onAttachedToWindow` creaba la caja
+**siempre**, aunque esa pantalla estuviera oculta, y la caja nacía en (0,0).
+
+- La caja se crea ahora en el **primer `onDraw`** de la pantalla de conducción
+  (solo ocurre si está visible) y con la caja del panel ya medida; nace
+  directamente sobre esa caja (miniatura 140×90), nunca en (0,0).
+- `onVisibilityChanged`: si la pantalla deja de verse, se destruye el mapa y su
+  caja, para que no quede flotando encima del inicio.
+- `MiniMapa3D.iniciar(ViewGroup, RectF)`: recibe el sitio desde el principio.
+
 # Lote v143 (versionCode 143) — PENDIENTE DE PROBAR
 
 ## v143 · El ciclo de vida del MapView estaba al revés

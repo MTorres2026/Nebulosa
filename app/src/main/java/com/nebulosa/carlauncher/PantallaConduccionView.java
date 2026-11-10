@@ -132,16 +132,38 @@ public class PantallaConduccionView extends View {
         if (navegacionEscena3741 != null) {
             navegacionEscena3741.adjuntar(this);
         }
-        /* v140: mapa 3D de verdad en el panel (si MapLibre arranca). */
+        /* v144: el mapa 3D del panel NO se crea aquí. Antes nacía al pegarse a
+           la ventana aunque esta pantalla estuviera oculta, y la caja aparecía
+           en la esquina de la pantalla de inicio (el globo terráqueo).
+           Ahora se crea la primera vez que esta pantalla se dibuja de verdad. */
+        arrancar();
+    }
+
+    @Override // android.view.View
+    protected void onVisibilityChanged(View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        /* v144: si esta pantalla deja de verse, la caja del mapa 3D se va con
+           ella: si no, se queda flotando encima de la pantalla de inicio. */
+        if (visibility != 0 && this.mapa3d != null) {
+            cerrarMapa3d();
+        }
+    }
+
+    private void cerrarMapa3d() {
         try {
-            if (this.mapa3d == null && (getParent() instanceof ViewGroup) && (getContext() instanceof Activity)) {
-                this.mapa3d = new MiniMapa3D((Activity) getContext());
-                this.mapa3d.iniciar((ViewGroup) getParent());
+            if (this.mapa3d != null) {
+                this.mapa3d.destruir();
             }
         } catch (Throwable ignorado) {
-            this.mapa3d = null;
         }
-        arrancar();
+        this.mapa3d = null;
+        this.ultimoMapa3d = 0L;
+        try {
+            if (this.navegacion != null) {
+                this.navegacion.mapaExternoActivo = false;
+            }
+        } catch (Throwable ignorado) {
+        }
     }
 
     public void setNavegacion(NavegacionEscena3741 navegacionEscena3741) {
@@ -298,10 +320,7 @@ public class PantallaConduccionView extends View {
             }
         }
         /* v140: al desengancharse, el mapa 3D se destruye. */
-        if (this.mapa3d != null) {
-            this.mapa3d.destruir();
-            this.mapa3d = null;
-        }
+        cerrarMapa3d();
         super.onDetachedFromWindow();
     }
 
@@ -421,7 +440,17 @@ public class PantallaConduccionView extends View {
     private void actualizarMapa3d(Canvas canvas) {
         try {
             if (this.mapa3d == null) {
-                return;
+                if (this.navegacion == null || !(getParent() instanceof ViewGroup)
+                        || !(getContext() instanceof Activity)) {
+                    return;
+                }
+                RectF donde = this.navegacion.rectMapaVisible;
+                if (donde.width() < dp(60.0f) || donde.height() < dp(40.0f)) {
+                    return;
+                }
+                this.mapa3d = new MiniMapa3D((Activity) getContext());
+                this.mapa3d.iniciar((ViewGroup) getParent(), donde);
+                this.ultimoMapa3d = 0L;
             }
             /* v141: primero se le da la posición; solo se enseña cuando el mapa
                tiene estilo y destino. Si no, el panel sigue con el mapa de
