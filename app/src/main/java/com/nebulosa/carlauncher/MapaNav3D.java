@@ -638,6 +638,24 @@ final class MapaNav3D {
         return this.listo && !Double.isNaN(this.lat) && !Double.isNaN(this.lon);
     }
 
+    /* v143: en qué punto está el mapa, en una palabra, para poder enseñarlo
+       mientras arranca y saber qué falla. */
+    String estado() {
+        if (mapa == null) {
+            return "sin-mapa";
+        }
+        if (control == null) {
+            return "esperando-mapa";
+        }
+        if (!listo) {
+            return "estilo(" + intentosPaleta + ")";
+        }
+        if (Double.isNaN(lat) || Double.isNaN(lon)) {
+            return "estilo-ok/sin-pos";
+        }
+        return "ok";
+    }
+
     /* v111: pinta (o borra, con cadena vacía) las chinchetas de un tipo. */
     void ponerPuntos(String tipo, String geoJson) {
         if (tipo == null || tipo.length() == 0) {
@@ -700,6 +718,12 @@ final class MapaNav3D {
             }
             destLat = dLat;
             destLon = dLon;
+            /* v143: sin GPS todavía, el mapa se centra en el destino para no
+               quedarse en negro esperando una posición que puede no llegar. */
+            if (Double.isNaN(lat) && !Double.isNaN(dLat) && !Double.isNaN(dLon)) {
+                lat = dLat;
+                lon = dLon;
+            }
             if (!Double.isNaN(dLat) && !Double.isNaN(dLon)) {
                 actualizarPunto(FUENTE_DESTINO, dLon, dLat);
             }

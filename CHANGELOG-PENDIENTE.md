@@ -1,3 +1,25 @@
+# Lote v143 (versionCode 143) — PENDIENTE DE PROBAR
+
+## v143 · El ciclo de vida del MapView estaba al revés
+En v142 se llamaba a `reanudar()` **antes** de `iniciar()`: el `MapView` todavía
+no existía, así que `onStart()`/`onResume()` se quedaban sin llamar y el motor
+gráfico no llegaba a arrancar. Ahora el orden es `iniciar()` (onCreate) →
+`reanudar()` (onStart+onResume).
+
+## v143 · La caja nace pequeña y visible, no escondida
+Esconderla (`GONE`), sacarla de pantalla o dejarla transparente hace que el
+`MapView` **no cree superficie** y el estilo no cargue nunca (panel negro v140 /
+sin 3D v141-v142). Ahora la caja es una **miniatura de 140×90** colocada dentro
+de la caja del panel; cuando el mapa tiene estilo + posición se estira a toda la
+caja. 30 s de margen antes de darse por vencida (sin avisos molestos).
+
+## v143 · Posición de reserva y diagnóstico en pantalla
+- Si no hay GPS pero sí destino, el mapa se centra en el destino en vez de
+  quedarse sin cámara.
+- Mientras el 3D no pinta, en la esquina de la caja del mapa sale en pequeño
+  **`3D: <paso>`**: `esperando-mapa`, `estilo(n)`, `estilo-ok/sin-pos`, `ok`,
+  `sin-3d`. Es temporal: sirve para saber si falla el motor o la posición.
+
 # Lote v142 (versionCode 142) — PENDIENTE DE PROBAR
 
 ## v142 · El mapa 3D del panel arranca de verdad

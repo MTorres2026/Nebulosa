@@ -8,7 +8,6 @@ import android.os.SystemClock;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
-import android.widget.Toast;
 
 /**
  * v140: mapa 3D de verdad (MapLibre) para el panelito de la pantalla de
@@ -28,6 +27,7 @@ final class MiniMapa3D {
     private final RectF sitio = new RectF(Float.NaN, Float.NaN, Float.NaN, Float.NaN);
     private final long arranque = SystemClock.elapsedRealtime();
     private boolean abandonado;
+    private String etapa = "";
 
     MiniMapa3D(Activity actividad) {
         this.actividad = actividad;
@@ -47,18 +47,20 @@ final class MiniMapa3D {
             fondo.setCornerRadius(dp(14.0f));
             this.caja.setBackground(fondo);
             this.caja.setClipToOutline(true);
-            /* v142: la caja arranca VISIBLE (transparente y fuera de pantalla).
-               Si nace GONE, el MapView no crea superficie, no carga el estilo y
-               el mapa nunca llega a estar listo. */
-            this.caja.setAlpha(0.0f);
+            /* v143: la caja nace VISIBLE y CON TAMAÑO de verdad (pequeña, 140x90)
+               dentro de la pantalla. Esconderla (GONE), sacarla fuera o dejarla
+               transparente impedía que el MapView creara superficie y cargara el
+               estilo: era la causa del panel negro. Cuando el mapa está listo,
+               la caja se estira hasta la caja del panel. */
             this.caja.setVisibility(View.VISIBLE);
-            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(260.0f), dp(170.0f));
-            lp.leftMargin = -4000;
-            lp.topMargin = -4000;
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(140.0f), dp(90.0f));
             raiz.addView(this.caja, lp);
-            this.mapa.reanudar();
+            /* v143: primero onCreate (iniciar) y luego onStart/onResume; al revés
+               el ciclo llegaba con el MapView todavía a null. */
             this.mapa.iniciar(new Bundle());
+            this.mapa.reanudar();
         } catch (Throwable ignorado) {
+            this.etapa = "error-init";
             this.caja.setVisibility(View.GONE);
         }
     }
@@ -91,8 +93,19 @@ final class MiniMapa3D {
                 ancho = dp(260.0f);
                 alto = dp(170.0f);
             }
-            int izquierda = this.visible ? Math.round(this.sitio.left) : -4000;
-            int arriba = this.visible ? Math.round(this.sitio.top) : -4000;
+            /* Visible: toda la caja del panel. Mientras arranca: una miniatura
+               en la esquina de esa misma caja (nunca fuera ni oculta). */
+            int izquierda;
+            int arriba;
+            if (this.visible) {
+                izquierda = Math.round(this.sitio.left);
+                arriba = Math.round(this.sitio.top);
+            } else {
+                ancho = dp(140.0f);
+                alto = dp(90.0f);
+                izquierda = this.sitioIsla() ? Math.round(this.sitio.left) : 0;
+                arriba = this.sitioIsla() ? Math.round(this.sitio.top) : 0;
+            }
             if (flp.leftMargin == izquierda && flp.topMargin == arriba
                     && flp.width == ancho && flp.height == alto) {
                 return;
@@ -113,14 +126,32 @@ final class MiniMapa3D {
         }
         this.visible = ver;
         try {
-            this.caja.setAlpha(ver ? 1.0f : 0.0f);
             this.caja.setVisibility(View.VISIBLE);
             aplicarSitio();
             if (ver) {
                 this.mapa.reanudar();
             }
         } catch (Throwable ignorado) {
-            this.caja.setAlpha(0.0f);
+            this.caja.setVisibility(View.GONE);
+        }
+    }
+
+    private boolean sitioIsla() {
+        return !Float.isNaN(this.sitio.left) && !Float.isNaN(this.sitio.top);
+    }
+
+    /** En qué paso va, en una palabra (se enseña en el panel mientras arranca). */
+    String estado() {
+        if (this.abandonado) {
+            return "sin-3d";
+        }
+        if (this.etapa.length() > 0) {
+            return this.etapa;
+        }
+        try {
+            return this.mapa.estado();
+        } catch (Throwable ignorado) {
+            return "error";
         }
     }
 
@@ -142,7 +173,7 @@ final class MiniMapa3D {
         } catch (Throwable ignorado) {
             // sigue intentándolo
         }
-        if (SystemClock.elapsedRealtime() - this.arranque > 20000L) {
+        if (SystemClock.elapsedRealtime() - this.arranque > 30000L) {
             rendirse();
         }
         return false;
@@ -155,19 +186,11 @@ final class MiniMapa3D {
         this.abandonado = true;
         this.visible = false;
         try {
-            this.caja.setAlpha(0.0f);
             this.caja.setVisibility(View.GONE);
         } catch (Throwable ignorado) {
         }
         try {
             this.mapa.destruir();
-        } catch (Throwable ignorado) {
-        }
-        /* Aviso único: sirve para saber si el 3D no arranca en este equipo. */
-        try {
-            Toast.makeText(this.actividad,
-                    "El mapa 3D no arrancó aquí: sigo con el mapa normal",
-                    Toast.LENGTH_LONG).show();
         } catch (Throwable ignorado) {
         }
     }
@@ -178,7 +201,9 @@ final class MiniMapa3D {
             return;
         }
         try {
-            this.mapa.actualizar(gps.ruta(), gps.ultima(), Double.NaN, Double.NaN, true);
+            this.mapa.actualizar(gps.ruta(), gps.ultima(),
+                    gps.tieneDestino() ? gps.destLat() : Double.NaN,
+                    gps.tieneDestino() ? gps.destLon() : Double.NaN, true);
         } catch (Throwable ignorado) {
             // sin datos, el mapa se queda donde estaba
         }

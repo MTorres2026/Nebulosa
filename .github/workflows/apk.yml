@@ -14,8 +14,8 @@ permissions:
   contents: write
 
 env:
-  APK_NAME: Nebulosa-v142-panel-3d-arranque.apk
-  RELEASE_TAG: v142
+  APK_NAME: Nebulosa-v143-panel-3d-etapa.apk
+  RELEASE_TAG: v143
 
 jobs:
   apk:
@@ -124,9 +124,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NOTAS="El mapa 3D del panel no llegaba a arrancar: la caja nacía oculta, el MapView no creaba superficie y el estilo no se cargaba nunca. Ahora arranca visible pero transparente y fuera de pantalla, se llama también a onStart() y, si aun así no arranca en 20 segundos, avisa con un mensaje y se queda el mapa de siempre."
+          NOTAS="El ciclo del MapView del panel estaba al reves (onStart/onResume antes de onCreate) y la caja se escondia, asi que el motor grafico nunca arrancaba. Ahora se crea pequeña y visible dentro de la pantalla, se estira a su sitio cuando el mapa tiene estilo y posicion, y mientras arranca se ve en pequeño en que paso esta (3D: esperando-mapa / estilo(n) / estilo-ok-sin-pos / ok)."
           NOTAS="$NOTAS
-          versionCode 142 · versionName 3.7.82-panel-3d-arranque · minSdk 24 · target 34. Firma estable: se instala encima de la v141 sin desinstalar."
+          versionCode 143 · versionName 3.7.83-panel-3d-etapa · minSdk 24 · target 34. Firma estable: se instala encima de la v142 sin desinstalar."
           gh release view "$RELEASE_TAG" >/dev/null 2>&1 || gh release create "$RELEASE_TAG" \
             --target "$GITHUB_SHA" \
             --title "Nebulosa $RELEASE_TAG · 3.7.82-panel-3d-arranque" \
@@ -141,6 +141,6 @@ jobs:
           git config user.email "ci@nebulosa.local"
           cp "out/${{ env.APK_NAME }}" "./$APK_NAME"
           git add -f "$APK_NAME"
-          git commit -qm "APK v142 (artefacto de compilacion)"
+          git commit -qm "APK v143 (artefacto de compilacion)"
           git tag -f "apk-$RELEASE_TAG"
           git push -f origin "refs/tags/apk-$RELEASE_TAG"
