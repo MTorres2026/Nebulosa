@@ -95,9 +95,13 @@ public class PantallaConduccionView extends View {
         /* v127: la escena iba demasiado cargada (tres coches y una moto además
            del propio). Se deja UN solo coche que viene de frente y pasa, y fuera
            la moto y los otros dos coches. */
-        /* v128: el coche de delante va en rojo, para que no se confunda con el mío. */
+        /* v128: dos rivales con color propio — uno ROJO que viene de frente y pasa,
+           y otro NEGRO que va delante en el otro carril. El coche del usuario es
+           gris (sprite) y así no se confunden. */
         float f6 = 0.95f - (0.85f * f5);
         rival(canvas, roadX(0.25f, f6, f), roadY(f6, f2, f3), fMin * ((0.075f * f6) + 0.018f), 0xFFC0392B, f4);
+        float f7 = 0.1f + (0.06f * f5);
+        rival(canvas, roadX(0.75f, f7, f), roadY(f7, f2, f3), fMin * ((0.075f * f7) + 0.018f), 0xFF26262B, f4);
     }
 
     public void buscarDestino() {
