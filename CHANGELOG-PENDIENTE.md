@@ -1,3 +1,28 @@
+# Lote v129 (versionCode 129) — PENDIENTE DE PROBAR
+
+## v129 · Cinco velocímetros y selector
+Reportado: *«el velocímetro seco, solo un arco y un número»* (cierto: en la v128 se
+quitó todo) y pedido: *«varias opciones para elegir, con diseños»*.
+
+`GaugeView` pasa a tener **cinco estilos** dibujados a mano y `setEstilo(int)`:
+1. **Cluster completo** (por defecto): arco con halo, **escala de 5 números**
+   alrededor, número grande dentro, unidad y modo.
+2. **Minimalista lineal**: dos barras verticales (carril + relleno) y número enorme.
+3. **Sobrio digital**: aro fino con halo y número limpio.
+4. **Analógico clásico**: esfera oscura, 17 marcas, 9 números, **aguja** y unidad.
+5. **Compacto**: aro de 300° pequeño, para widgets.
+
+- `arcoBrillo()`: dibuja el arco ancho y tenue (halo) y luego el fino brillante.
+- Colores por estado intactos (`setEstado`).
+
+### Selector
+- Clase nueva `SelectorVelocimetro`: botón **«🔵 Velocímetro: <nombre>»** el primero
+  de Ajustes, que abre un diálogo con **una miniatura GaugeView real por estilo**
+  (96 dp, valor 78) y sus nombres, más **«Aleatorio»** (pref `gauge_estilo = −1`,
+  sortea uno cada vez que se abre la pantalla).
+- `MainActivity.configurarGaugePrincipal()` aplica `SelectorVelocimetro.estiloActual()`
+  en cada `onResume`, así que el cambio se ve al volver del diálogo.
+
 # Lote v128 (versionCode 128) — PENDIENTE DE PROBAR
 
 ## v128 · Velocímetro nuevo, estilo cuadro del coche

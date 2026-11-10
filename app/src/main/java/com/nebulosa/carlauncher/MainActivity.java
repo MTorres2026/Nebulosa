@@ -1488,6 +1488,8 @@ public class MainActivity extends Activity {
         this.gaugeVel.setRango(0.0f, zUsarMph ? 160.0f : 260.0f, zUsarMph ? 124.0f : 200.0f);
         this.gaugeVel.setZonasVelocidad(true);
         this.gaugeVel.setEtiqueta("Velocidad", Tema.unidadVelocidad(this), 0);
+        /* v129: el estilo elegido en Ajustes (o aleatorio). */
+        this.gaugeVel.setEstilo(SelectorVelocimetro.estiloActual(this));
     }
 
     private void crearDock() {

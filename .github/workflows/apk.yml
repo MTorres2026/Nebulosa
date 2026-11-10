@@ -14,8 +14,8 @@ permissions:
   contents: write
 
 env:
-  APK_NAME: Nebulosa-v128-cuadro.apk
-  RELEASE_TAG: v128
+  APK_NAME: Nebulosa-v129-cinco-cuadros.apk
+  RELEASE_TAG: v129
 
 jobs:
   apk:
@@ -124,13 +124,15 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          NOTAS="Cinco velocímetros para elegir, con miniatura de verdad de cada uno, en Ajustes - Velocímetro: Cluster completo (escala y número dentro), Minimalista lineal (dos barras), Sobrio digital (aro con halo), Analógico clásico (aguja y números) y Compacto (para widgets). Además hay una opción «Aleatorio» que pone uno distinto cada vez."
+          NOTAS="$NOTAS
+          También se arregla el velocímetro de la v128, que había quedado demasiado seco: ahora lleva halo, escala y el número dentro."
+          NOTAS="$NOTAS
+          versionCode 129 · versionName 3.7.69-cinco-cuadros · minSdk 24 · target 34. Firma estable: se instala encima de la v128 sin desinstalar."
           gh release view "$RELEASE_TAG" >/dev/null 2>&1 || gh release create "$RELEASE_TAG" \
             --target "$GITHUB_SHA" \
-            --title "Nebulosa $RELEASE_TAG · 3.7.68-cuadro" \
-            --notes "Seis cosas de una vez. 1) Velocímetro nuevo, como el cuadro del coche: un solo arco fino, el número dentro, sin rayas ni escala ni ECO/HIGH, y color según lo que hace el coche (cian normal, verde eco, rojo potencia, azul con flecha al regenerar). 2) Accesos directos de arriba a la derecha más pequeños y hasta 6. 3) Chip ⚡ Cargadores en el panel de inicio y en el del GPS. 4) Los cargadores se buscan cada vez más lejos (5, 10, 20, 40 km): nunca dice «no hay». 5) Iconos de las pastillas del buscador más pequeños. 6) Demo: dos rivales, rojo y negro.
-
-          versionCode 128 · versionName 3.7.68-cuadro · minSdk 24 · target 34
-          Firma estable de Nebulosa: se instala encima de la v127 sin desinstalar."
+            --title "Nebulosa $RELEASE_TAG · 3.7.69-cinco-cuadros" \
+            --notes "$NOTAS"
           gh release upload "$RELEASE_TAG" "out/${{ env.APK_NAME }}" --clobber
 
       # Además se publica como etiqueta git: así el APK se puede traer por git
@@ -141,6 +143,6 @@ jobs:
           git config user.email "ci@nebulosa.local"
           cp "out/${{ env.APK_NAME }}" "./$APK_NAME"
           git add -f "$APK_NAME"
-          git commit -qm "APK v128 (artefacto de compilacion)"
+          git commit -qm "APK v129 (artefacto de compilacion)"
           git tag -f "apk-$RELEASE_TAG"
           git push -f origin "refs/tags/apk-$RELEASE_TAG"

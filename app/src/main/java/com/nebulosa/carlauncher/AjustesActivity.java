@@ -65,6 +65,7 @@ public class AjustesActivity extends Activity {
                 AjustesActivity.this.m17lambda$onCreate$0$comnebulosacarlauncherAjustesActivity(view);
             }
         });
+        SelectorVelocimetro.instalar(this);
         crearColores();
         crearFondos();
         configurarTipoVehiculo();
