@@ -855,8 +855,11 @@ public class MainActivity extends Activity {
         /* v105: tope más bajo para que velocidad y música quepan juntas sin scroll. */
         int iMax2 = Math.max(dp(126), Math.min(dp(190), height - iDp));
         ViewGroup.LayoutParams layoutParams = this.gaugeVel.getLayoutParams();
-        if (Math.abs(layoutParams.height - iMax2) > dp(4)) {
+        /* v132: el velocímetro es cuadrado y la tarjeta se ajusta a él, así que el
+           ancho acompaña a la altura (antes el círculo nadaba en una tarjeta ancha). */
+        if (Math.abs(layoutParams.height - iMax2) > dp(4) || layoutParams.width != iMax2) {
             layoutParams.height = iMax2;
+            layoutParams.width = iMax2;
             this.gaugeVel.setLayoutParams(layoutParams);
         }
         CarreteraAnimadaView carreteraAnimadaView = this.carreteraAnimada;

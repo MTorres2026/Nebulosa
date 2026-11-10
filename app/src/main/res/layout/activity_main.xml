@@ -95,7 +95,7 @@
                         android:id="@+id/tarjeta_estado"
                         android:background="@drawable/card_clara"
                         android:padding="10dp"
-                        android:layout_width="match_parent"
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content">
                         <LinearLayout
                             android:orientation="horizontal"
@@ -119,8 +119,9 @@
                         </LinearLayout>
                         <com.nebulosa.carlauncher.GaugeView
                             android:id="@+id/gauge_vel"
-                            android:layout_width="match_parent"
-                            android:layout_height="180dp"/>
+                            android:layout_gravity="center_horizontal"
+                            android:layout_width="240dp"
+                            android:layout_height="240dp"/>
                         <LinearLayout
                             android:layout_gravity="center"
                             android:orientation="horizontal"

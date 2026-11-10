@@ -1,3 +1,16 @@
+# Lote v132 (versionCode 132) — PENDIENTE DE PROBAR
+
+## v132 · La tarjeta se ajusta al círculo
+Reportado (desde el móvil): *«la anchura de la tarjeta un poco desproporcionada
+con el tamaño del círculo»*.
+
+- `tarjeta_estado` pasa a `wrap_content` y `gauge_vel` a **cuadrado** (el ancho
+  se iguala a la altura calculada, 126–190 dp).
+- Resultado: la tarjeta mide lo que el reloj + 10 dp de relleno; se acaban los
+  dos huecos laterales.
+- Se mantiene el cluster estirado de la v131 para cuando la tarjeta sí sea
+  apaisada (pantallas del coche, que son más anchas que altas).
+
 # Lote v131 (versionCode 131) — PENDIENTE DE PROBAR
 
 ## v131 · El velocímetro ocupa la tarjeta

@@ -14,8 +14,8 @@ permissions:
   contents: write
 
 env:
-  APK_NAME: Nebulosa-v131-cuadro-ancho.apk
-  RELEASE_TAG: v131
+  APK_NAME: Nebulosa-v132-cuadro-ajustado.apk
+  RELEASE_TAG: v132
 
 jobs:
   apk:
@@ -124,12 +124,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NOTAS="El velocímetro deja de nadar en una tarjeta vacía: si la tarjeta es apaisada, el cluster se estira y ocupa todo el ancho (arco elíptico, bisel, halo y escala incluidos); y la fila de autonomía/batería se oculta cuando no hay ningún dato, para que la tarjeta encoja."
+          NOTAS="La tarjeta del velocímetro se ajusta al círculo: el cuadro es cuadrado y la tarjeta lo abraza, en vez de ser una tarjeta ancha con el reloj pequeño en medio."
           NOTAS="$NOTAS
-          versionCode 131 · versionName 3.7.71-cuadro-ancho · minSdk 24 · target 34. Firma estable: se instala encima de la v130 sin desinstalar."
+          versionCode 132 · versionName 3.7.72-cuadro-ajustado · minSdk 24 · target 34. Firma estable: se instala encima de la v131 sin desinstalar."
           gh release view "$RELEASE_TAG" >/dev/null 2>&1 || gh release create "$RELEASE_TAG" \
             --target "$GITHUB_SHA" \
-            --title "Nebulosa $RELEASE_TAG · 3.7.71-cuadro-ancho" \
+            --title "Nebulosa $RELEASE_TAG · 3.7.72-cuadro-ajustado" \
             --notes "$NOTAS"
           gh release upload "$RELEASE_TAG" "out/${{ env.APK_NAME }}" --clobber
 
@@ -141,6 +141,6 @@ jobs:
           git config user.email "ci@nebulosa.local"
           cp "out/${{ env.APK_NAME }}" "./$APK_NAME"
           git add -f "$APK_NAME"
-          git commit -qm "APK v131 (artefacto de compilacion)"
+          git commit -qm "APK v132 (artefacto de compilacion)"
           git tag -f "apk-$RELEASE_TAG"
           git push -f origin "refs/tags/apk-$RELEASE_TAG"
