@@ -5,62 +5,39 @@ import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
-import android.content.IntentFilter;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
-import android.os.BatteryManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.text.TextUtils;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.FrameLayout;
-import android.widget.ImageView;
-import android.widget.LinearLayout;
 import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import java.text.SimpleDateFormat;
-import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
 /**
- * v148: pantalla de Música de Nebulosa.
+ * v155: pantalla de Música reducida a lo esencial.
  *
- * Izquierda: reproductor con lo que está sonando de verdad (título, artista,
- * carátula, tiempos y controles) tomado de la sesión de música del móvil.
- * Derecha: el reproductor predeterminado con su botón Abrir, las sesiones sonando y el botón Cambiar.
+ * Solo un botón Abrir para lanzar el reproductor predeterminado elegido
+ * con + Elegir. Nada de reproductor integrado ni caratula: la musica suena
+ * dentro de la aplicacion que el usuario haya puesto.
  */
 public class MusicaActivity extends Activity {
 
     private static final int ACENTO = 0xFF4FC3F7;
     private static final int TEXTO = 0xFFEAF6FF;
     private static final int SUAVE = 0xFF8FB3CC;
-    private static final int TENUE = 0xFFFFD24A;
     private static final int BORDE = 0x44FFFFFF;
     private static final int CRISTAL = 0x26FFFFFF;
 
-    private TextView tituloVista;
-    private TextView artistaVista;
-    private TextView fuenteVista;
-    private TextView actualVista;
-    private TextView totalVista;
-    private TextView horaVista;
-    private TextView bateriaVista;
-    private ImageView caratulaVista;
-    private BarraProgreso barraVista;
-    private LinearLayout filaReproductores;
-    private TextView nombreHabitualVista;
-    private TextView avisoVista;
-    private BotonTransporte botonTransporte;
-
     private final Handler manejador = new Handler(Looper.getMainLooper());
-    private String firmaSesiones = "";
-    private final SimpleDateFormat formatoHora = new SimpleDateFormat("HH:mm", Locale.getDefault());
 
     private final Runnable latido = new Runnable() {
         @Override // java.lang.Runnable
@@ -77,7 +54,7 @@ public class MusicaActivity extends Activity {
             setContentView(construir());
         } catch (Throwable t) {
             TextView error = new TextView(this);
-            error.setText("No se ha podido abrir Música");
+            error.setText("No se ha podido abrir Musica");
             error.setTextColor(TEXTO);
             setContentView(error);
         }
@@ -133,201 +110,33 @@ public class MusicaActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         parametrosTitulos.leftMargin = dp(16);
         arriba.addView(titulos, parametrosTitulos);
-        TextView nombre = cajaTexto("Música", 25.0f, TEXTO, true);
+        TextView nombre = cajaTexto("Musica", 25.0f, TEXTO, true);
         titulos.addView(nombre);
-        TextView lema = cajaTexto("Controla lo que suena y elige qué poner", 12.5f, SUAVE, false);
+        TextView lema = cajaTexto("Abre tu reproductor de musica", 12.5f, SUAVE, false);
         titulos.addView(lema);
 
         View hueco = new View(this);
         arriba.addView(hueco, new LinearLayout.LayoutParams(0, 1, 1.0f));
 
-        this.bateriaVista = cajaTexto("", 13.0f, SUAVE, false);
-        LinearLayout.LayoutParams parametrosBateria = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        parametrosBateria.rightMargin = dp(16);
-        arriba.addView(this.bateriaVista, parametrosBateria);
-
-        this.horaVista = cajaTexto("", 26.0f, TEXTO, true);
-        arriba.addView(this.horaVista);
-
-        /* --- cuerpo: reproductor + biblioteca --- */
-        LinearLayout cuerpo = new LinearLayout(this);
-        cuerpo.setOrientation(LinearLayout.HORIZONTAL);
-        FrameLayout.LayoutParams parametrosCuerpo = new FrameLayout.LayoutParams(
+        /* --- centro: solo el boton Abrir --- */
+        LinearLayout centro = new LinearLayout(this);
+        centro.setOrientation(LinearLayout.VERTICAL);
+        centro.setGravity(Gravity.CENTER);
+        FrameLayout.LayoutParams parametrosCentro = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
-        parametrosCuerpo.leftMargin = dp(20);
-        parametrosCuerpo.rightMargin = dp(20);
-        parametrosCuerpo.topMargin = dp(84);
-        parametrosCuerpo.bottomMargin = dp(18);
-        raiz.addView(cuerpo, parametrosCuerpo);
+        raiz.addView(centro, parametrosCentro);
 
-        cuerpo.addView(reproductor(), new LinearLayout.LayoutParams(dp(300),
-                ViewGroup.LayoutParams.MATCH_PARENT));
+        TextView etiqueta = cajaTexto("Reproductor predeterminado", 15.0f, TEXTO, true);
+        centro.addView(etiqueta);
 
-        LinearLayout.LayoutParams parametrosBiblioteca = new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.MATCH_PARENT, 1.0f);
-        parametrosBiblioteca.leftMargin = dp(16);
-        cuerpo.addView(biblioteca(), parametrosBiblioteca);
-        return raiz;
-    }
-
-    private View reproductor() {
-        LinearLayout tarjeta = tarjeta(ACENTO);
-        tarjeta.setGravity(Gravity.CENTER_HORIZONTAL);
-
-        TextView etiqueta = cajaTexto("\u25CF  REPRODUCIENDO AHORA", 10.0f, ACENTO, true);
-        etiqueta.setLetterSpacing(0.12f);
-        LinearLayout.LayoutParams parametrosEtiqueta = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tarjeta.addView(etiqueta, parametrosEtiqueta);
-
-        /* v151: la carátula ocupa el hueco que sobra, así la tarjeta nunca se
-           sale por abajo sea cual sea la pantalla del coche. */
-        FrameLayout huecoCaratula = new FrameLayout(this);
-        LinearLayout.LayoutParams parametrosHueco = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.0f);
-        parametrosHueco.topMargin = dp(8);
-        parametrosHueco.bottomMargin = dp(6);
-        tarjeta.addView(huecoCaratula, parametrosHueco);
-        this.caratulaVista = new ImageView(this);
-        this.caratulaVista.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        this.caratulaVista.setBackground(cristal(16.0f, 0x330E1727, 0x33FFFFFF));
-        this.caratulaVista.setClipToOutline(true);
-        huecoCaratula.addView(this.caratulaVista, new FrameLayout.LayoutParams(dp(120), dp(120),
-                Gravity.CENTER));
-
-        this.tituloVista = cajaTexto("Sin reproducción", 18.0f, TEXTO, true);
-        this.tituloVista.setSingleLine(true);
-        this.tituloVista.setEllipsize(TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams parametrosTitulo = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        parametrosTitulo.topMargin = dp(8);
-        tarjeta.addView(this.tituloVista, parametrosTitulo);
-
-        this.artistaVista = cajaTexto("Abre un reproductor en el móvil", 12.5f, SUAVE, false);
-        this.artistaVista.setSingleLine(true);
-        this.artistaVista.setEllipsize(TextUtils.TruncateAt.END);
-        tarjeta.addView(this.artistaVista);
-
-        this.barraVista = new BarraProgreso(this);
-        this.barraVista.colores(0x33FFFFFF, ACENTO);
-        LinearLayout.LayoutParams parametrosBarra = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(8));
-        parametrosBarra.topMargin = dp(8);
-        tarjeta.addView(this.barraVista, parametrosBarra);
-
-        LinearLayout tiempos = new LinearLayout(this);
-        tiempos.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams parametrosTiempos = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        parametrosTiempos.topMargin = dp(2);
-        tarjeta.addView(tiempos, parametrosTiempos);
-        this.actualVista = cajaTexto("0:00", 10.5f, SUAVE, false);
-        tiempos.addView(this.actualVista, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f));
-        this.totalVista = cajaTexto("0:00", 10.5f, SUAVE, false);
-        this.totalVista.setGravity(Gravity.RIGHT);
-        tiempos.addView(this.totalVista, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f));
-
-        LinearLayout controles = new LinearLayout(this);
-        controles.setOrientation(LinearLayout.HORIZONTAL);
-        controles.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams parametrosControles = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        parametrosControles.topMargin = dp(8);
-        tarjeta.addView(controles, parametrosControles);
-
-        BotonTransporte atras = new BotonTransporte(this);
-        atras.setBackground(cristal(30.0f, 0x26FFFFFF, BORDE));
-        atras.tipo(BotonTransporte.ATRAS);
-        atras.setOnClickListener(new View.OnClickListener() {
-            @Override // android.view.View.OnClickListener
-            public void onClick(View v) {
-                ControlMusica.enviar(MusicaActivity.this, 88);
-                manejador.postDelayed(new Runnable() {
-                    @Override // java.lang.Runnable
-                    public void run() {
-                        refrescar();
-                    }
-                }, 400L);
-            }
-        });
-        controles.addView(atras, new LinearLayout.LayoutParams(dp(48), dp(48)));
-
-        this.botonTransporte = new BotonTransporte(this);
-        this.botonTransporte.setBackground(cristal(40.0f, 0xFF4FC3F7, 0x00000000));
-        this.botonTransporte.color(0xFF06121C);
-        this.botonTransporte.tipo(BotonTransporte.PLAY);
-        this.botonTransporte.setOnClickListener(new View.OnClickListener() {
-            @Override // android.view.View.OnClickListener
-            public void onClick(View v) {
-                ControlMusica.enviar(MusicaActivity.this, 85);
-                manejador.postDelayed(new Runnable() {
-                    @Override // java.lang.Runnable
-                    public void run() {
-                        refrescar();
-                    }
-                }, 400L);
-            }
-        });
-        LinearLayout.LayoutParams parametrosPlay = new LinearLayout.LayoutParams(dp(64), dp(64));
-        parametrosPlay.leftMargin = dp(18);
-        parametrosPlay.rightMargin = dp(18);
-        controles.addView(this.botonTransporte, parametrosPlay);
-
-        BotonTransporte siguiente = new BotonTransporte(this);
-        siguiente.setBackground(cristal(30.0f, 0x26FFFFFF, BORDE));
-        siguiente.tipo(BotonTransporte.SIGUIENTE);
-        siguiente.setOnClickListener(new View.OnClickListener() {
-            @Override // android.view.View.OnClickListener
-            public void onClick(View v) {
-                ControlMusica.enviar(MusicaActivity.this, 87);
-                manejador.postDelayed(new Runnable() {
-                    @Override // java.lang.Runnable
-                    public void run() {
-                        refrescar();
-                    }
-                }, 400L);
-            }
-        });
-        controles.addView(siguiente, new LinearLayout.LayoutParams(dp(48), dp(48)));
-
-        this.fuenteVista = cajaTexto("", 11.5f, SUAVE, false);
-        this.fuenteVista.setGravity(Gravity.CENTER);
-        this.fuenteVista.setSingleLine(true);
-        this.fuenteVista.setEllipsize(TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams parametrosFuente = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        parametrosFuente.topMargin = dp(8);
-        tarjeta.addView(this.fuenteVista, parametrosFuente);
-
-        return tarjeta;
-    }
-
-    private View biblioteca() {
-        LinearLayout tarjeta = tarjeta(0x66FFFFFF);
-
-        tarjeta.addView(etiqueta("Reproductor predeterminado", "se abre al pulsar Abrir"));
-
-        /* fila del habitual: nombre + botón Abrir + botón Cambiar */
-        LinearLayout fila = new LinearLayout(this);
-        fila.setOrientation(LinearLayout.HORIZONTAL);
-        fila.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams parametrosFila = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        parametrosFila.topMargin = dp(8);
-        tarjeta.addView(fila, parametrosFila);
-
-        this.nombreHabitualVista = cajaTexto("", 15.0f, TEXTO, true);
-        fila.addView(this.nombreHabitualVista,
-                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f));
+        this.botonAbrir = cajaTexto("Ninguno elegido", 13.0f, SUAVE, false);
+        centro.addView(this.botonAbrir);
 
         Button botonAbrir = new Button(this);
         botonAbrir.setText("Abrir");
         botonAbrir.setTextColor(Color.WHITE);
         botonAbrir.setBackgroundColor(ACENTO);
-        botonAbrir.setPadding(dp(18), dp(10), dp(18), dp(10));
+        botonAbrir.setPadding(dp(24), dp(14), dp(24), dp(14));
         botonAbrir.setOnClickListener(new View.OnClickListener() {
             @Override // android.view.View.OnClickListener
             public void onClick(View v) {
@@ -339,214 +148,65 @@ public class MusicaActivity extends Activity {
                 }
             }
         });
-        fila.addView(botonAbrir, new LinearLayout.LayoutParams(dp(110), dp(48)));
+        centro.addView(botonAbrir, new LinearLayout.LayoutParams(dp(150), dp(52)));
 
         Button botonCambiar = new Button(this);
-        botonCambiar.setText("Cambiar");
+        botonCambiar.setText("Cambiar reproductor");
         botonCambiar.setTextColor(ACENTO);
         botonCambiar.setBackground(cristal(10.0f, 0x334FC3F7, 0x664FC3F7));
-        botonCambiar.setPadding(dp(14), dp(10), dp(14), dp(10));
+        botonCambiar.setPadding(dp(18), dp(10), dp(18), dp(10));
         botonCambiar.setOnClickListener(new View.OnClickListener() {
             @Override // android.view.View.OnClickListener
             public void onClick(View v) {
                 elegirReproductor();
             }
         });
-        fila.addView(botonCambiar, new LinearLayout.LayoutParams(dp(110), dp(48)));
+        centro.addView(botonCambiar);
 
-        /* sesiones activas (lo que suena de verdad en el móvil) */
-        tarjeta.addView(etiqueta("Reproductores sonando", "de dónde viene la música"));
-
-        this.filaReproductores = new LinearLayout(this);
-        this.filaReproductores.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams parametrosFilaRepro = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        parametrosFilaRepro.topMargin = dp(6);
-        tarjeta.addView(this.filaReproductores, parametrosFilaRepro);
-
-        this.avisoVista = cajaTexto("", 12.5f, TENUE, false);
-        this.avisoVista.setVisibility(View.GONE);
-        tarjeta.addView(this.avisoVista);
-
-        return tarjeta;
-    }
-
-    private View etiqueta(String titulo, String coletilla) {
-        LinearLayout fila = new LinearLayout(this);
-        fila.setOrientation(LinearLayout.HORIZONTAL);
-        fila.setGravity(Gravity.BOTTOM);
-        LinearLayout.LayoutParams parametros = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        parametros.topMargin = dp(16);
-        fila.setLayoutParams(parametros);
-        fila.addView(cajaTexto(titulo, 15.0f, TEXTO, true));
-        TextView resto = cajaTexto("  " + coletilla, 11.5f, 0xFF7A9AB4, false);
-        resto.setPadding(0, 0, 0, dp(1));
-        fila.addView(resto);
-        return fila;
+        return raiz;
     }
 
     /* ------------------------------------------------------------- refrescar */
 
     private void refrescar() {
         try {
-            pintarHora();
-            pintarReproductor();
-            pintarSesiones();
-            pintarHabitual();
-        } catch (Throwable ignorado) {
-            // la pantalla no se rompe por un dato raro
-        }
-    }
-
-    private void pintarHora() {
-        this.horaVista.setText(this.formatoHora.format(new Date()));
-        int nivel = nivelBateria();
-        this.bateriaVista.setText(nivel >= 0 ? ("Bat. " + nivel + " %") : "");
-    }
-
-    private void pintarReproductor() {
-        boolean hay = ServicioMusica.haySesion;
-        String titulo = hay ? ServicioMusica.titulo : "";
-        String artista = hay ? ServicioMusica.artista : "";
-        this.tituloVista.setText(titulo.length() > 0 ? titulo : "Sin reproducción");
-        this.artistaVista.setText(artista.length() > 0 ? artista
-                : (hay ? "Sin datos del reproductor" : "Abre un reproductor en el móvil"));
-        this.botonTransporte.tipo(ServicioMusica.sonando
-                ? BotonTransporte.PAUSA : BotonTransporte.PLAY);
-        this.caratulaVista.setImageBitmap(ServicioMusica.caratula);
-        long duracion = ServicioMusica.duracionMs;
-        long posicion = ServicioMusica.posicionActualMs();
-        if (duracion > 0) {
-            this.barraVista.fraccion((float) posicion / (float) duracion);
-            this.totalVista.setText(duracionTexto(duracion));
-        } else {
-            this.barraVista.fraccion(0.0f);
-            this.totalVista.setText("0:00");
-        }
-        this.actualVista.setText(duracionTexto(posicion));
-        String paquete = ServicioMusica.paquete;
-        String nombre = nombreDe(paquete);
-        this.fuenteVista.setText(nombre.length() > 0 ? ("Desde " + nombre) : "");
-    }
-
-
-    /* v154: muestra cuál es el reproductor predeterminado elegido (+ Elegir). */
-    private void pintarHabitual() {
-        try {
             String paquete = Tema.prefs(this).getString(Tema.K_APP_MUSICA, "");
             if (paquete.length() == 0) {
-                this.nombreHabitualVista.setText("Ninguno elegido");
-                this.nombreHabitualVista.setTextColor(SUAVE);
+                this.botonAbrir.setText("Ninguno elegido");
+                this.botonAbrir.setTextColor(SUAVE);
             } else {
-                this.nombreHabitualVista.setText(nombreDe(paquete));
-                this.nombreHabitualVista.setTextColor(TEXTO);
+                this.botonAbrir.setText(nombreDe(paquete));
+                this.botonAbrir.setTextColor(TEXTO);
             }
         } catch (Throwable ignorado) {
         }
     }
 
-    private void pintarSesiones() {
-        List<String[]> lista = ServicioMusica.appsMusica;
-        String habitual = "";
+    /* ------------------------------------------------------------- acciones */
+
+    private void abrirApp(String paquete) {
         try {
-            habitual = Tema.prefs(this).getString(Tema.K_APP_MUSICA, "");
+            if (paquete == null || paquete.length() == 0) {
+                return;
+            }
+            Intent intento = getPackageManager().getLaunchIntentForPackage(paquete);
+            if (intento != null) {
+                intento.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(intento);
+            } else {
+                aviso("No se puede abrir " + nombreDe(paquete) +
+                        " desde el coche: ábrela en el movil y dale al play");
+            }
         } catch (Throwable ignorado) {
+            aviso("No se ha podido abrir " + nombreDe(paquete));
         }
-        StringBuilder firma = new StringBuilder(habitual);
-        if (lista != null) {
-            for (int i = 0; i < lista.size(); i++) {
-                firma.append(lista.get(i)[0]).append(',');
-            }
-        }
-        if (firma.toString().equals(this.firmaSesiones) && this.filaReproductores.getChildCount() > 0) {
-            return;
-        }
-        this.firmaSesiones = firma.toString();
-        this.filaReproductores.removeAllViews();
-        if (lista == null || lista.isEmpty()) {
-            /* v151: antes se salía aquí y el botón "+ Elegir" no llegaba a
-               pintarse nunca cuando no había sesiones. */
-            TextView ninguno = cajaTexto("Ninguna app está sonando", 12.0f, SUAVE, false);
-            ninguno.setSingleLine(true);
-            LinearLayout.LayoutParams parametrosNinguno = new LinearLayout.LayoutParams(
-                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f);
-            parametrosNinguno.rightMargin = dp(10);
-            this.filaReproductores.addView(ninguno, parametrosNinguno);
-        }
-        for (int i = 0; i < lista.size() && i < 4; i++) {
-            final String paquete = lista.get(i)[0];
-            String nombre = lista.get(i)[1];
-            boolean activo = paquete != null && paquete.equals(ServicioMusica.paquete);
-            TextView chip = cajaTexto(nombre, 13.5f, activo ? 0xFFECFAFF : 0xFFD6E8F4, activo);
-            chip.setSingleLine(true);
-            chip.setEllipsize(TextUtils.TruncateAt.END);
-            chip.setGravity(Gravity.CENTER_VERTICAL);
-            chip.setPadding(dp(14), dp(12), dp(14), dp(12));
-            chip.setBackground(cristal(14.0f, activo ? 0x504FC3F7 : 0x1FFFFFFF,
-                    activo ? 0xAA4FC3F7 : BORDE));
-            chip.setOnClickListener(new View.OnClickListener() {
-                @Override // android.view.View.OnClickListener
-                public void onClick(View v) {
-                    ServicioMusica.controlar(paquete);
-                    refrescar();
-                }
-            });
-            LinearLayout.LayoutParams parametros = new LinearLayout.LayoutParams(
-                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f);
-            parametros.rightMargin = dp(10);
-            this.filaReproductores.addView(chip, parametros);
-        }
-        /* v150: el reproductor habitual, aunque ahora mismo no tenga sesión. */
-        boolean habitualActivo = false;
-        if (lista != null) {
-            for (int i = 0; i < lista.size(); i++) {
-                if (habitual.equals(lista.get(i)[0])) {
-                    habitualActivo = true;
-                }
-            }
-        }
-        if (habitual.length() > 0 && !habitualActivo) {
-            TextView chipHabitual = cajaTexto(nombreDe(habitual) + "  (abrir)", 13.0f, 0xFF9FBED4, false);
-            chipHabitual.setSingleLine(true);
-            chipHabitual.setEllipsize(TextUtils.TruncateAt.END);
-            chipHabitual.setGravity(Gravity.CENTER_VERTICAL);
-            chipHabitual.setPadding(dp(14), dp(12), dp(14), dp(12));
-            chipHabitual.setBackground(cristal(14.0f, 0x14FFFFFF, BORDE));
-            chipHabitual.setOnClickListener(new View.OnClickListener() {
-                @Override // android.view.View.OnClickListener
-                public void onClick(View v) {
-                    try {
-                        abrirApp(Tema.prefs(MusicaActivity.this).getString(Tema.K_APP_MUSICA, ""));
-                    } catch (Throwable ignorado) {
-                    }
-                }
-            });
-            LinearLayout.LayoutParams parametrosHabitual = new LinearLayout.LayoutParams(
-                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f);
-            parametrosHabitual.rightMargin = dp(10);
-            this.filaReproductores.addView(chipHabitual, parametrosHabitual);
-        }
-        TextView chipElegir = cajaTexto("+ Elegir", 13.0f, ACENTO, true);
-        chipElegir.setGravity(Gravity.CENTER);
-        chipElegir.setPadding(dp(12), dp(12), dp(12), dp(12));
-        chipElegir.setBackground(cristal(14.0f, 0x334FC3F7, 0x664FC3F7));
-        chipElegir.setOnClickListener(new View.OnClickListener() {
-            @Override // android.view.View.OnClickListener
-            public void onClick(View v) {
-                elegirReproductor();
-            }
-        });
-        this.filaReproductores.addView(chipElegir,
-                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
     /* v150: elegir el reproductor habitual entre todas las apps instaladas. */
     private void elegirReproductor() {
         try {
             java.util.LinkedHashMap<String, String> mapa = new java.util.LinkedHashMap<>();
-            android.content.pm.PackageManager gestor = getPackageManager();
+            PackageManager gestor = getPackageManager();
             List<String[]> activas = ServicioMusica.appsMusica;
             if (activas != null) {
                 for (int i = 0; i < activas.size(); i++) {
@@ -569,10 +229,21 @@ public class MusicaActivity extends Activity {
                 }
             } catch (Throwable ignorado) {
             }
-            /* v153: algunas apps de música (Meld, Metrolist, Musicolet…) no se
-               declaran con CATEGORY_APP_MUSIC ni tienen MediaBrowserService, así
-               que nunca aparecían. Barrido adicional por ACTION_MAIN con los
-               paquetes conocidos. */
+            try {
+                Intent intento = new Intent("android.media.browse.MediaBrowserService");
+                List<android.content.pm.ResolveInfo> encontradas = gestor.queryIntentServices(intento, 0);
+                for (int i = 0; i < encontradas.size(); i++) {
+                    android.content.pm.ResolveInfo info = encontradas.get(i);
+                    if (info.serviceInfo == null) {
+                        continue;
+                    }
+                    String paquete = info.serviceInfo.packageName;
+                    if (!mapa.containsKey(paquete)) {
+                        mapa.put(paquete, String.valueOf(info.loadLabel(gestor)));
+                    }
+                }
+            } catch (Throwable ignorado) {
+            }
             String[] conocidos = { "meld", "com.musicolet", "com.maxmpz.audioplayer",
                     "com.spotify.music", "com.google.android.apps.youtube.music" };
             for (int i = 0; i < conocidos.length; i++) {
@@ -601,21 +272,6 @@ public class MusicaActivity extends Activity {
                     } catch (Throwable ignorado) {
                     }
                 }
-            }
-            try {
-                Intent intento = new Intent("android.media.browse.MediaBrowserService");
-                List<android.content.pm.ResolveInfo> encontradas = gestor.queryIntentServices(intento, 0);
-                for (int i = 0; i < encontradas.size(); i++) {
-                    android.content.pm.ResolveInfo info = encontradas.get(i);
-                    if (info.serviceInfo == null) {
-                        continue;
-                    }
-                    String paquete = info.serviceInfo.packageName;
-                    if (!mapa.containsKey(paquete)) {
-                        mapa.put(paquete, String.valueOf(info.loadLabel(gestor)));
-                    }
-                }
-            } catch (Throwable ignorado) {
             }
             if (mapa.isEmpty()) {
                 aviso("No encuentro ningún reproductor instalado");
@@ -651,57 +307,27 @@ public class MusicaActivity extends Activity {
             Tema.prefs(this).edit().putString(Tema.K_APP_MUSICA, paquete).apply();
         } catch (Throwable ignorado) {
         }
-        this.firmaSesiones = "";
-        boolean controlado = ServicioMusica.controlar(paquete);
-        if (controlado) {
-            aviso("Ahora manda " + nombre);
-        } else {
-            aviso("Se abre " + nombre + ": dale al play y ya se controla desde aquí");
-            abrirApp(paquete);
-        }
+        aviso("Predeterminado: " + nombre);
         refrescar();
     }
 
-    private void abrirApp(String paquete) {
-        try {
-            if (paquete == null || paquete.length() == 0) {
-                return;
-            }
-            Intent intento = getPackageManager().getLaunchIntentForPackage(paquete);
-            if (intento != null) {
-                intento.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                startActivity(intento);
-            } else {
-                aviso("No se puede abrir " + nombreDe(paquete) +
-                        " desde el coche: ábrela en el móvil y dale al play");
-            }
-        } catch (Throwable ignorado) {
-            aviso("No se ha podido abrir " + nombreDe(paquete));
-        }
-    }
-
-    /* ---------------------------------------------------------------- acciones */
-
-    /** Pide al reproductor que ponga algo. No todos los reproductores lo aceptan. */
     private void aviso(String texto) {
         try {
-            if (this.avisoVista != null) {
-                this.avisoVista.setText(texto);
-                this.avisoVista.setVisibility(View.VISIBLE);
-                this.avisoVista.postDelayed(new Runnable() {
+            if (this.botonAbrir != null) {
+                this.botonAbrir.setText(texto);
+                this.botonAbrir.setTextColor(0xFFFFD24A);
+                this.botonAbrir.postDelayed(new Runnable() {
                     @Override // java.lang.Runnable
                     public void run() {
-                        if (avisoVista != null) {
-                            avisoVista.setVisibility(View.GONE);
-                        }
+                        refrescar();
                     }
-                }, 4000L);
+                }, 3000L);
             }
         } catch (Throwable ignorado) {
         }
     }
 
-    /* ------------------------------------------------------------------ ayudas */
+    /* ------------------------------------------------------------- ayudas */
 
     private String nombreDe(String paquete) {
         try {
@@ -723,7 +349,7 @@ public class MusicaActivity extends Activity {
                 return "YouTube Music";
             }
             try {
-                android.content.pm.PackageManager gestor = getPackageManager();
+                PackageManager gestor = getPackageManager();
                 android.content.pm.ApplicationInfo info = gestor.getApplicationInfo(paquete, 0);
                 return String.valueOf(gestor.getApplicationLabel(info));
             } catch (Throwable ignorado) {
@@ -734,66 +360,15 @@ public class MusicaActivity extends Activity {
         }
     }
 
-    private int nivelBateria() {
-        try {
-            Intent estado = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
-            if (estado == null) {
-                return -1;
-            }
-            int nivel = estado.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
-            int escala = estado.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
-            if (nivel < 0 || escala <= 0) {
-                return -1;
-            }
-            return Math.round((nivel * 100.0f) / escala);
-        } catch (Throwable ignorado) {
-            return -1;
-        }
-    }
-
-    private int ladoTarjeta() {
-        int ancho = getResources().getDisplayMetrics().widthPixels;
-        int disponible = ancho - dp(20) - dp(20) - dp(300) - dp(16) - dp(36);
-        int lado = (disponible - (dp(8) * 5)) / 6;
-        return Math.max(dp(84), lado);
-    }
-
-    private static String duracionTexto(long milisegundos) {
-        if (milisegundos < 0) {
-            milisegundos = 0;
-        }
-        long total = milisegundos / 1000L;
-        long minutos = total / 60L;
-        long segundos = total % 60L;
-        return minutos + ":" + (segundos < 10 ? "0" : "") + segundos;
-    }
-
-    /** Color estable a partir del título, para que cada disco tenga el suyo. */
-    private static int colorDe(String texto) {
-        int codigo = texto == null ? 0 : texto.hashCode();
-        int r = 28 + (Math.abs(codigo) % 44);
-        int g = 36 + (Math.abs(codigo / 7) % 44);
-        int b = 52 + (Math.abs(codigo / 13) % 48);
-        return Color.rgb(r, g, b);
-    }
-
     private TextView cajaTexto(String texto, float tamano, int color, boolean negrita) {
         TextView vista = new TextView(this);
         vista.setText(texto);
-        vista.setTextSize(TypedValue.COMPLEX_UNIT_SP, tamano);
+        vista.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, tamano);
         vista.setTextColor(color);
         if (negrita) {
             vista.setTypeface(vista.getTypeface(), android.graphics.Typeface.BOLD);
         }
         return vista;
-    }
-
-    private LinearLayout tarjeta(int colorBorde) {
-        LinearLayout tarjeta = new LinearLayout(this);
-        tarjeta.setOrientation(LinearLayout.VERTICAL);
-        tarjeta.setPadding(dp(18), dp(16), dp(18), dp(16));
-        tarjeta.setBackground(cristal(24.0f, CRISTAL, colorBorde));
-        return tarjeta;
     }
 
     private GradientDrawable cristal(float radio, int relleno, int borde) {
@@ -819,4 +394,6 @@ public class MusicaActivity extends Activity {
         } catch (Throwable ignorado) {
         }
     }
+
+    private TextView botonAbrir;
 }

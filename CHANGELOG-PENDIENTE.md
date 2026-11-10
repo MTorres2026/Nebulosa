@@ -1,3 +1,17 @@
+# Lote v155 (versionCode 155) — PENDIENTE DE PROBAR
+
+## v155 · Música: solo abrir la app, sin reproductor integrado
+
+A petición del usuario, la pantalla de Música ya no tiene reproductor
+integrado ni caratula:
+
+- Un unico boton grande **Abrir** lanza la app de musica predeterminada
+  (la que elijas con Cambiar reproductor / + Elegir).
+- Un boton **Cambiar reproductor** abre el selector de apps instaladas.
+- Si no hay ninguno elegido, se muestra Ninguno elegido y al pulsar Abrir
+  se abre el selector.
+- La musica suena dentro de la aplicacion abierta; Nebulosa solo la lanza.
+
 # Lote v154 (versionCode 154) — PENDIENTE DE PROBAR
 
 ## v154 · Música: abrir el reproductor elegido, sin más historias
