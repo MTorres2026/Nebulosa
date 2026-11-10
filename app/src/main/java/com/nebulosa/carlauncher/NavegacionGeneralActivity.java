@@ -1489,11 +1489,25 @@ public class NavegacionGeneralActivity extends Activity {
             if (huecoManiobra != null) {
                 huecoManiobra.setVisibility(View.GONE);
             }
-            mapa.setRutaNavegacion(null, null, Double.NaN, Double.NaN);
-            mapa.setVisibility(View.GONE);
+            try {
+                if (mapa != null) {
+                    mapa.setRutaNavegacion(null, null, Double.NaN, Double.NaN);
+                    mapa.setVisibility(View.GONE);
+                }
+            } catch (Throwable ignorado) {
+            }
             if (mapa3d != null) {
-                mapa3d.actualizar(null, null, Double.NaN, Double.NaN, false);
+                try {
+                    mapa3d.actualizar(null, null, Double.NaN, Double.NaN, false);
+                } catch (Throwable ignorado) {
+                }
                 mapa3d.pausar();
+            }
+            /* Asegurarse de que el contenedor del mapa (MapaRutaView + MapView)
+               desaparezca por completo aunque alguna vista sea null. */
+            View contenedorMapa = findViewById(R.id.contenedor_mapa_nav);
+            if (contenedorMapa != null) {
+                contenedorMapa.setVisibility(View.GONE);
             }
             return;
         }
@@ -1565,6 +1579,10 @@ public class NavegacionGeneralActivity extends Activity {
             txtEstado.setText("Calculando ruta…");
         } else if (gps.tieneDestino()) {
             txtEstado.setText(gps.senalBuena() ? "GPS OK" : "GPS débil");
+        }
+        View contenedorMapa = findViewById(R.id.contenedor_mapa_nav);
+        if (contenedorMapa != null) {
+            contenedorMapa.setVisibility(View.VISIBLE);
         }
         mapa.setVisibility(View.VISIBLE);
         mapa.setRutaNavegacion(gps.ruta(), gps.ultima(),

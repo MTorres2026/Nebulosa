@@ -1,3 +1,12 @@
+# Lote v160 (versionCode 160) — PENDIENTE DE PROBAR
+
+## v160 · GPS: al apagar, oculta el contenedor del mapa por completo
+
+En la v159 se pausaba el MapView pero el cuadro del mapa seguía visible.
+Ahora, al apagar el GPS, se busca el contenedor del mapa directamente
+(`contenedor_mapa_nav`) y se pone en GONE, además de pausar el MapView y
+ocultar el mapa propio. Al encender, se vuelve a poner en VISIBLE.
+
 # Lote v159 (versionCode 159) — PENDIENTE DE PROBAR
 
 ## v159 · GPS: al apagar, detiene el mapa MapLibre por completo
