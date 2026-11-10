@@ -209,3 +209,40 @@ contrario**. Al arreglarlo, invertir la fracción (`1 - fracción`) cuando
 
 **Nota del usuario:** ya puede borrar el fondo Drácula (7) desde Ajustes; no hace
 falta tocarlo en el código.
+
+## 5. Poder elegir el velocímetro (pedido 2026-11-08, v128)
+
+> «Quiero que tengas pendiente una opción nueva para cambiar de velocímetro, para
+> que haya varias opciones para elegir y poner en la pantalla principal. Te voy a
+> pasar unos diseños para que valores y me digas si lo puedes hacer. Es como
+> opción dentro del CAR launcher.»
+
+**Sí se puede.** Es un desplegable de estilos y una clase que sepa pintar cada uno.
+Cada estilo es dibujo a mano (Canvas), así que cada uno cuesta su rato; no es
+cosmética gratis. El usuario pasará diseños de referencia.
+
+### Plan
+
+1. **Preferencia** `nebulosa_prefs/gauge_estilo` (entero). Por defecto el que se
+   elija como principal (hoy: el minimalista de la v128).
+2. **`GaugeView.setEstilo(int)`** con métodos separados:
+   `dibujarSobrio` (el de la v128), `dibujarCluster` (arco + número + laterales),
+   `dibujarLineal` (barra vertical izquierda/derecha + número grande),
+   `dibujarAnalogo` (aguja clásica con escala), `dibujarCompacto` (pequeño).
+   La API (`setValor`, `setEtiqueta`, `setEstado`, `setColorAcento`) se mantiene.
+3. **Selector dentro de la app**: en Ajustes una fila «Velocímetro» que abre un
+   diálogo con **minivistas de verdad** (un `GaugeView` pequeño por estilo, con el
+   valor 78 de muestra y su nombre debajo), como en la captura que pasó el usuario
+   («Selecciona tu Velocímetro», 5 opciones). Al tocar, se guarda y se repinta la
+   pantalla principal sin reiniciar.
+4. **Los laterales** (Autonomía GOM, Marcha, Modo) hoy son parte del bloque del
+   cuadro: en los estilos minimalistas se ocultan; en «Cluster completo» se quedan.
+
+### Cuidados
+
+- El velocímetro se usa en **tres sitios**: pantalla principal, demo de conducción
+  (`PantallaConduccionView`) y widgets. Un estilo muy ancho puede descuadrar el
+  widget pequeño: cada estilo debe aguantar tamaños pequeños.
+- El acento del tema y el modo claro/oscuro tienen que seguir funcionando en todos
+  los estilos (`setColorAcento`, `setColoresTexto`).
+- **No compilar** al añadirlo hasta que el usuario lo pida (regla de la casa).
