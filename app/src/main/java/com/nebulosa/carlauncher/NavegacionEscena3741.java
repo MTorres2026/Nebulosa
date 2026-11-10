@@ -1089,7 +1089,7 @@ public class NavegacionEscena3741 {
     private float chip(Canvas canvas, float f, float f2, float f3, RectF rectF, int i, String str, boolean z) {
         float fDp = dp();
         this.t.setTextSize(12.0f * fDp);
-        rectF.set(f, f2, (14.0f * fDp) + (6.0f * fDp) + this.t.measureText(str) + (18.0f * fDp) + f, f2 + f3);
+        rectF.set(f, f2, (14.0f * fDp) + (6.0f * fDp) + this.t.measureText(str) + (14.0f * fDp) + f, f2 + f3);
         this.p.setColor(z ? -15326406 : -15656404);
         float f4 = f3 / 2.0f;
         canvas.drawRoundRect(rectF, f4, f4, this.p);
@@ -1102,17 +1102,17 @@ public class NavegacionEscena3741 {
         float f6 = f2 + f4;
         int i2 = z ? this.acento : -7035976;
         if (i == 0) {
-            casaIcon(canvas, f5, f6, fDp * 7.0f, i2);
+            casaIcon(canvas, f5, f6, fDp * 4.6f, i2);
         } else if (i == 1) {
-            maletinIcon(canvas, f5, f6, fDp * 7.0f, i2);
+            maletinIcon(canvas, f5, f6, fDp * 4.6f, i2);
         } else if (i == 3) {
-            rayoIcon(canvas, f5, f6, fDp * 7.0f, i2);
+            rayoIcon(canvas, f5, f6, fDp * 4.6f, i2);
         } else {
-            relojIcon(canvas, f5, f6, fDp * 7.0f, i2);
+            relojIcon(canvas, f5, f6, fDp * 4.6f, i2);
         }
         this.t.setTextAlign(Paint.Align.LEFT);
         this.t.setColor(z ? -1906448 : -4799791);
-        canvas.drawText(str, f + (fDp * 26.0f), f6 + (this.t.getTextSize() * 0.35f), this.t);
+        canvas.drawText(str, f + (fDp * 23.0f), f6 + (this.t.getTextSize() * 0.35f), this.t);
         return rectF.right;
     }
 
