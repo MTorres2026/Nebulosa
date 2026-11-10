@@ -1,3 +1,14 @@
+# Lote v139 (versionCode 139) — PENDIENTE DE PROBAR
+
+## v139 · Pista cian y ala izquierda útil
+- `dibujarAlasCluster()`: la pista del aro pasa a **cian translúcido**
+  (`0x4619E3FF`) en vez del gris del tema. Se guarda y se restaura el color
+  anterior para no contaminar los otros estilos, que comparten el `Paint`.
+- Ala izquierda sin OBD: ya **no repite la batería del móvil** (está arriba a la
+  derecha). Ahora muestra **altitud del GPS** (`Location.hasAltitude()`) y, si no
+  la hay, **distancia del viaje** (`Tema.fmtDistancia`).
+- Con OBD sigue mandando la autonomía y el nivel de energía.
+
 # Lote v138 (versionCode 138) — PENDIENTE DE PROBAR
 
 ## v138 · Las alas salen siempre (con datos de verdad)

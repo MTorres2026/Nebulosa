@@ -671,8 +671,12 @@ public class GaugeView extends View {
         float alaAncho = (w * 0.5f) - (radio * 1.06f) - margen;
 
         RectF aro = new RectF(cx - radio, cy - radio, cx + radio, cy + radio);
+        /* v139: pista cian translúcida (como en el diseño original), no gris. */
+        int colorPistaAnterior = this.arcoFondo.getColor();
+        this.arcoFondo.setColor(0x4619E3FF);
         this.arcoFondo.setStrokeWidth(grosor);
         canvas.drawArc(aro, 150.0f, 240.0f, false, this.arcoFondo);
+        this.arcoFondo.setColor(colorPistaAnterior);
         arcoDetallado(canvas, cx, cy, aro, 150.0f, fraccion() * 240.0f, color, grosor);
 
         /* Aro exterior fino y marcas. */

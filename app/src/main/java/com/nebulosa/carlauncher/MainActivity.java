@@ -1526,12 +1526,20 @@ public class MainActivity extends Activity {
                 extraIzq = etiquetaEnergia.isEmpty() ? cantidad : etiquetaEnergia + " " + cantidad;
             }
             if (valorIzq.isEmpty() && extraIzq.isEmpty()) {
-                /* Sin OBD: batería del móvil, que es un dato de verdad. */
-                String bateria = soloNumero(this.bateriaTxt == null ? "" : String.valueOf(this.bateriaTxt.getText()));
-                if (!bateria.isEmpty()) {
-                    tituloIzq = "BATERÍA";
-                    valorIzq = bateria + " %";
-                    extraIzq = "Móvil";
+                /* v139: sin OBD, la batería del móvil ya se ve arriba a la derecha;
+                   aquí va algo que no se repite: altitud del GPS o el viaje. */
+                String altitud = "";
+                if (this.ultimaUbicacion != null && this.ultimaUbicacion.hasAltitude()) {
+                    altitud = Math.round(this.ultimaUbicacion.getAltitude()) + " m";
+                }
+                if (!altitud.isEmpty()) {
+                    tituloIzq = "ALTITUD";
+                    valorIzq = altitud;
+                    extraIzq = "GPS";
+                } else {
+                    tituloIzq = "VIAJE";
+                    valorIzq = Tema.fmtDistancia(this, this.distanciaM);
+                    extraIzq = "";
                 }
             }
 

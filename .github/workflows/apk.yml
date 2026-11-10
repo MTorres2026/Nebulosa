@@ -14,8 +14,8 @@ permissions:
   contents: write
 
 env:
-  APK_NAME: Nebulosa-v138-alas-siempre.apk
-  RELEASE_TAG: v138
+  APK_NAME: Nebulosa-v139-alas-cyan.apk
+  RELEASE_TAG: v139
 
 jobs:
   apk:
@@ -124,12 +124,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NOTAS="Las alas del cluster salen siempre, sin depender del OBD: si el coche no da datos, el ala izquierda muestra la batería del móvil y la derecha los satélites del GPS y si hay posición fijada. Si el OBD responde, vuelven autonomía, nivel de energía, límite de la vía y radar."
+          NOTAS="La pista del aro va ahora en cian translúcido (como el diseño original, antes gris). Y el ala izquierda deja de repetir la batería del móvil, que ya sale arriba: sin OBD muestra la altitud del GPS y, si no hay, la distancia del viaje."
           NOTAS="$NOTAS
-          versionCode 138 · versionName 3.7.78-alas-siempre · minSdk 24 · target 34. Firma estable: se instala encima de la v137 sin desinstalar."
+          versionCode 139 · versionName 3.7.79-alas-cyan · minSdk 24 · target 34. Firma estable: se instala encima de la v138 sin desinstalar."
           gh release view "$RELEASE_TAG" >/dev/null 2>&1 || gh release create "$RELEASE_TAG" \
             --target "$GITHUB_SHA" \
-            --title "Nebulosa $RELEASE_TAG · 3.7.78-alas-siempre" \
+            --title "Nebulosa $RELEASE_TAG · 3.7.79-alas-cyan" \
             --notes "$NOTAS"
           gh release upload "$RELEASE_TAG" "out/${{ env.APK_NAME }}" --clobber
 
@@ -141,6 +141,6 @@ jobs:
           git config user.email "ci@nebulosa.local"
           cp "out/${{ env.APK_NAME }}" "./$APK_NAME"
           git add -f "$APK_NAME"
-          git commit -qm "APK v138 (artefacto de compilacion)"
+          git commit -qm "APK v139 (artefacto de compilacion)"
           git tag -f "apk-$RELEASE_TAG"
           git push -f origin "refs/tags/apk-$RELEASE_TAG"
