@@ -1212,6 +1212,18 @@ final class MapaNav3D {
         moverCamara(true);
     }
 
+    /* v145: al cambiar de tamaño la caja, se fuerza al mapa a recomponerse. */
+    void refrescar() {
+        try {
+            if (mapa != null) {
+                mapa.requestLayout();
+                mapa.invalidate();
+            }
+        } catch (Throwable unused) {
+        }
+        moverCamara(true);
+    }
+
     void pausar() {
         animandoChevrones = false;
         try {

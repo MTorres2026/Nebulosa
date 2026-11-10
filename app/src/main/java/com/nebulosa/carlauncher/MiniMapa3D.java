@@ -8,6 +8,7 @@ import android.os.SystemClock;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.TextView;
 
 /**
  * v140: mapa 3D de verdad (MapLibre) para el panelito de la pantalla de
@@ -28,6 +29,7 @@ final class MiniMapa3D {
     private final long arranque = SystemClock.elapsedRealtime();
     private boolean abandonado;
     private String etapa = "";
+    private TextView diagnostico;
 
     MiniMapa3D(Activity actividad) {
         this.actividad = actividad;
@@ -66,6 +68,18 @@ final class MiniMapa3D {
                el ciclo llegaba con el MapView todavía a null. */
             this.mapa.iniciar(new Bundle());
             this.mapa.reanudar();
+            /* v145: rótulo de diagnóstico DENTRO de la caja (encima del mapa),
+               para que se lea aunque la escena tape lo demás. Se quita solo
+               cuando el 3D ya pinta (estado "ok" y caja visible). */
+            this.diagnostico = new TextView(this.actividad);
+            this.diagnostico.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 8.0f);
+            this.diagnostico.setTextColor(0xFFFFD24A);
+            this.diagnostico.setPadding(dp(3.0f), dp(1.0f), dp(3.0f), dp(1.0f));
+            this.diagnostico.setBackgroundColor(0x99000000);
+            this.diagnostico.setSingleLine(true);
+            FrameLayout.LayoutParams lpTxt = new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
+            this.caja.addView(this.diagnostico, lpTxt);
         } catch (Throwable ignorado) {
             this.etapa = "error-init";
             this.caja.setVisibility(View.GONE);
@@ -122,6 +136,7 @@ final class MiniMapa3D {
             flp.width = ancho;
             flp.height = alto;
             this.caja.setLayoutParams(flp);
+            this.caja.bringToFront();
         } catch (Throwable ignorado) {
             // si no se puede recolocar, se queda como estaba
         }
@@ -136,7 +151,11 @@ final class MiniMapa3D {
             this.caja.setVisibility(View.VISIBLE);
             aplicarSitio();
             if (ver) {
+                /* v145: la escena se sube al frente (`bringToFront`) al entrar en
+                   conducción, así que la caja tiene que volver a subirse ella. */
+                this.caja.bringToFront();
                 this.mapa.reanudar();
+                this.mapa.refrescar();
             }
         } catch (Throwable ignorado) {
             this.caja.setVisibility(View.GONE);
@@ -204,6 +223,15 @@ final class MiniMapa3D {
 
     /** Le pasa la posición y la ruta, como al mapa grande. */
     void actualizar(GpsConduccion3718 gps) {
+        if (this.diagnostico != null) {
+            try {
+                String texto = "3D: " + estado();
+                this.diagnostico.setText(texto);
+                boolean estorba = this.visible && "ok".equals(estado());
+                this.diagnostico.setVisibility(estorba ? View.GONE : View.VISIBLE);
+            } catch (Throwable ignorado) {
+            }
+        }
         if (gps == null) {
             return;
         }

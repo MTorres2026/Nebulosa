@@ -1,3 +1,22 @@
+# Lote v145 (versionCode 145) — PENDIENTE DE PROBAR
+
+## v145 · La caja del mapa se quedaba detrás de la pantalla de conducción
+Síntoma (captura): caja del panel **vacía** con ruta activa. Con `mapaExternoActivo`
+a `true` (por eso no se pintaban las teselas) pero sin ver el mapa: `MainActivity`
+hace `pantallaConduccionView.bringToFront()`, que la sube al último hijo de `raiz`,
+por encima de la caja del mapa.
+
+- `MiniMapa3D.visible(true)` y cada `aplicarSitio()`: **`caja.bringToFront()`**.
+- `MapaNav3D.refrescar()`: `requestLayout` + `invalidate` + `moverCamara(true)` al
+  estirar la caja (los mapas a veces no se recomponen al cambiar de tamaño).
+- Rótulo de estado **dentro de la caja** (TextView 8sp, encima del mapa): se ve
+  aunque la escena tape el resto; se oculta solo cuando el estado es `ok` y la
+  caja está a tamaño completo.
+
+## Cómo se lee el rótulo
+`3D: ok` · `3D: esperando-mapa` · `3D: estilo(n)` · `3D: estilo-ok/sin-pos` ·
+`3D: sin-3d` · `3D: error-init`
+
 # Lote v144 (versionCode 144) — PENDIENTE DE PROBAR
 
 ## v144 · El 3D aparecía en la esquina de la pantalla de inicio

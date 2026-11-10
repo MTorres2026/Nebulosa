@@ -14,8 +14,8 @@ permissions:
   contents: write
 
 env:
-  APK_NAME: Nebulosa-v144-panel-3d-sitio.apk
-  RELEASE_TAG: v144
+  APK_NAME: Nebulosa-v145-panel-3d-frente.apk
+  RELEASE_TAG: v145
 
 jobs:
   apk:
@@ -124,12 +124,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NOTAS="El mapa 3D ya arranca (se vio el globo terracqueo en la esquina). Ahora la caja se crea solo cuando la pantalla de conduccion se esta dibujando y nace ya dentro de la caja del panel, nunca en la esquina de la pantalla de inicio; al ocultar la pantalla se destruye."
+          NOTAS="El mapa 3D ya cargaba, pero la caja se quedaba DEBAJO de la pantalla de conduccion porque esa pantalla se sube al frente (bringToFront) al entrar. Ahora la caja se sube al frente al mostrarse y al colocarse, y lleva dentro su propio rotulo de estado."
           NOTAS="$NOTAS
-          versionCode 144 · versionName 3.7.84-panel-3d-sitio · minSdk 24 · target 34. Firma estable: se instala encima de la v143 sin desinstalar."
+          versionCode 145 · versionName 3.7.85-panel-3d-frente · minSdk 24 · target 34. Firma estable: se instala encima de la v144 sin desinstalar."
           gh release view "$RELEASE_TAG" >/dev/null 2>&1 || gh release create "$RELEASE_TAG" \
             --target "$GITHUB_SHA" \
-            --title "Nebulosa $RELEASE_TAG · 3.7.84-panel-3d-sitio" \
+            --title "Nebulosa $RELEASE_TAG · 3.7.85-panel-3d-frente" \
             --notes "$NOTAS"
           gh release upload "$RELEASE_TAG" "out/${{ env.APK_NAME }}" --clobber
 
@@ -141,6 +141,6 @@ jobs:
           git config user.email "ci@nebulosa.local"
           cp "out/${{ env.APK_NAME }}" "./$APK_NAME"
           git add -f "$APK_NAME"
-          git commit -qm "APK v144 (artefacto de compilacion)"
+          git commit -qm "APK v145 (artefacto de compilacion)"
           git tag -f "apk-$RELEASE_TAG"
           git push -f origin "refs/tags/apk-$RELEASE_TAG"
