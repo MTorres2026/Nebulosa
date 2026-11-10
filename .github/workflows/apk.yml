@@ -129,7 +129,7 @@ jobs:
           versionCode 143 · versionName 3.7.83-panel-3d-etapa · minSdk 24 · target 34. Firma estable: se instala encima de la v142 sin desinstalar."
           gh release view "$RELEASE_TAG" >/dev/null 2>&1 || gh release create "$RELEASE_TAG" \
             --target "$GITHUB_SHA" \
-            --title "Nebulosa $RELEASE_TAG · 3.7.82-panel-3d-arranque" \
+            --title "Nebulosa $RELEASE_TAG · 3.7.83-panel-3d-etapa" \
             --notes "$NOTAS"
           gh release upload "$RELEASE_TAG" "out/${{ env.APK_NAME }}" --clobber
 
