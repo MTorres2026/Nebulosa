@@ -2618,6 +2618,11 @@ public class MainActivity extends Activity {
         pintarIconoMedia(this.mPause, android.R.drawable.ic_media_pause);
         pintarIconoMedia(this.mNext, android.R.drawable.ic_media_next);
         TextView textView = this.textos.get("w_musica");
+        /* v148: cada segundo se apunta lo que suena, para la pantalla de Música. */
+        if (ServicioMusica.haySesion) {
+            HistorialMusica.anotar(this, ServicioMusica.titulo, ServicioMusica.artista,
+                    ServicioMusica.paquete);
+        }
         if (ServicioMusica.activo && ServicioMusica.haySesion) {
             this.mPrev.setAlpha(ServicioMusica.puedeAnterior() ? 1.0f : 0.62f);
             this.mNext.setAlpha(ServicioMusica.puedeSiguiente() ? 1.0f : 0.62f);
@@ -3230,6 +3235,14 @@ public class MainActivity extends Activity {
     }
 
     private void abrirMusica() {
+        /* v148: el botón Música abre la pantalla propia de Nebulosa, que además
+           deja abrir la app externa si hace falta. */
+        try {
+            startActivity(new Intent(this, MusicaActivity.class));
+            return;
+        } catch (Throwable ignorado) {
+            // si algo falla, se sigue con el comportamiento de siempre
+        }
         String string = Tema.prefs(this).getString(Tema.K_APP_MUSICA, "");
         if ((string == null || string.isEmpty() || !lanzarPaquete(new String[]{string}, null)) && !lanzarPaquete(new String[]{PAQUETE_MELD, "com.spotify.music", "com.google.android.apps.youtube.music"}, null)) {
             Intent intent = new Intent("android.intent.action.MAIN");

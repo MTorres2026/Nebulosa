@@ -1,3 +1,27 @@
+# Lote v148 (versionCode 148) — PENDIENTE DE PROBAR
+
+## v148 · Pantalla de Música propia
+El botón **Música** del inicio (y el de la pantalla de conducción) abre ahora
+`MusicaActivity` en vez de lanzar la app externa a secas.
+
+- **Izquierda (300 dp)**: reproductor con carátula de 196 dp (tamaño medio),
+  título, artista, barra de progreso con tiempos y botones atrás / play-pausa /
+  siguiente. Todo sale de la sesión real del móvil (`ServicioMusica`).
+- **Derecha**: buscador (abre un cuadro para escribir la canción y manda
+  `MEDIA_PLAY_FROM_SEARCH`), chips de **reproductores activos** (se puede cambiar
+  de sesión con `ServicioMusica.controlar(paquete)`) y rejilla de 6 columnas con
+  el **historial real** de lo escuchado.
+- `HistorialMusica`: guarda los últimos 12 títulos/artistas (solo texto).
+- `BotonTransporte`: botones ⏮ ⏯ ⏭ dibujados a mano con `Path`, sin depender de
+  caracteres que no todos los equipos tienen.
+- Arriba a la izquierda, **←** para volver al inicio; hora y batería.
+
+## Límites (dichos antes de hacerlo)
+- Buscar dentro del catálogo de Spotify (playlists, álbumes) **no** es posible sin
+  cuenta y SDK de Spotify. No se simula.
+- Pulsar una canción del historial pide al reproductor que la ponga; depende de
+  que ese reproductor acepte `MEDIA_PLAY_FROM_SEARCH`.
+
 # Lote v147 (versionCode 147) — PENDIENTE DE PROBAR
 
 ## v147 · El mapa 3D del panel ya funciona

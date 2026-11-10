@@ -24,6 +24,12 @@ public class ServicioMusica extends NotificationListenerService {
     private static volatile long posicionBaseMs = 0;
     public static volatile boolean sonando = false;
     public static volatile String titulo = "";
+    /* v148: qué app suena y qué apps de música hay activas (para la pantalla
+       de Música: chips de reproductor y etiqueta "Desde ..."). */
+    public static volatile String paquete = "";
+    public static volatile java.util.List<String[]> sesiones = new java.util.ArrayList<>();
+    private static volatile java.util.HashMap<String, MediaController> controladores =
+            new java.util.HashMap<>();
     private MediaController controlador;
     private MediaSessionManager sesiones;
     private final MediaController.Callback cambios = new MediaController.Callback() { // from class: com.nebulosa.carlauncher.ServicioMusica.1
@@ -102,6 +108,25 @@ public class ServicioMusica extends NotificationListenerService {
         this.controlador = mediaController2;
         controladorActual = mediaController2;
         haySesion = this.controlador != null;
+        try {
+            java.util.ArrayList<String[]> lista = new java.util.ArrayList<>();
+            java.util.HashMap<String, MediaController> mapa = new java.util.HashMap<>();
+            if (list != null) {
+                for (int i = 0; i < list.size(); i++) {
+                    MediaController control = (MediaController) list.get(i);
+                    if (control == null || control.getPackageName() == null) {
+                        continue;
+                    }
+                    String nombrePaquete = control.getPackageName();
+                    mapa.put(nombrePaquete, control);
+                    lista.add(new String[]{nombrePaquete, nombreDeApp(nombrePaquete)});
+                }
+            }
+            sesiones = lista;
+            controladores = mapa;
+            paquete = mediaController2 == null ? "" : String.valueOf(mediaController2.getPackageName());
+        } catch (Throwable ignorado) {
+        }
         MediaController mediaController3 = this.controlador;
         if (mediaController3 != null) {
             mediaController3.registerCallback(this.cambios);
@@ -116,7 +141,42 @@ public class ServicioMusica extends NotificationListenerService {
         }
     }
 
-    public void aplicarMetadata(MediaMetadata mediaMetadata) {
+    /* Nombre legible de la app (Spotify, YouTube Music…). */
+    private String nombreDeApp(String nombrePaquete) {
+        try {
+            android.content.pm.PackageManager gestor = getPackageManager();
+            android.content.pm.ApplicationInfo info = gestor.getApplicationInfo(nombrePaquete, 0);
+            return String.valueOf(gestor.getApplicationLabel(info));
+        } catch (Throwable ignorado) {
+            return nombrePaquete;
+        }
+    }
+
+    /** v148: pasa a controlar la sesión de una app concreta. */
+    public static boolean controlar(String nombrePaquete) {
+        try {
+            if (nombrePaquete == null) {
+                return false;
+            }
+            MediaController control = controladores.get(nombrePaquete);
+            if (control == null) {
+                return false;
+            }
+            controladorActual = control;
+            haySesion = true;
+            paquete = nombrePaquete;
+            try {
+                ServicioMusica.aplicarMetadata(control.getMetadata());
+                ServicioMusica.aplicarEstado(control.getPlaybackState());
+            } catch (Throwable ignorado) {
+            }
+            return true;
+        } catch (Throwable ignorado) {
+            return false;
+        }
+    }
+
+    public static void aplicarMetadata(MediaMetadata mediaMetadata) {
         if (mediaMetadata == null) {
             return;
         }
@@ -147,7 +207,7 @@ public class ServicioMusica extends NotificationListenerService {
         caratula = bitmap;
     }
 
-    public void aplicarEstado(PlaybackState playbackState) {
+    public static void aplicarEstado(PlaybackState playbackState) {
         if (playbackState == null) {
             return;
         }

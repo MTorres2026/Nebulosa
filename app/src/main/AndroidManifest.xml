@@ -156,6 +156,11 @@
             android:screenOrientation="landscape"
             android:resizeableActivity="true"/>
         <activity
+            android:name="com.nebulosa.carlauncher.MusicaActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
+            android:exported="false"
+            android:screenOrientation="landscape"/>
+        <activity
             android:name="com.nebulosa.carlauncher.NavegacionGeneralActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
             android:exported="false"
