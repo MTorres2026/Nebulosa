@@ -2755,7 +2755,9 @@ public class MainActivity extends Activity {
         }
         gridLayout.removeAllViews();
         List<String> listCargar = Favoritos.cargar(this);
-        List<String> visibles = listCargar.size() > 4 ? listCargar.subList(0, 4) : listCargar;
+        /* v128: hasta 6 accesos directos (antes 4). */
+        List<String> visibles = listCargar.size() > 6 ? listCargar.subList(0, 6) : listCargar;
+        this.favoritosCompactos = visibles.size() > 4;
         if (this.favHint != null) {
             this.favHint.setVisibility(listCargar.isEmpty() ? 0 : 8);
         }
@@ -2784,7 +2786,7 @@ public class MainActivity extends Activity {
             } catch (PackageManager.NameNotFoundException unused) {
             }
         }
-        if (visibles.size() < 4) {
+        if (visibles.size() < 6) {
             LinearLayout linearLayoutCrearCeldaFavorita2 = crearCeldaFavorita(getDrawable(android.R.drawable.ic_input_add), "Añadir", true, iColorAcento);
             linearLayoutCrearCeldaFavorita2.setContentDescription("Añadir aplicación favorita");
             linearLayoutCrearCeldaFavorita2.setOnClickListener(new View.OnClickListener() { // from class: com.nebulosa.carlauncher.MainActivity.55
@@ -2813,6 +2815,8 @@ public class MainActivity extends Activity {
         startActivity(new Intent(this, (Class<?>) AppsActivity.class));
     }
 
+    private boolean favoritosCompactos;
+
     private LinearLayout crearCeldaFavorita(Drawable drawable, String str, boolean z, int i) {
         LinearLayout linearLayout = new LinearLayout(this);
         linearLayout.setOrientation(0);
@@ -2821,12 +2825,15 @@ public class MainActivity extends Activity {
         linearLayout.setFocusable(true);
         /* v128: los accesos directos de arriba a la derecha ocupaban demasiado.
            Celda 48→38 dp e icono 40→30 dp (se ven igual de bien y caben más). */
+        /* v128: con 5 o 6 accesos se aprieta un poco más para que quepan todos. */
+        int celda = this.favoritosCompactos ? dp(33) : dp(38);
+        int icono = this.favoritosCompactos ? dp(26) : dp(30);
         linearLayout.setPadding(dp(2), dp(2), dp(2), dp(2));
-        LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(dp(38), dp(38));
+        LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(celda, celda);
         layoutParams.setMargins(dp(3), 0, dp(3), 0);
         linearLayout.setLayoutParams(layoutParams);
         ImageView imageView = new ImageView(this);
-        imageView.setLayoutParams(new LinearLayout.LayoutParams(dp(30), dp(30)));
+        imageView.setLayoutParams(new LinearLayout.LayoutParams(icono, icono));
         imageView.setImageDrawable(drawable);
         if (z) {
             imageView.setColorFilter(i);
