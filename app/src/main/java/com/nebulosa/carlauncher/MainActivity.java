@@ -1474,10 +1474,8 @@ public class MainActivity extends Activity {
         this.pagina = iMax;
         this.scrollWidgets.setVisibility(iMax == 1 ? 0 : 8);
         this.panelViaje.setVisibility(this.pagina == 2 ? 0 : 8);
-        View view = this.panelFavDer;
-        if (view != null) {
-            view.setVisibility(this.pagina == 0 ? 0 : 8);
-        }
+        /* v133: los accesos directos están ahora en la columna izquierda y no
+           se ocultan al cambiar de página. */
         actualizarEscenaCarretera();
         this.pagTxt.setText(new String[]{"Escaparate ♞○○", "Widgets ○♞○", "Viaje ○○♞"}[this.pagina].replace((char) 9822, (char) 9679));
         if (this.pagina == 2) {
@@ -2809,7 +2807,7 @@ public class MainActivity extends Activity {
                         return MainActivity.this.m27lambda$cargarFavoritos$40$comnebulosacarlauncherMainActivity(str, string, view);
                     }
                 });
-                this.favGridDer.addView(linearLayoutCrearCeldaFavorita);
+                anadirCeldaFavorito(linearLayoutCrearCeldaFavorita);
             } catch (PackageManager.NameNotFoundException unused) {
             }
         }
@@ -2822,7 +2820,7 @@ public class MainActivity extends Activity {
                     MainActivity.this.m28lambda$cargarFavoritos$41$comnebulosacarlauncherMainActivity(view);
                 }
             });
-            this.favGridDer.addView(linearLayoutCrearCeldaFavorita2);
+            anadirCeldaFavorito(linearLayoutCrearCeldaFavorita2);
         }
     }
 
@@ -2840,6 +2838,34 @@ public class MainActivity extends Activity {
     void m28lambda$cargarFavoritos$41$comnebulosacarlauncherMainActivity(View view) {
         Toast.makeText(this, "Mantén pulsada una app para fijarla aquí", 1).show();
         startActivity(new Intent(this, (Class<?>) AppsActivity.class));
+    }
+
+    /* v133: los accesos directos van junto al velocímetro, en columnas de 3. */
+    private void anadirCeldaFavorito(View celda) {
+        LinearLayout grid = this.favGridDer;
+        if (grid == null || celda == null) {
+            return;
+        }
+        grid.setOrientation(LinearLayout.VERTICAL);
+        int total = 0;
+        for (int i = 0; i < grid.getChildCount(); i++) {
+            View fila = grid.getChildAt(i);
+            if (fila instanceof ViewGroup) {
+                total += ((ViewGroup) fila).getChildCount();
+            }
+        }
+        int filaNecesaria = total / 3;
+        LinearLayout fila;
+        if (filaNecesaria >= grid.getChildCount()) {
+            fila = new LinearLayout(this);
+            fila.setOrientation(LinearLayout.HORIZONTAL);
+            fila.setGravity(17);
+            grid.addView(fila, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        } else {
+            fila = (LinearLayout) grid.getChildAt(filaNecesaria);
+        }
+        fila.addView(celda);
     }
 
     private boolean favoritosCompactos;

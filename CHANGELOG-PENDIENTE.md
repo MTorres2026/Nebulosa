@@ -1,3 +1,17 @@
+# Lote v133 (versionCode 133) — PENDIENTE DE PROBAR
+
+## v133 · Accesos directos junto al velocímetro
+Petición: *«ahora que hay sitio a la izquierda, que vayan al lado del velocímetro,
+en columnas a la derecha de la tarjeta»*.
+
+- `panel_fav_der` sale de la zona derecha (donde estaba a 120 dp del borde y se
+  ocultaba al cambiar de página) y entra en `col_izq`, en una **fila horizontal**
+  junto a `tarjeta_estado`.
+- `fav_grid_der` pasa a **vertical**: los iconos se colocan en **columnas de 3**
+  (`anadirCeldaFavorito()` crea filas de 3), así con 6 accesos son 2 filas + el
+  botón de añadir.
+- Ya no se ocultan al pasar a Widgets o Viaje: son parte de la columna izquierda.
+
 # Lote v132 (versionCode 132) — PENDIENTE DE PROBAR
 
 ## v132 · La tarjeta se ajusta al círculo
