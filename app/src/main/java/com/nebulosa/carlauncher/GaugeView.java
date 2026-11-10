@@ -444,6 +444,19 @@ public class GaugeView extends View {
         unidadBajo(canvas, cx, cy, lado, 0.19f);
     }
 
+    private int colorEstado() {
+        if (this.estado == ESTADO_ECO) {
+            return -11612288;   /* verde */
+        }
+        if (this.estado == ESTADO_SPORT) {
+            return -42406;       /* rojo */
+        }
+        if (this.estado == ESTADO_REGEN) {
+            return -8420097;     /* azul claro */
+        }
+        return this.colorAcento;
+    }
+
     /* Flecha circular de «regenerando». */
     private void flechaRegeneracion(Canvas canvas, float cx, float cy, float lado, int color) {
         float radio = (0.5f * lado) - (0.16f * lado);
