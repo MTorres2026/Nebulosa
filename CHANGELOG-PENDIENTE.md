@@ -1,3 +1,12 @@
+# Lote v162 (versionCode 162) — PENDIENTE DE PROBAR
+
+## v162 · GPS: al apagar, destruye el MapView de MapLibre
+
+En la v161 se eliminaba el MapView del contenedor pero seguía renderizando.
+Ahora, al apagar el GPS, el MapView se **destruye por completo** (onDestroy +
+se quita del contenedor) y al encender se **vuelve a crear desde cero**.
+Así no queda ninguna superficie dibujando el cuadro del mapa.
+
 # Lote v161 (versionCode 161) — PENDIENTE DE PROBAR
 
 ## v161 · GPS: al apagar, elimina el MapView del contenedor

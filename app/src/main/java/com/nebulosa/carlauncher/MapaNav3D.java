@@ -1246,21 +1246,8 @@ final class MapaNav3D {
 
     void pausar() {
         animandoChevrones = false;
-        /* Quita el MapView físicamente del contenedor para que no siga
-           dibujando aunque el contenedor esté oculto (algunos equipos
-           renderizan SurfaceView aunque el padre esté en GONE). */
-        try {
-            if (contenedor != null && mapa != null) {
-                contenedor.removeView(mapa);
-            }
-        } catch (Throwable unused) {
-        }
-        try {
-            if (contenedor != null) {
-                contenedor.setVisibility(View.GONE);
-            }
-        } catch (Throwable unused) {
-        }
+        /* Destruye el MapView completamente y lo saca del contenedor para que
+           no siga dibujando aunque el contenedor esté oculto. */
         try {
             if (mapa != null) {
                 mapa.removeCallbacks(tickChevrones);
@@ -1273,26 +1260,63 @@ final class MapaNav3D {
             }
         } catch (Throwable unused) {
         }
+        try {
+            if (mapa != null) {
+                mapa.onDestroy();
+            }
+        } catch (Throwable unused) {
+        }
+        try {
+            if (contenedor != null && mapa != null) {
+                contenedor.removeView(mapa);
+            }
+        } catch (Throwable unused) {
+        }
+        mapa = null;
+        control = null;
+        listo = false;
+        try {
+            if (contenedor != null) {
+                contenedor.setVisibility(View.GONE);
+            }
+        } catch (Throwable unused) {
+        }
     }
 
     void reanudar() {
         try {
-            if (contenedor != null && mapa != null && mapaLp != null) {
-                boolean yaEsta = false;
-                for (int i = 0; i < contenedor.getChildCount(); i++) {
-                    if (contenedor.getChildAt(i) == mapa) {
-                        yaEsta = true;
-                        break;
-                    }
-                }
-                if (!yaEsta) {
-                    contenedor.addView(mapa, mapaLp);
-                }
-                contenedor.setVisibility(View.VISIBLE);
-            } else if (contenedor != null) {
+            if (contenedor != null) {
                 contenedor.setVisibility(View.VISIBLE);
             }
         } catch (Throwable unused) {
+        }
+        /* Si el MapView fue destruido al apagar, lo recreamos desde cero. */
+        if (mapa == null) {
+            try {
+                mapa = new MapView(actividad);
+                mapa.onCreate(new Bundle());
+                FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT);
+                mapaLp = lp;
+                contenedor.addView(mapa, lp);
+                mapa.getMapAsync(new OnMapReadyCallback() {
+                    @Override
+                    public void onMapReady(MapLibreMap mapLibreMap) {
+                        try {
+                            control = mapLibreMap;
+                            control.getUiSettings().setLogoEnabled(false);
+                            control.getUiSettings().setCompassEnabled(false);
+                            control.getUiSettings().setRotateGesturesEnabled(true);
+                            control.getUiSettings().setTiltGesturesEnabled(true);
+                            cargarEstilo();
+                        } catch (Throwable unused) {
+                        }
+                    }
+                });
+            } catch (Throwable t) {
+                mapa = null;
+            }
         }
         try {
             if (mapa != null) {
