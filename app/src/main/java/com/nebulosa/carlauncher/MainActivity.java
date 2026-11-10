@@ -1483,6 +1483,25 @@ public class MainActivity extends Activity {
         ArranqueSeguro3719.actualizarSplit(this, this.pagina);
     }
 
+    private void ajustarFilaDatosTarjeta() {
+        try {
+            if (this.valAutonomia == null) {
+                return;
+            }
+            String autonomia = String.valueOf(this.valAutonomia.getText()).trim();
+            String voltaje = this.valVoltaje == null ? "" : String.valueOf(this.valVoltaje.getText()).trim();
+            String combustible = this.valCombustible == null ? "" : String.valueOf(this.valCombustible.getText()).trim();
+            boolean vacio = autonomia.startsWith("--") && voltaje.startsWith("--") && combustible.startsWith("--");
+            View columna = (View) this.valAutonomia.getParent();
+            View fila = columna == null ? null : (View) columna.getParent();
+            if (fila != null) {
+                fila.setVisibility(vacio ? View.GONE : View.VISIBLE);
+            }
+        } catch (Throwable ignorado) {
+            // si la estructura cambia, se queda como está
+        }
+    }
+
     private void configurarGaugePrincipal() {
         boolean zUsarMph = Tema.usarMph(this);
         this.gaugeVel.setRango(0.0f, zUsarMph ? 160.0f : 260.0f, zUsarMph ? 124.0f : 200.0f);
@@ -2143,6 +2162,9 @@ public class MainActivity extends Activity {
             this.valCombustible.setText(Math.round(obdManager.combustiblePct) + " %");
         }
         this.valVoltaje.setText(Float.isNaN(obdManager.voltaje) ? "-- V" : String.format(this.es, "%.1f V", Float.valueOf(obdManager.voltaje)));
+        /* v131: si no hay ningún dato, la fila de autonomía/batería no se enseña:
+           así la tarjeta no queda con hueco vacío debajo del velocímetro. */
+        ajustarFilaDatosTarjeta();
         String[] strArr = {"DI", "DD", "TI", "TD"};
         int i3 = 0;
         for (int i4 = 4; i3 < i4; i4 = 4) {

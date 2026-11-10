@@ -343,6 +343,12 @@ public class GaugeView extends View {
 
     /* Opción 1: cluster completo, con bisel, escala y número dentro. */
     private void dibujarCluster(Canvas canvas) {
+        /* v131: si la tarjeta es más ancha que alta, el cuadro se estira para
+           ocupar el ancho (no deja dos huecos a los lados). */
+        if (getWidth() > (getHeight() * 1.22f)) {
+            dibujarClusterAncho(canvas);
+            return;
+        }
         float lado = lado();
         if (lado <= 0.0f) {
             return;
@@ -370,6 +376,91 @@ public class GaugeView extends View {
         etiquetaBajo(canvas, cx, cy, lado, 0.32f, color);
         if (this.estado == ESTADO_REGEN) {
             flechaRegeneracion(canvas, cx, cy, lado, color);
+        }
+    }
+
+    /* Cluster ancho: mismo cuadro estirado, para tarjetas apaisadas. */
+    private void dibujarClusterAncho(Canvas canvas) {
+        float margen = 6.0f * densidad();
+        float w = getWidth();
+        float h = getHeight();
+        float cx = w / 2.0f;
+        float cy = h / 2.0f;
+        float rx = (w / 2.0f) - margen;
+        float ry = (h / 2.0f) - margen;
+        if (rx <= 0.0f || ry <= 0.0f) {
+            return;
+        }
+        int color = colorEstado();
+        float grosor = Math.max(3.5f * densidad(), 0.055f * h);
+
+        this.rect.set(cx - rx, cy - ry, cx + rx, cy + ry);
+        /* Fondo de cristal dentro del óvalo. */
+        this.relleno.setStyle(Paint.Style.FILL);
+        this.relleno.setShader(new RadialGradient(cx, cy, Math.max(rx, ry),
+                0xFF13202C, 0xFF04080C, Shader.TileMode.CLAMP));
+        canvas.drawOval(this.rect, this.relleno);
+        this.relleno.setShader(null);
+
+        /* Bisel del óvalo. */
+        this.bisel.setStyle(Paint.Style.STROKE);
+        this.bisel.setMaskFilter(null);
+        this.bisel.setStrokeWidth(Math.max(2.0f * densidad(), 0.03f * h));
+        this.bisel.setColor(0xFF0A1219);
+        canvas.drawOval(this.rect, this.bisel);
+        this.bisel.setStrokeWidth(Math.max(1.2f * densidad(), 0.016f * h));
+        this.bisel.setColor(0xFF5D7486);
+        this.rect.inset(0.02f * rx, 0.02f * ry);
+        canvas.drawOval(this.rect, this.bisel);
+
+        float rxArco = rx * 0.90f;
+        float ryArco = ry * 0.82f;
+        RectF aro = new RectF(cx - rxArco, cy - ryArco, cx + rxArco, cy + ryArco);
+        this.arcoFondo.setStrokeWidth(grosor * 0.5f);
+        canvas.drawArc(aro, 150.0f, 240.0f, false, this.arcoFondo);
+
+        float frac = fraccion();
+        if (frac > 0.002f) {
+            try {
+                this.halo.setMaskFilter(new BlurMaskFilter(grosor * 1.6f, BlurMaskFilter.Blur.NORMAL));
+            } catch (Throwable ignorado) {
+                this.halo.setMaskFilter(null);
+            }
+            this.halo.setStyle(Paint.Style.STROKE);
+            this.halo.setStrokeCap(Paint.Cap.ROUND);
+            this.halo.setStrokeWidth(grosor * 1.35f);
+            this.halo.setColor((color & 0xFFFFFF) | 0x66000000);
+            canvas.drawArc(aro, 150.0f, frac * 240.0f, false, this.halo);
+            this.halo.setMaskFilter(null);
+            this.arcoValor.setStrokeWidth(grosor);
+            this.arcoValor.setColor(color);
+            canvas.drawArc(aro, 150.0f, frac * 240.0f, false, this.arcoValor);
+            RectF filo = new RectF(aro);
+            filo.inset(grosor * 0.26f, grosor * 0.26f);
+            this.arcoValor.setStrokeWidth(Math.max(1.2f * densidad(), grosor * 0.22f));
+            this.arcoValor.setColor(0x99FFFFFF);
+            canvas.drawArc(filo, 150.0f, frac * 240.0f, false, this.arcoValor);
+            this.arcoValor.setStrokeWidth(grosor);
+        }
+
+        /* Escala alrededor del óvalo. */
+        this.textoZona.setTextSize(Math.max(8.0f * densidad(), 0.075f * h));
+        this.textoZona.setColor(0xDDFFFFFF);
+        for (int i = 0; i <= 4; i++) {
+            double ang = Math.toRadians(150.0d + (i * 60.0d));
+            String marca = String.valueOf(Math.round(this.minimo + ((this.maximo - this.minimo) * (i / 4.0f))));
+            canvas.drawText(marca,
+                    (float) (cx + (Math.cos(ang) * rxArco * 0.86f)),
+                    (float) (cy + (Math.sin(ang) * ryArco * 0.86f) + (0.06f * h)),
+                    this.textoZona);
+        }
+
+        this.textoGrande.setTextSize(0.56f * h);
+        canvas.drawText(this.textoValor, cx, cy + (0.19f * h), this.textoGrande);
+        this.textoPequeno.setTextSize(Math.max(9.0f * densidad(), 0.12f * h));
+        this.textoPequeno.setColor(this.colorTextoPequeno);
+        if (this.unidad != null && !this.unidad.isEmpty()) {
+            canvas.drawText(this.unidad, cx, cy + (0.40f * h), this.textoPequeno);
         }
     }
 

@@ -1,3 +1,15 @@
+# Lote v131 (versionCode 131) — PENDIENTE DE PROBAR
+
+## v131 · El velocímetro ocupa la tarjeta
+Reportado: *«si van a ese tamaño, sobra mucha tarjeta»*.
+
+- El `gauge_vel` va a `match_parent × 180dp`, así que en una tarjeta apaisada el
+  círculo dejaba dos huecos a los lados. Nuevo **`dibujarClusterAncho`**: si el
+  ancho supera 1,22 × el alto, el cluster se dibuja **estirado (arco elíptico)**
+  con el mismo bisel, halo, filo y escala, y el número más grande (56 % del alto).
+- **La fila de autonomía/batería se oculta** cuando los tres valores son «--»
+  (`ajustarFilaDatosTarjeta()`), así la tarjeta encoje en vez de dejar hueco.
+
 # Lote v130 (versionCode 130) — PENDIENTE DE PROBAR
 
 ## v130 · Velocímetros con detalle (bisel, halo, escala, aguja)
