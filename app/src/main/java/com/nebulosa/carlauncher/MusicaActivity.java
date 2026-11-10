@@ -12,18 +12,15 @@ import android.os.BatteryManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.provider.MediaStore;
-import android.text.InputType;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.EditText;
 import android.widget.FrameLayout;
-import android.widget.GridLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.Button;
 import android.widget.TextView;
 
 import java.text.SimpleDateFormat;
@@ -36,7 +33,7 @@ import java.util.Locale;
  *
  * Izquierda: reproductor con lo que está sonando de verdad (título, artista,
  * carátula, tiempos y controles) tomado de la sesión de música del móvil.
- * Derecha: buscador, reproductores activos y el historial real de lo escuchado.
+ * Derecha: el reproductor predeterminado con su botón Abrir, las sesiones sonando y el botón Cambiar.
  */
 public class MusicaActivity extends Activity {
 
@@ -57,14 +54,12 @@ public class MusicaActivity extends Activity {
     private ImageView caratulaVista;
     private BarraProgreso barraVista;
     private LinearLayout filaReproductores;
-    private GridLayout rejilla;
+    private TextView nombreHabitualVista;
     private TextView avisoVista;
     private BotonTransporte botonTransporte;
 
     private final Handler manejador = new Handler(Looper.getMainLooper());
-    private String firmaHistorial = "";
     private String firmaSesiones = "";
-    private String tituloAnterior = "";
     private final SimpleDateFormat formatoHora = new SimpleDateFormat("HH:mm", Locale.getDefault());
 
     private final Runnable latido = new Runnable() {
@@ -313,62 +308,66 @@ public class MusicaActivity extends Activity {
     private View biblioteca() {
         LinearLayout tarjeta = tarjeta(0x66FFFFFF);
 
-        LinearLayout buscador = new LinearLayout(this);
-        buscador.setOrientation(LinearLayout.HORIZONTAL);
-        buscador.setGravity(Gravity.CENTER_VERTICAL);
-        buscador.setBackground(cristal(15.0f, 0x1FFFFFFF, BORDE));
-        buscador.setPadding(dp(16), 0, dp(12), 0);
-        buscador.setOnClickListener(new View.OnClickListener() {
+        tarjeta.addView(etiqueta("Reproductor predeterminado", "se abre al pulsar Abrir"));
+
+        /* fila del habitual: nombre + botón Abrir + botón Cambiar */
+        LinearLayout fila = new LinearLayout(this);
+        fila.setOrientation(LinearLayout.HORIZONTAL);
+        fila.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams parametrosFila = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        parametrosFila.topMargin = dp(8);
+        tarjeta.addView(fila, parametrosFila);
+
+        this.nombreHabitualVista = cajaTexto("", 15.0f, TEXTO, true);
+        fila.addView(this.nombreHabitualVista,
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f));
+
+        Button botonAbrir = new Button(this);
+        botonAbrir.setText("Abrir");
+        botonAbrir.setTextColor(Color.WHITE);
+        botonAbrir.setBackgroundColor(ACENTO);
+        botonAbrir.setPadding(dp(18), dp(10), dp(18), dp(10));
+        botonAbrir.setOnClickListener(new View.OnClickListener() {
             @Override // android.view.View.OnClickListener
             public void onClick(View v) {
-                pedirCancion();
+                String paquete = Tema.prefs(MusicaActivity.this).getString(Tema.K_APP_MUSICA, "");
+                if (paquete.length() == 0) {
+                    elegirReproductor();
+                } else {
+                    abrirApp(paquete);
+                }
             }
         });
-        LinearLayout.LayoutParams parametrosBuscador = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(50));
-        tarjeta.addView(buscador, parametrosBuscador);
+        fila.addView(botonAbrir, new LinearLayout.LayoutParams(dp(110), dp(48)));
 
-        TextView lupa = cajaTexto("\u2315", 19.0f, SUAVE, false);
-        lupa.setPadding(0, 0, dp(10), 0);
-        buscador.addView(lupa);
-        TextView textoBuscar = cajaTexto("Busca una canción para reproducirla en el móvil",
-                15.0f, SUAVE, false);
-        textoBuscar.setSingleLine(true);
-        textoBuscar.setEllipsize(TextUtils.TruncateAt.END);
-        buscador.addView(textoBuscar, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f));
-        TextView botonVoz = cajaTexto("PEDIR", 12.0f, ACENTO, true);
-        botonVoz.setPadding(dp(12), dp(6), dp(12), dp(6));
-        botonVoz.setBackground(cristal(10.0f, 0x334FC3F7, 0x664FC3F7));
-        botonVoz.setOnClickListener(new View.OnClickListener() {
+        Button botonCambiar = new Button(this);
+        botonCambiar.setText("Cambiar");
+        botonCambiar.setTextColor(ACENTO);
+        botonCambiar.setBackground(cristal(10.0f, 0x334FC3F7, 0x664FC3F7));
+        botonCambiar.setPadding(dp(14), dp(10), dp(14), dp(10));
+        botonCambiar.setOnClickListener(new View.OnClickListener() {
             @Override // android.view.View.OnClickListener
             public void onClick(View v) {
-                pedirCancion();
+                elegirReproductor();
             }
         });
-        buscador.addView(botonVoz);
+        fila.addView(botonCambiar, new LinearLayout.LayoutParams(dp(110), dp(48)));
 
-        tarjeta.addView(etiqueta("Reproductores", "elige de dónde suena"));
+        /* sesiones activas (lo que suena de verdad en el móvil) */
+        tarjeta.addView(etiqueta("Reproductores sonando", "de dónde viene la música"));
 
         this.filaReproductores = new LinearLayout(this);
         this.filaReproductores.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams parametrosFila = new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams parametrosFilaRepro = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        parametrosFila.topMargin = dp(6);
-        tarjeta.addView(this.filaReproductores, parametrosFila);
-
-        tarjeta.addView(etiqueta("Lo último que has escuchado", "de tu historial real"));
-
-        this.rejilla = new GridLayout(this);
-        this.rejilla.setColumnCount(6);
-        LinearLayout.LayoutParams parametrosRejilla = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.0f);
-        parametrosRejilla.topMargin = dp(6);
-        tarjeta.addView(this.rejilla, parametrosRejilla);
+        parametrosFilaRepro.topMargin = dp(6);
+        tarjeta.addView(this.filaReproductores, parametrosFilaRepro);
 
         this.avisoVista = cajaTexto("", 12.5f, TENUE, false);
         this.avisoVista.setVisibility(View.GONE);
         tarjeta.addView(this.avisoVista);
+
         return tarjeta;
     }
 
@@ -394,7 +393,7 @@ public class MusicaActivity extends Activity {
             pintarHora();
             pintarReproductor();
             pintarSesiones();
-            pintarHistorial();
+            pintarHabitual();
         } catch (Throwable ignorado) {
             // la pantalla no se rompe por un dato raro
         }
@@ -429,12 +428,21 @@ public class MusicaActivity extends Activity {
         String paquete = ServicioMusica.paquete;
         String nombre = nombreDe(paquete);
         this.fuenteVista.setText(nombre.length() > 0 ? ("Desde " + nombre) : "");
-        if (hay && titulo.length() > 0) {
-            HistorialMusica.anotar(this, titulo, artista, paquete);
-            if (!titulo.equals(this.tituloAnterior)) {
-                this.tituloAnterior = titulo;
-                this.firmaHistorial = "";
+    }
+
+
+    /* v154: muestra cuál es el reproductor predeterminado elegido (+ Elegir). */
+    private void pintarHabitual() {
+        try {
+            String paquete = Tema.prefs(this).getString(Tema.K_APP_MUSICA, "");
+            if (paquete.length() == 0) {
+                this.nombreHabitualVista.setText("Ninguno elegido");
+                this.nombreHabitualVista.setTextColor(SUAVE);
+            } else {
+                this.nombreHabitualVista.setText(nombreDe(paquete));
+                this.nombreHabitualVista.setTextColor(TEXTO);
             }
+        } catch (Throwable ignorado) {
         }
     }
 
@@ -672,124 +680,9 @@ public class MusicaActivity extends Activity {
         }
     }
 
-    private void pintarHistorial() {
-        String firma = HistorialMusica.firma(this);
-        if (firma.equals(this.firmaHistorial) && this.rejilla.getChildCount() > 0) {
-            return;
-        }
-        this.firmaHistorial = firma;
-        this.rejilla.removeAllViews();
-        List<String[]> historial = HistorialMusica.leer(this);
-        if (historial.isEmpty()) {
-            TextView vacio = cajaTexto(
-                    "Aquí saldrá lo que vayas escuchando. Pon algo en el móvil y aparecerá solo.",
-                    13.0f, SUAVE, false);
-            this.rejilla.addView(vacio);
-            return;
-        }
-        int lado = ladoTarjeta();
-        int columnas = 6;
-        for (int i = 0; i < historial.size() && i < 12; i++) {
-            final String titulo = historial.get(i)[0];
-            final String artista = historial.get(i)[1];
-            final String paquete = historial.get(i)[2];
-
-            LinearLayout celda = new LinearLayout(this);
-            celda.setOrientation(LinearLayout.VERTICAL);
-            celda.setOnClickListener(new View.OnClickListener() {
-                @Override // android.view.View.OnClickListener
-                public void onClick(View v) {
-                    reproducir(titulo, artista, paquete);
-                }
-            });
-
-            TextView cuadro = cajaTexto("\u266B", 22.0f, 0x8CFFFFFF, false);
-            cuadro.setGravity(Gravity.CENTER);
-            cuadro.setBackground(cristal(14.0f, colorDe(titulo), 0x22FFFFFF));
-            celda.addView(cuadro, new LinearLayout.LayoutParams(lado, lado));
-
-            TextView nombre = cajaTexto(titulo, 11.0f, 0xFFC4DEF0, false);
-            nombre.setSingleLine(true);
-            nombre.setEllipsize(TextUtils.TruncateAt.END);
-            LinearLayout.LayoutParams parametrosNombre = new LinearLayout.LayoutParams(lado,
-                    ViewGroup.LayoutParams.WRAP_CONTENT);
-            parametrosNombre.topMargin = dp(5);
-            celda.addView(nombre, parametrosNombre);
-
-            TextView abajo = cajaTexto(artista.length() > 0 ? artista : nombreDe(paquete),
-                    9.0f, 0xFF7290A8, false);
-            abajo.setSingleLine(true);
-            abajo.setEllipsize(TextUtils.TruncateAt.END);
-            celda.addView(abajo, new LinearLayout.LayoutParams(lado,
-                    ViewGroup.LayoutParams.WRAP_CONTENT));
-
-            GridLayout.LayoutParams parametrosCelda = new GridLayout.LayoutParams();
-            parametrosCelda.width = lado;
-            parametrosCelda.height = ViewGroup.LayoutParams.WRAP_CONTENT;
-            parametrosCelda.setMargins(dp(4), dp(4), dp(4), dp(4));
-            parametrosCelda.columnSpec = GridLayout.spec(i % columnas, 1);
-            parametrosCelda.rowSpec = GridLayout.spec(i / columnas, 1);
-            this.rejilla.addView(celda, parametrosCelda);
-        }
-    }
-
     /* ---------------------------------------------------------------- acciones */
 
-    private void pedirCancion() {
-        try {
-            final EditText campo = new EditText(this);
-            campo.setHint("Canción, artista o lista");
-            campo.setInputType(InputType.TYPE_CLASS_TEXT);
-            campo.setTextColor(Color.BLACK);
-            new AlertDialog.Builder(this)
-                    .setTitle("¿Qué quieres escuchar?")
-                    .setView(campo)
-                    .setPositiveButton("Reproducir", new DialogInterface.OnClickListener() {
-                        @Override // android.content.DialogInterface.OnClickListener
-                        public void onClick(DialogInterface dialogo, int boton) {
-                            String consulta = campo.getText().toString().trim();
-                            if (consulta.length() > 0) {
-                                /* v153: si no suena nada, pide al reproductor
-                                   habitual que el usuario fijó (+ Elegir), no
-                                   al primer intent que pille el sistema. */
-                                String paquete = ServicioMusica.paquete;
-                                if (paquete == null || paquete.length() == 0) {
-                                    paquete = Tema.prefs(MusicaActivity.this).getString(Tema.K_APP_MUSICA, "");
-                                }
-                                if (paquete == null || paquete.length() == 0) {
-                                    aviso("Elige primero un reproductor habitual (+ Elegir)");
-                                    return;
-                                }
-                                reproducir(consulta, "", paquete);
-                            }
-                        }
-                    })
-                    .setNegativeButton("Cancelar", (DialogInterface.OnClickListener) null)
-                    .show();
-        } catch (Throwable t) {
-            aviso("No se ha podido abrir la búsqueda");
-        }
-    }
-
     /** Pide al reproductor que ponga algo. No todos los reproductores lo aceptan. */
-    private void reproducir(String consulta, String artista, String paquete) {
-        String texto = (consulta + (artista.length() > 0 ? " " + artista : "")).trim();
-        try {
-            Intent intento = new Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH);
-            intento.putExtra(android.app.SearchManager.QUERY, texto);
-            if (paquete != null && paquete.length() > 0) {
-                intento.setPackage(paquete);
-            } else {
-                aviso("Elige primero un reproductor habitual (+ Elegir)");
-                return;
-            }
-            intento.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(intento);
-        } catch (Throwable ignorado) {
-            aviso("Este reproductor no acepta búsquedas desde el coche");
-        }
-    }
-
     private void aviso(String texto) {
         try {
             if (this.avisoVista != null) {

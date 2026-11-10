@@ -20,8 +20,8 @@ android {
         applicationId "com.nebulosa.carlauncher"
         minSdk 24
         targetSdk 34
-        versionCode 153
-        versionName "3.7.91-musica-abre-habitual"
+        versionCode 154
+        versionName "3.7.92-musica-solo-abrir"
     }
 
     compileOptions {

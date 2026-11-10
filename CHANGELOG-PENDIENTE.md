@@ -1,3 +1,18 @@
+# Lote v154 (versionCode 154) — PENDIENTE DE PROBAR
+
+## v154 · Música: abrir el reproductor elegido, sin más historias
+
+A petición del usuario, la derecha de la pantalla ya no tiene buscador de
+canciones ni historial:
+
+- Un botón grande **Abrir** lanza directamente el reproductor predeterminado
+  (el que elijas con «+ Elegir»: Meld, Metrolist, Musicolet, YouTube Music,
+  Spotify…). Tú buscas la canción dentro de la aplicación.
+- Un botón **Cambiar** abre el selector de reproductores otra vez.
+- Si no hay ninguno elegido, se muestra «Ninguno elegido» y pulsando Abrir se
+  abre el selector.
+- Las sesiones que están sonando siguen apareciendo en la fila de reproductores.
+
 # Lote v153 (versionCode 153) — PENDIENTE DE PROBAR
 
 ## v153 · Música: abrir el reproductor elegido de verdad
