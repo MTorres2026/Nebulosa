@@ -14,8 +14,8 @@ permissions:
   contents: write
 
 env:
-  APK_NAME: Nebulosa-v137-cluster-con-alas.apk
-  RELEASE_TAG: v137
+  APK_NAME: Nebulosa-v138-alas-siempre.apk
+  RELEASE_TAG: v138
 
 jobs:
   apk:
@@ -124,12 +124,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NOTAS="Nuevo velocímetro «Cluster con alas»: el aro de neón con progreso, marcas y marcador, y a los lados dos alas con datos reales (autonomía y nivel de energía a la izquierda, límite de la vía y radar a la derecha). Si no hay datos, las alas no se pintan y el cuadro se estira para llenar la tarjeta."
+          NOTAS="Las alas del cluster salen siempre, sin depender del OBD: si el coche no da datos, el ala izquierda muestra la batería del móvil y la derecha los satélites del GPS y si hay posición fijada. Si el OBD responde, vuelven autonomía, nivel de energía, límite de la vía y radar."
           NOTAS="$NOTAS
-          versionCode 137 · versionName 3.7.77-cluster-con-alas · minSdk 24 · target 34. Firma estable: se instala encima de la v136 sin desinstalar."
+          versionCode 138 · versionName 3.7.78-alas-siempre · minSdk 24 · target 34. Firma estable: se instala encima de la v137 sin desinstalar."
           gh release view "$RELEASE_TAG" >/dev/null 2>&1 || gh release create "$RELEASE_TAG" \
             --target "$GITHUB_SHA" \
-            --title "Nebulosa $RELEASE_TAG · 3.7.77-cluster-con-alas" \
+            --title "Nebulosa $RELEASE_TAG · 3.7.78-alas-siempre" \
             --notes "$NOTAS"
           gh release upload "$RELEASE_TAG" "out/${{ env.APK_NAME }}" --clobber
 
@@ -141,6 +141,6 @@ jobs:
           git config user.email "ci@nebulosa.local"
           cp "out/${{ env.APK_NAME }}" "./$APK_NAME"
           git add -f "$APK_NAME"
-          git commit -qm "APK v137 (artefacto de compilacion)"
+          git commit -qm "APK v138 (artefacto de compilacion)"
           git tag -f "apk-$RELEASE_TAG"
           git push -f origin "refs/tags/apk-$RELEASE_TAG"

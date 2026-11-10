@@ -1,3 +1,17 @@
+# Lote v138 (versionCode 138) — PENDIENTE DE PROBAR
+
+## v138 · Las alas salen siempre (con datos de verdad)
+Sugerencia aceptada: *«aliméntalas con datos que no dependan del OBD (batería del
+móvil y satélites del GPS)»*. Se descarta forzar `hayAlas()` con los títulos
+porque dejaría alas con rótulo y sin dato.
+
+`alimentarAlasGauge()` ahora:
+- **Izquierda**: autonomía + nivel de energía (OBD). Si no hay OBD, **batería del
+  móvil** (`bateriaTxt`, «Bat. 59 %» → «59 %» con rótulo «BATERÍA · Móvil»).
+- **Derecha**: límite de la vía + radar (OSM). Si no hay, **GPS**: «11 sat» con
+  «Fijado» cuando `ultimaUbicacion` existe, o «0 sat · Buscando».
+- Se siguen descartando los «--» (`limpioDato`), así que nunca sale un hueco falso.
+
 # Lote v137 (versionCode 137) — PENDIENTE DE PROBAR
 
 ## v137 · Sexto velocímetro: «Cluster con alas»

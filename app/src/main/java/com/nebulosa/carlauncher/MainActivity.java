@@ -1507,34 +1507,89 @@ public class MainActivity extends Activity {
         }
     }
 
-    /* v137: las alas del cluster ancho solo llevan datos reales; lo que no se
-       sabe va vacío y esa línea no se pinta (nada de «--» colgando). */
+    /* v138: las alas llevan SIEMPRE datos reales. Primero los del coche (OBD:
+       autonomía y nivel de energía a la izquierda; límite de la vía y radar a la
+       derecha) y, si el OBD no responde, los del propio dispositivo (batería del
+       móvil y satélites del GPS). Nunca «--» ni valores inventados. */
     private void alimentarAlasGauge() {
         try {
             if (this.gaugeVel == null) {
                 return;
             }
-            String autonomia = String.valueOf(this.valAutonomia.getText()).trim();
-            if (autonomia.startsWith("--")) {
-                autonomia = "";
+            /* --- ala izquierda: energía --- */
+            String tituloIzq = "AUTONOMÍA";
+            String valorIzq = limpioDato(String.valueOf(this.valAutonomia.getText()));
+            String extraIzq = "";
+            String cantidad = limpioDato(String.valueOf(this.valCombustible.getText()));
+            if (!cantidad.isEmpty()) {
+                String etiquetaEnergia = this.lblEnergia == null ? "" : String.valueOf(this.lblEnergia.getText()).trim();
+                extraIzq = etiquetaEnergia.isEmpty() ? cantidad : etiquetaEnergia + " " + cantidad;
             }
-            String cantidad = String.valueOf(this.valCombustible.getText()).trim();
-            if (cantidad.startsWith("--")) {
-                cantidad = "";
+            if (valorIzq.isEmpty() && extraIzq.isEmpty()) {
+                /* Sin OBD: batería del móvil, que es un dato de verdad. */
+                String bateria = soloNumero(this.bateriaTxt == null ? "" : String.valueOf(this.bateriaTxt.getText()));
+                if (!bateria.isEmpty()) {
+                    tituloIzq = "BATERÍA";
+                    valorIzq = bateria + " %";
+                    extraIzq = "Móvil";
+                }
             }
-            String etiquetaEnergia = this.lblEnergia == null ? "" : String.valueOf(this.lblEnergia.getText()).trim();
-            String extra = cantidad.isEmpty() ? "" : (etiquetaEnergia.isEmpty() ? cantidad : etiquetaEnergia + " " + cantidad);
-            String limite = this.limiteViaKmh > 0 ? String.valueOf(this.limiteViaKmh) : "";
-            String radar = "";
+
+            /* --- ala derecha: vía o GPS --- */
+            String tituloDer = "LÍMITE";
+            String valorDer = this.limiteViaKmh > 0 ? String.valueOf(this.limiteViaKmh) : "";
+            String extraDer = "";
             if (this.distanciaRadarM > 0.0f && this.distanciaRadarM < 2000.0f) {
-                radar = "Radar " + Math.round(this.distanciaRadarM / 10.0f) * 10 + " m";
+                extraDer = "Radar " + Math.round(this.distanciaRadarM / 10.0f) * 10 + " m";
             }
-            boolean millas = Tema.usarMph(this);
-            this.gaugeVel.setAlas(millas ? "AUTONOMÍA MI" : "AUTONOMÍA", autonomia, extra,
-                    "LÍMITE", limite, radar);
+            if (valorDer.isEmpty() && extraDer.isEmpty()) {
+                tituloDer = "GPS";
+                int sat = this.satelitesUsados;
+                if (sat > 0) {
+                    valorDer = sat + " sat";
+                    extraDer = this.ultimaUbicacion != null ? "Fijado" : "";
+                } else if (sat == 0) {
+                    valorDer = "0 sat";
+                    extraDer = "Buscando";
+                } else {
+                    tituloDer = "";
+                }
+            }
+
+            if (Tema.usarMph(this) && "AUTONOMÍA".equals(tituloIzq)) {
+                tituloIzq = "AUTONOMÍA MI";
+            }
+            this.gaugeVel.setAlas(tituloIzq, valorIzq, extraIzq, tituloDer, valorDer, extraDer);
         } catch (Throwable ignorado) {
             // sin datos, el dibujo cae al cluster sin alas
         }
+    }
+
+    /** Devuelve "" para los «--» y los vacíos. */
+    private String limpioDato(String texto) {
+        if (texto == null) {
+            return "";
+        }
+        String t = texto.trim();
+        if (t.length() == 0 || t.startsWith("--") || "null".equals(t)) {
+            return "";
+        }
+        return t;
+    }
+
+    /** Saca el número de un texto tipo «Bat. 59 %» → «59». */
+    private String soloNumero(String texto) {
+        if (texto == null) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < texto.length(); i++) {
+            char c = texto.charAt(i);
+            if (c >= '0' && c <= '9') {
+                sb.append(c);
+            }
+        }
+        return sb.length() == 0 ? "" : sb.toString();
     }
 
     private void configurarGaugePrincipal() {
