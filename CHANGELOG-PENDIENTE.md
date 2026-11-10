@@ -1,3 +1,17 @@
+# Lote v151 (versionCode 151) — PENDIENTE DE PROBAR
+
+## v151 · Música: la tarjeta se salía y el «+ Elegir» no aparecía
+Con la captura del usuario a la vista:
+
+- La tarjeta del reproductor **no cabía**: carátula de 196 dp + botones de 78 dp
+  en una pantalla de 429 dp de alto. Se veía «Sin reproducción» y nada más.
+  Ahora la **carátula ocupa el hueco sobrante** (peso 1, 120 dp máximo centrada)
+  y mandos de 48/64 dp, así entra siempre.
+- El chip **«+ Elegir»** no se pintaba si no había ninguna sesión: había un
+  `return` antes. Ahora el aviso «Ninguna app está sonando» y el botón conviven.
+- `BarraProgreso`: la `ProgressBar` del sistema salía como una **barra vertical**
+  suelta en el borde derecho. Se sustituye por una barra dibujada a mano.
+
 # Lote v150 (versionCode 150) — PENDIENTE DE PROBAR
 
 ## v150 · Reproductor habitual

@@ -13,7 +13,6 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.MediaStore;
-import android.content.res.ColorStateList;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.util.TypedValue;
@@ -25,7 +24,6 @@ import android.widget.FrameLayout;
 import android.widget.GridLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import java.text.SimpleDateFormat;
@@ -57,7 +55,7 @@ public class MusicaActivity extends Activity {
     private TextView horaVista;
     private TextView bateriaVista;
     private ImageView caratulaVista;
-    private ProgressBar barraVista;
+    private BarraProgreso barraVista;
     private LinearLayout filaReproductores;
     private GridLayout rejilla;
     private TextView avisoVista;
@@ -182,41 +180,45 @@ public class MusicaActivity extends Activity {
         LinearLayout tarjeta = tarjeta(ACENTO);
         tarjeta.setGravity(Gravity.CENTER_HORIZONTAL);
 
-        TextView etiqueta = cajaTexto("\u25CF  REPRODUCIENDO AHORA", 11.0f, ACENTO, true);
+        TextView etiqueta = cajaTexto("\u25CF  REPRODUCIENDO AHORA", 10.0f, ACENTO, true);
         etiqueta.setLetterSpacing(0.12f);
         LinearLayout.LayoutParams parametrosEtiqueta = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         tarjeta.addView(etiqueta, parametrosEtiqueta);
 
+        /* v151: la carátula ocupa el hueco que sobra, así la tarjeta nunca se
+           sale por abajo sea cual sea la pantalla del coche. */
+        FrameLayout huecoCaratula = new FrameLayout(this);
+        LinearLayout.LayoutParams parametrosHueco = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.0f);
+        parametrosHueco.topMargin = dp(8);
+        parametrosHueco.bottomMargin = dp(6);
+        tarjeta.addView(huecoCaratula, parametrosHueco);
         this.caratulaVista = new ImageView(this);
         this.caratulaVista.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        this.caratulaVista.setBackground(cristal(20.0f, 0x330E1727, 0x33FFFFFF));
+        this.caratulaVista.setBackground(cristal(16.0f, 0x330E1727, 0x33FFFFFF));
         this.caratulaVista.setClipToOutline(true);
-        LinearLayout.LayoutParams parametrosCaratula = new LinearLayout.LayoutParams(dp(196), dp(196));
-        parametrosCaratula.topMargin = dp(14);
-        parametrosCaratula.gravity = Gravity.CENTER_HORIZONTAL;
-        tarjeta.addView(this.caratulaVista, parametrosCaratula);
+        huecoCaratula.addView(this.caratulaVista, new FrameLayout.LayoutParams(dp(120), dp(120),
+                Gravity.CENTER));
 
-        this.tituloVista = cajaTexto("Sin reproducción", 21.0f, TEXTO, true);
+        this.tituloVista = cajaTexto("Sin reproducción", 18.0f, TEXTO, true);
         this.tituloVista.setSingleLine(true);
         this.tituloVista.setEllipsize(TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams parametrosTitulo = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        parametrosTitulo.topMargin = dp(14);
+        parametrosTitulo.topMargin = dp(8);
         tarjeta.addView(this.tituloVista, parametrosTitulo);
 
-        this.artistaVista = cajaTexto("Abre un reproductor en el móvil", 13.5f, SUAVE, false);
+        this.artistaVista = cajaTexto("Abre un reproductor en el móvil", 12.5f, SUAVE, false);
         this.artistaVista.setSingleLine(true);
         this.artistaVista.setEllipsize(TextUtils.TruncateAt.END);
         tarjeta.addView(this.artistaVista);
 
-        this.barraVista = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        this.barraVista.setMax(1000);
-        this.barraVista.setProgressTintList(ColorStateList.valueOf(ACENTO));
-        this.barraVista.setProgressBackgroundTintList(ColorStateList.valueOf(0x33FFFFFF));
+        this.barraVista = new BarraProgreso(this);
+        this.barraVista.colores(0x33FFFFFF, ACENTO);
         LinearLayout.LayoutParams parametrosBarra = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(8));
-        parametrosBarra.topMargin = dp(12);
+        parametrosBarra.topMargin = dp(8);
         tarjeta.addView(this.barraVista, parametrosBarra);
 
         LinearLayout tiempos = new LinearLayout(this);
@@ -225,10 +227,10 @@ public class MusicaActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         parametrosTiempos.topMargin = dp(2);
         tarjeta.addView(tiempos, parametrosTiempos);
-        this.actualVista = cajaTexto("0:00", 11.5f, SUAVE, false);
+        this.actualVista = cajaTexto("0:00", 10.5f, SUAVE, false);
         tiempos.addView(this.actualVista, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f));
-        this.totalVista = cajaTexto("0:00", 11.5f, SUAVE, false);
+        this.totalVista = cajaTexto("0:00", 10.5f, SUAVE, false);
         this.totalVista.setGravity(Gravity.RIGHT);
         tiempos.addView(this.totalVista, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f));
@@ -238,7 +240,7 @@ public class MusicaActivity extends Activity {
         controles.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams parametrosControles = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        parametrosControles.topMargin = dp(14);
+        parametrosControles.topMargin = dp(8);
         tarjeta.addView(controles, parametrosControles);
 
         BotonTransporte atras = new BotonTransporte(this);
@@ -256,7 +258,7 @@ public class MusicaActivity extends Activity {
                 }, 400L);
             }
         });
-        controles.addView(atras, new LinearLayout.LayoutParams(dp(56), dp(56)));
+        controles.addView(atras, new LinearLayout.LayoutParams(dp(48), dp(48)));
 
         this.botonTransporte = new BotonTransporte(this);
         this.botonTransporte.setBackground(cristal(40.0f, 0xFF4FC3F7, 0x00000000));
@@ -274,9 +276,9 @@ public class MusicaActivity extends Activity {
                 }, 400L);
             }
         });
-        LinearLayout.LayoutParams parametrosPlay = new LinearLayout.LayoutParams(dp(78), dp(78));
-        parametrosPlay.leftMargin = dp(24);
-        parametrosPlay.rightMargin = dp(24);
+        LinearLayout.LayoutParams parametrosPlay = new LinearLayout.LayoutParams(dp(64), dp(64));
+        parametrosPlay.leftMargin = dp(18);
+        parametrosPlay.rightMargin = dp(18);
         controles.addView(this.botonTransporte, parametrosPlay);
 
         BotonTransporte siguiente = new BotonTransporte(this);
@@ -294,15 +296,15 @@ public class MusicaActivity extends Activity {
                 }, 400L);
             }
         });
-        controles.addView(siguiente, new LinearLayout.LayoutParams(dp(56), dp(56)));
+        controles.addView(siguiente, new LinearLayout.LayoutParams(dp(48), dp(48)));
 
-        this.fuenteVista = cajaTexto("", 12.0f, SUAVE, false);
+        this.fuenteVista = cajaTexto("", 11.5f, SUAVE, false);
         this.fuenteVista.setGravity(Gravity.CENTER);
         this.fuenteVista.setSingleLine(true);
         this.fuenteVista.setEllipsize(TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams parametrosFuente = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        parametrosFuente.topMargin = dp(12);
+        parametrosFuente.topMargin = dp(8);
         tarjeta.addView(this.fuenteVista, parametrosFuente);
 
         return tarjeta;
@@ -417,10 +419,10 @@ public class MusicaActivity extends Activity {
         long duracion = ServicioMusica.duracionMs;
         long posicion = ServicioMusica.posicionActualMs();
         if (duracion > 0) {
-            this.barraVista.setProgress((int) Math.min(1000L, (posicion * 1000L) / duracion));
+            this.barraVista.fraccion((float) posicion / (float) duracion);
             this.totalVista.setText(duracionTexto(duracion));
         } else {
-            this.barraVista.setProgress(0);
+            this.barraVista.fraccion(0.0f);
             this.totalVista.setText("0:00");
         }
         this.actualVista.setText(duracionTexto(posicion));
@@ -455,10 +457,14 @@ public class MusicaActivity extends Activity {
         this.firmaSesiones = firma.toString();
         this.filaReproductores.removeAllViews();
         if (lista == null || lista.isEmpty()) {
-            TextView ninguno = cajaTexto("No hay ninguna app de música sonando ahora mismo",
-                    13.0f, SUAVE, false);
-            this.filaReproductores.addView(ninguno);
-            return;
+            /* v151: antes se salía aquí y el botón "+ Elegir" no llegaba a
+               pintarse nunca cuando no había sesiones. */
+            TextView ninguno = cajaTexto("Ninguna app está sonando", 12.0f, SUAVE, false);
+            ninguno.setSingleLine(true);
+            LinearLayout.LayoutParams parametrosNinguno = new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f);
+            parametrosNinguno.rightMargin = dp(10);
+            this.filaReproductores.addView(ninguno, parametrosNinguno);
         }
         for (int i = 0; i < lista.size() && i < 4; i++) {
             final String paquete = lista.get(i)[0];

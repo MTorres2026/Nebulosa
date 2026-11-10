@@ -14,8 +14,8 @@ permissions:
   contents: write
 
 env:
-  APK_NAME: Nebulosa-v150-musica-habitual.apk
-  RELEASE_TAG: v150
+  APK_NAME: Nebulosa-v151-musica-arreglos.apk
+  RELEASE_TAG: v151
 
 jobs:
   apk:
@@ -124,12 +124,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NOTAS="Se puede elegir el reproductor habitual: boton + Elegir en la fila Reproductores, que lista todas las apps de musica instaladas (por sesion activa, por categoria de musica y por servicio de navegacion de medios). El elegido manda aunque no sea el primero de la lista."
+          NOTAS="Arreglos de la pantalla de Musica: la tarjeta del reproductor se salia por abajo (no se veian barra, tiempos ni botones) y el boton + Elegir no aparecia cuando no habia ninguna sesion de musica. Ademas la barra de progreso del sistema se cambiaba de tamaño y salia como una barra vertical suelta; ahora se dibuja a mano."
           NOTAS="$NOTAS
-          versionCode 150 · versionName 3.7.89-musica-habitual · minSdk 24 · target 34. Firma estable: se instala encima de la v149 sin desinstalar."
+          versionCode 151 · versionName 3.7.90-musica-arreglos · minSdk 24 · target 34. Firma estable: se instala encima de la v150 sin desinstalar."
           gh release view "$RELEASE_TAG" >/dev/null 2>&1 || gh release create "$RELEASE_TAG" \
             --target "$GITHUB_SHA" \
-            --title "Nebulosa $RELEASE_TAG · 3.7.89-musica-habitual" \
+            --title "Nebulosa $RELEASE_TAG · 3.7.90-musica-arreglos" \
             --notes "$NOTAS"
           gh release upload "$RELEASE_TAG" "out/${{ env.APK_NAME }}" --clobber
 
@@ -141,6 +141,6 @@ jobs:
           git config user.email "ci@nebulosa.local"
           cp "out/${{ env.APK_NAME }}" "./$APK_NAME"
           git add -f "$APK_NAME"
-          git commit -qm "APK v150 (artefacto de compilacion)"
+          git commit -qm "APK v151 (artefacto de compilacion)"
           git tag -f "apk-$RELEASE_TAG"
           git push -f origin "refs/tags/apk-$RELEASE_TAG"
