@@ -2819,12 +2819,14 @@ public class MainActivity extends Activity {
         linearLayout.setGravity(17);
         linearLayout.setClickable(true);
         linearLayout.setFocusable(true);
-        linearLayout.setPadding(dp(4), dp(4), dp(4), dp(4));
-        LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(dp(48), dp(48));
-        layoutParams.setMargins(dp(2), 0, dp(2), 0);
+        /* v128: los accesos directos de arriba a la derecha ocupaban demasiado.
+           Celda 48→38 dp e icono 40→30 dp (se ven igual de bien y caben más). */
+        linearLayout.setPadding(dp(2), dp(2), dp(2), dp(2));
+        LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(dp(38), dp(38));
+        layoutParams.setMargins(dp(3), 0, dp(3), 0);
         linearLayout.setLayoutParams(layoutParams);
         ImageView imageView = new ImageView(this);
-        imageView.setLayoutParams(new LinearLayout.LayoutParams(dp(40), dp(40)));
+        imageView.setLayoutParams(new LinearLayout.LayoutParams(dp(30), dp(30)));
         imageView.setImageDrawable(drawable);
         if (z) {
             imageView.setColorFilter(i);
