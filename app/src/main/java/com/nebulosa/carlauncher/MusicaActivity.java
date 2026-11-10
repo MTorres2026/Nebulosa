@@ -438,7 +438,12 @@ public class MusicaActivity extends Activity {
 
     private void pintarSesiones() {
         List<String[]> lista = ServicioMusica.appsMusica;
-        StringBuilder firma = new StringBuilder();
+        String habitual = "";
+        try {
+            habitual = Tema.prefs(this).getString(Tema.K_APP_MUSICA, "");
+        } catch (Throwable ignorado) {
+        }
+        StringBuilder firma = new StringBuilder(habitual);
         if (lista != null) {
             for (int i = 0; i < lista.size(); i++) {
                 firma.append(lista.get(i)[0]).append(',');
@@ -475,8 +480,152 @@ public class MusicaActivity extends Activity {
             });
             LinearLayout.LayoutParams parametros = new LinearLayout.LayoutParams(
                     0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f);
-            parametros.rightMargin = i < 3 ? dp(10) : 0;
+            parametros.rightMargin = dp(10);
             this.filaReproductores.addView(chip, parametros);
+        }
+        /* v150: el reproductor habitual, aunque ahora mismo no tenga sesión. */
+        boolean habitualActivo = false;
+        if (lista != null) {
+            for (int i = 0; i < lista.size(); i++) {
+                if (habitual.equals(lista.get(i)[0])) {
+                    habitualActivo = true;
+                }
+            }
+        }
+        if (habitual.length() > 0 && !habitualActivo) {
+            TextView chipHabitual = cajaTexto(nombreDe(habitual) + "  (abrir)", 13.0f, 0xFF9FBED4, false);
+            chipHabitual.setSingleLine(true);
+            chipHabitual.setEllipsize(TextUtils.TruncateAt.END);
+            chipHabitual.setGravity(Gravity.CENTER_VERTICAL);
+            chipHabitual.setPadding(dp(14), dp(12), dp(14), dp(12));
+            chipHabitual.setBackground(cristal(14.0f, 0x14FFFFFF, BORDE));
+            chipHabitual.setOnClickListener(new View.OnClickListener() {
+                @Override // android.view.View.OnClickListener
+                public void onClick(View v) {
+                    try {
+                        abrirApp(Tema.prefs(MusicaActivity.this).getString(Tema.K_APP_MUSICA, ""));
+                    } catch (Throwable ignorado) {
+                    }
+                }
+            });
+            LinearLayout.LayoutParams parametrosHabitual = new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f);
+            parametrosHabitual.rightMargin = dp(10);
+            this.filaReproductores.addView(chipHabitual, parametrosHabitual);
+        }
+        TextView chipElegir = cajaTexto("+ Elegir", 13.0f, ACENTO, true);
+        chipElegir.setGravity(Gravity.CENTER);
+        chipElegir.setPadding(dp(12), dp(12), dp(12), dp(12));
+        chipElegir.setBackground(cristal(14.0f, 0x334FC3F7, 0x664FC3F7));
+        chipElegir.setOnClickListener(new View.OnClickListener() {
+            @Override // android.view.View.OnClickListener
+            public void onClick(View v) {
+                elegirReproductor();
+            }
+        });
+        this.filaReproductores.addView(chipElegir,
+                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT));
+    }
+
+    /* v150: elegir el reproductor habitual entre todas las apps instaladas. */
+    private void elegirReproductor() {
+        try {
+            java.util.LinkedHashMap<String, String> mapa = new java.util.LinkedHashMap<>();
+            android.content.pm.PackageManager gestor = getPackageManager();
+            List<String[]> activas = ServicioMusica.appsMusica;
+            if (activas != null) {
+                for (int i = 0; i < activas.size(); i++) {
+                    mapa.put(activas.get(i)[0], activas.get(i)[1]);
+                }
+            }
+            try {
+                Intent intento = new Intent(Intent.ACTION_MAIN);
+                intento.addCategory(Intent.CATEGORY_APP_MUSIC);
+                List<android.content.pm.ResolveInfo> encontradas = gestor.queryIntentActivities(intento, 0);
+                for (int i = 0; i < encontradas.size(); i++) {
+                    android.content.pm.ResolveInfo info = encontradas.get(i);
+                    if (info.activityInfo == null) {
+                        continue;
+                    }
+                    String paquete = info.activityInfo.packageName;
+                    if (!mapa.containsKey(paquete)) {
+                        mapa.put(paquete, String.valueOf(info.loadLabel(gestor)));
+                    }
+                }
+            } catch (Throwable ignorado) {
+            }
+            try {
+                Intent intento = new Intent("android.media.browse.MediaBrowserService");
+                List<android.content.pm.ResolveInfo> encontradas = gestor.queryIntentServices(intento, 0);
+                for (int i = 0; i < encontradas.size(); i++) {
+                    android.content.pm.ResolveInfo info = encontradas.get(i);
+                    if (info.serviceInfo == null) {
+                        continue;
+                    }
+                    String paquete = info.serviceInfo.packageName;
+                    if (!mapa.containsKey(paquete)) {
+                        mapa.put(paquete, String.valueOf(info.loadLabel(gestor)));
+                    }
+                }
+            } catch (Throwable ignorado) {
+            }
+            if (mapa.isEmpty()) {
+                aviso("No encuentro ningún reproductor instalado");
+                return;
+            }
+            String actual = Tema.prefs(this).getString(Tema.K_APP_MUSICA, "");
+            final String[] paquetes = new String[mapa.size()];
+            final String[] nombres = new String[mapa.size()];
+            int posicion = 0;
+            for (java.util.Map.Entry<String, String> entrada : mapa.entrySet()) {
+                paquetes[posicion] = entrada.getKey();
+                nombres[posicion] = entrada.getValue()
+                        + (entrada.getKey().equals(actual) ? "   \u2713 habitual" : "");
+                posicion++;
+            }
+            new AlertDialog.Builder(this)
+                    .setTitle("Reproductor habitual")
+                    .setItems(nombres, new DialogInterface.OnClickListener() {
+                        @Override // android.content.DialogInterface.OnClickListener
+                        public void onClick(DialogInterface dialogo, int cual) {
+                            elegido(paquetes[cual], nombres[cual]);
+                        }
+                    })
+                    .setNegativeButton("Cancelar", (DialogInterface.OnClickListener) null)
+                    .show();
+        } catch (Throwable t) {
+            aviso("No se ha podido abrir la lista de reproductores");
+        }
+    }
+
+    private void elegido(String paquete, String nombre) {
+        try {
+            Tema.prefs(this).edit().putString(Tema.K_APP_MUSICA, paquete).apply();
+        } catch (Throwable ignorado) {
+        }
+        this.firmaSesiones = "";
+        boolean controlado = ServicioMusica.controlar(paquete);
+        if (controlado) {
+            aviso("Ahora manda " + nombre);
+        } else {
+            aviso("Se abre " + nombre + ": dale al play y ya se controla desde aquí");
+            abrirApp(paquete);
+        }
+        refrescar();
+    }
+
+    private void abrirApp(String paquete) {
+        try {
+            if (paquete == null || paquete.length() == 0) {
+                return;
+            }
+            Intent intento = getPackageManager().getLaunchIntentForPackage(paquete);
+            if (intento != null) {
+                intento.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(intento);
+            }
+        } catch (Throwable ignorado) {
         }
     }
 
@@ -630,7 +779,13 @@ public class MusicaActivity extends Activity {
             if (paquete.contains("youtube")) {
                 return "YouTube Music";
             }
-            return "";
+            try {
+                android.content.pm.PackageManager gestor = getPackageManager();
+                android.content.pm.ApplicationInfo info = gestor.getApplicationInfo(paquete, 0);
+                return String.valueOf(gestor.getApplicationLabel(info));
+            } catch (Throwable ignorado) {
+                return paquete;
+            }
         } catch (Throwable ignorado) {
             return "";
         }

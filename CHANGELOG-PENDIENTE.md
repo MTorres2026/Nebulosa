@@ -1,3 +1,24 @@
+# Lote v150 (versionCode 150) — PENDIENTE DE PROBAR
+
+## v150 · Reproductor habitual
+En la fila **Reproductores** de la pantalla de Música hay un chip **«+ Elegir»**.
+Abre la lista de apps de música del equipo, sacada de tres sitios para no dejarse
+ninguna: sesiones activas, apps con categoría de música y apps con servicio de
+navegación de medios (`MediaBrowserService`). Al elegir una:
+
+- se guarda como habitual (`Tema.K_APP_MUSICA`);
+- si tiene sesión, pasa a mandar en el acto;
+- si no la tiene, se abre para que le des al play y a partir de ahí se controla.
+
+El habitual tiene prioridad en `ServicioMusica`: aunque haya varias sesiones,
+manda la suya. Si no está sonando, su chip sale atenuado con «(abrir)».
+
+### Por qué solo salían algunas apps
+`MediaSessionManager` **solo devuelve apps que tengan una sesión activa** (sonando
+o con sesión viva). Un reproductor cerrado no aparece, aunque esté instalado. Por
+eso se veían YouTube Music/Android y no Musicolet o Metrolist si no estaban
+sonando.
+
 # Lote v148 (versionCode 148) — PENDIENTE DE PROBAR
 
 ## v148 · Pantalla de Música propia

@@ -104,7 +104,25 @@ public class ServicioMusica extends NotificationListenerService {
             }
         } catch (Exception unused) {
         }
-        MediaController mediaController2 = (list == null || list.isEmpty()) ? null : list.get(0);
+        /* v150: si hay un reproductor habitual elegido y tiene sesión, manda él
+           aunque no sea el primero de la lista. */
+        MediaController mediaController2 = null;
+        try {
+            String preferido = Tema.prefs(this).getString(Tema.K_APP_MUSICA, "");
+            if (list != null && preferido != null && preferido.length() > 0) {
+                for (int i = 0; i < list.size(); i++) {
+                    MediaController posible = list.get(i);
+                    if (posible != null && preferido.equals(posible.getPackageName())) {
+                        mediaController2 = posible;
+                        break;
+                    }
+                }
+            }
+        } catch (Throwable ignorado) {
+        }
+        if (mediaController2 == null) {
+            mediaController2 = (list == null || list.isEmpty()) ? null : list.get(0);
+        }
         this.controlador = mediaController2;
         controladorActual = mediaController2;
         haySesion = this.controlador != null;
