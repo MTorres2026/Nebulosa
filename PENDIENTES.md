@@ -221,28 +221,20 @@ falta tocarlo en el código.
 Cada estilo es dibujo a mano (Canvas), así que cada uno cuesta su rato; no es
 cosmética gratis. El usuario pasará diseños de referencia.
 
-### Plan
+### Hecho (v129 → v134)
 
-1. **Preferencia** `nebulosa_prefs/gauge_estilo` (entero). Por defecto el que se
-   elija como principal (hoy: el minimalista de la v128).
-2. **`GaugeView.setEstilo(int)`** con métodos separados:
-   `dibujarSobrio` (el de la v128), `dibujarCluster` (arco + número + laterales),
-   `dibujarLineal` (barra vertical izquierda/derecha + número grande),
-   `dibujarAnalogo` (aguja clásica con escala), `dibujarCompacto` (pequeño).
-   La API (`setValor`, `setEtiqueta`, `setEstado`, `setColorAcento`) se mantiene.
-3. **Selector dentro de la app**: en Ajustes una fila «Velocímetro» que abre un
-   diálogo con **minivistas de verdad** (un `GaugeView` pequeño por estilo, con el
-   valor 78 de muestra y su nombre debajo), como en la captura que pasó el usuario
-   («Selecciona tu Velocímetro», 5 opciones). Al tocar, se guarda y se repinta la
-   pantalla principal sin reiniciar.
-4. **Los laterales** (Autonomía GOM, Marcha, Modo) hoy son parte del bloque del
-   cuadro: en los estilos minimalistas se ocultan; en «Cluster completo» se quedan.
+- **v129**: `GaugeView` con cinco estilos (`ESTILO_CLUSTER`, `ESTILO_LINEAL`,
+  `ESTILO_SOBRIO`, `ESTILO_ANALOGICO`, `ESTILO_COMPACTO`) + `setEstilo()`;
+  `SelectorVelocimetro` en Ajustes con miniatura real de cada uno y opción
+  **Aleatorio** (pref `gauge_estilo = -1`). Solo el velocímetro cambia de estilo
+  (la vista es compartida con RPM y temperatura).
+- **v130**: detalle de las láminas: fondo de cristal radial, bisel metálico, halo
+  con `BlurMaskFilter`, filo iluminado, escala de marcas y aguja con eje.
+- **v131**: si la tarjeta es apaisada, el cluster se dibuja estirado.
+- **v132**: la tarjeta se ajusta al círculo (cuadrada).
+- **v134**: accesos directos mudados junto al cuadro, en columnas de 3.
 
-### Cuidados
+Queda pendiente (no pedido aún): que el **color cambie por estado** (eco, sport,
+regeneración) necesita que la app sepa el modo de conducción del coche; hoy no lo
+sabe, así que siempre pinta el acento del tema.
 
-- El velocímetro se usa en **tres sitios**: pantalla principal, demo de conducción
-  (`PantallaConduccionView`) y widgets. Un estilo muy ancho puede descuadrar el
-  widget pequeño: cada estilo debe aguantar tamaños pequeños.
-- El acento del tema y el modo claro/oscuro tienen que seguir funcionando en todos
-  los estilos (`setColorAcento`, `setColoresTexto`).
-- **No compilar** al añadirlo hasta que el usuario lo pida (regla de la casa).
