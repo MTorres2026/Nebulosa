@@ -8,7 +8,6 @@ import android.os.SystemClock;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
-import android.widget.TextView;
 
 /**
  * v140: mapa 3D de verdad (MapLibre) para el panelito de la pantalla de
@@ -29,7 +28,6 @@ final class MiniMapa3D {
     private final long arranque = SystemClock.elapsedRealtime();
     private boolean abandonado;
     private String etapa = "";
-    private TextView diagnostico;
 
     MiniMapa3D(Activity actividad) {
         this.actividad = actividad;
@@ -66,20 +64,10 @@ final class MiniMapa3D {
             raiz.addView(this.caja, lp);
             /* v143: primero onCreate (iniciar) y luego onStart/onResume; al revés
                el ciclo llegaba con el MapView todavía a null. */
+            this.mapa.escalaIconos(0.55f);
             this.mapa.iniciar(new Bundle());
             this.mapa.reanudar();
-            /* v145: rótulo de diagnóstico DENTRO de la caja (encima del mapa),
-               para que se lea aunque la escena tape lo demás. Se quita solo
-               cuando el 3D ya pinta (estado "ok" y caja visible). */
-            this.diagnostico = new TextView(this.actividad);
-            this.diagnostico.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 8.0f);
-            this.diagnostico.setTextColor(0xFFFFD24A);
-            this.diagnostico.setPadding(dp(3.0f), dp(1.0f), dp(3.0f), dp(1.0f));
-            this.diagnostico.setBackgroundColor(0x99000000);
-            this.diagnostico.setSingleLine(true);
-            FrameLayout.LayoutParams lpTxt = new FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
-            this.caja.addView(this.diagnostico, lpTxt);
+
         } catch (Throwable ignorado) {
             this.etapa = "error-init";
             this.caja.setVisibility(View.GONE);
@@ -223,17 +211,9 @@ final class MiniMapa3D {
 
     /** Le pasa la posición y la ruta, como al mapa grande. */
     void actualizar(GpsConduccion3718 gps) {
-        if (this.diagnostico != null) {
-            try {
-                String texto = "3D: " + estado();
-                this.diagnostico.setText(texto);
-                /* v146: se deja siempre mientras se está depurando el 3D; si no,
-                   el caso "dice ok y no pinta" se queda sin pistas. */
-                this.diagnostico.setVisibility(View.VISIBLE);
-                this.diagnostico.bringToFront();
-                this.caja.bringToFront();
-            } catch (Throwable ignorado) {
-            }
+        try {
+            this.caja.bringToFront();
+        } catch (Throwable ignorado) {
         }
         if (gps == null) {
             return;

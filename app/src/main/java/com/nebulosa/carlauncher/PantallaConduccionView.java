@@ -486,39 +486,8 @@ public class PantallaConduccionView extends View {
             if (this.navegacion != null) {
                 this.navegacion.mapaExternoActivo = ver;
             }
-            if (!ver) {
-                dibujarEstado3d(canvas);
-            }
         } catch (Throwable ignorado) {
             // sin mapa 3D, el panel se queda como estaba
-        }
-    }
-
-    /* v143: mientras el mapa 3D no arranca, se apunta en pequeño, encima de la
-       caja del mapa, en qué paso está. Sirve para saber si falla el motor
-       gráfico o si falla la posición. Se quita cuando el 3D ya pinta. */
-    private void dibujarEstado3d(Canvas canvas) {
-        if (canvas == null || this.mapa3d == null || this.navegacion == null) {
-            return;
-        }
-        try {
-            RectF caja = this.navegacion.rectMapaVisible;
-            if (caja.width() < dp(40.0f) || caja.height() < dp(24.0f)) {
-                return;
-            }
-            int color = this.p.getColor();
-            Paint.Align alineado = this.p.getTextAlign();
-            float tam = this.p.getTextSize();
-            this.p.setTextAlign(Paint.Align.LEFT);
-            this.p.setTextSize(dp(9.5f));
-            this.p.setColor(-11010);
-            canvas.drawText("3D: " + this.mapa3d.estado(), caja.left + dp(5.0f),
-                    caja.top + dp(13.0f), this.p);
-            this.p.setTextAlign(alineado);
-            this.p.setTextSize(tam);
-            this.p.setColor(color);
-        } catch (Throwable ignorado) {
-            // si no se puede escribir, no pasa nada
         }
     }
 

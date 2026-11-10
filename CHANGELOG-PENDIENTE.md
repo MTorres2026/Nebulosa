@@ -1,3 +1,19 @@
+# Lote v147 (versionCode 147) — PENDIENTE DE PROBAR
+
+## v147 · El mapa 3D del panel ya funciona
+Confirmado con captura: mapa vectorial oscuro inclinado (65°) dentro de la caja
+del panel derecho, con `3D: ok`. Cadena de fallos que lo impedían, ya cerrada:
+`GONE` al nacer (v140/v141) → ciclo `onResume` antes de `onCreate` (v142/v143) →
+caja creada con la pantalla oculta (v144) → caja por debajo de la escena por
+`bringToFront` (v145/v146, resuelto colgándola de `android.R.id.content`).
+
+- Fuera el rótulo `3D: …` (el del lienzo y el de dentro de la caja).
+- `MapaNav3D.escalaIconos(0.55)`: flecha, chinchetas y chevrones al 55 % en la
+  caja del panel, que antes salían a tamaño de pantalla completa.
+- Las **flechas que avanzan** (chevrones cada 26 m, fase cada 280 ms) ya estaban
+  implementadas: solo se dibujan **con ruta activa**. Sin ruta no hay nada por
+  donde avanzar.
+
 # Lote v146 (versionCode 146) — PENDIENTE DE PROBAR
 
 ## v146 · La caja no puede colgar de `raiz`

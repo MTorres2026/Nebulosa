@@ -103,6 +103,9 @@ final class MapaNav3D {
     private boolean siguiendo = true;
     /* v92: cámara trasera 3D (perspectiva de conducción) y su interruptor. */
     private boolean en3d = true;
+    /* v147: factor de tamaño de los iconos. En la caja del panel (mucho más
+       pequeña que la pantalla entera) los iconos a tamaño normal salen enormes. */
+    private float escala = 1.0f;
     private boolean paddingPuesto;
     private float rumbo;
     private double lat = Double.NaN;
@@ -130,6 +133,13 @@ final class MapaNav3D {
             }
         }
     };
+
+    /** Ajusta el tamaño de flecha, chinchetas y chevrones (1.0 = tamaño del GPS). */
+    void escalaIconos(float factor) {
+        if (factor > 0.1f && factor < 3.0f) {
+            this.escala = factor;
+        }
+    }
 
     MapaNav3D(Activity actividad, FrameLayout contenedor) {
         this.actividad = actividad;
@@ -308,7 +318,7 @@ final class MapaNav3D {
                     style.addLayer(new org.maplibre.android.style.layers.SymbolLayer(fuente + "-icono", fuente)
                             .withProperties(
                                     PropertyFactory.iconImage(imagen),
-                                    PropertyFactory.iconSize(0.50f),
+                                    PropertyFactory.iconSize(0.50f * escala),
                                     PropertyFactory.iconAllowOverlap(true),
                                     PropertyFactory.iconIgnorePlacement(true)));
                 }
@@ -335,7 +345,7 @@ final class MapaNav3D {
                         "nebulosa-chevrones-capa", FUENTE_CHEVRONES).withProperties(
                         PropertyFactory.iconImage("nebulosa-chevron"),
                         PropertyFactory.iconRotate(org.maplibre.android.style.expressions.Expression.get("rumbo")),
-                        PropertyFactory.iconSize(0.85f),
+                        PropertyFactory.iconSize(0.85f * escala),
                         PropertyFactory.iconAllowOverlap(true),
                         PropertyFactory.iconIgnorePlacement(true)));
             }
@@ -432,7 +442,7 @@ final class MapaNav3D {
                 style.addLayer(new org.maplibre.android.style.layers.SymbolLayer("nebulosa-destino-pin", FUENTE_DESTINO)
                         .withProperties(
                                 PropertyFactory.iconImage("nebulosa-pin"),
-                                PropertyFactory.iconSize(0.62f),
+                                PropertyFactory.iconSize(0.62f * escala),
                                 PropertyFactory.iconAnchor(org.maplibre.android.style.layers.Property.ICON_ANCHOR_BOTTOM),
                                 PropertyFactory.iconAllowOverlap(true),
                                 PropertyFactory.iconIgnorePlacement(true)));
@@ -461,7 +471,7 @@ final class MapaNav3D {
                 style.addLayer(new org.maplibre.android.style.layers.SymbolLayer("nebulosa-flecha-capa", FUENTE_COCHE)
                         .withProperties(
                                 PropertyFactory.iconImage("nebulosa-flecha"),
-                                PropertyFactory.iconSize(0.72f),
+                                PropertyFactory.iconSize(0.72f * escala),
                                 PropertyFactory.iconAllowOverlap(true),
                                 PropertyFactory.iconIgnorePlacement(true),
                                 PropertyFactory.iconRotate(en3d ? 0.0f : rumbo)));
