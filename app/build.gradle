@@ -20,8 +20,8 @@ android {
         applicationId "com.nebulosa.carlauncher"
         minSdk 24
         targetSdk 34
-        versionCode 126
-        versionName "3.7.66-polvo-botones"
+        versionCode 127
+        versionName "3.7.67-trafico"
     }
 
     compileOptions {

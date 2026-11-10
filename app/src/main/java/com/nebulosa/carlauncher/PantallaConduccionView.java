@@ -92,14 +92,11 @@ public class PantallaConduccionView extends View {
     private void trafico(Canvas canvas, float f, float f2, float f3, float f4) {
         float fMin = Math.min(f, f2 * 1.7777778f);
         float f5 = (this.distancia * 0.01f) % 1.0f;
+        /* v127: la escena iba demasiado cargada (tres coches y una moto además
+           del propio). Se deja UN solo coche que viene de frente y pasa, y fuera
+           la moto y los otros dos coches. */
         float f6 = 0.95f - (0.85f * f5);
         rival(canvas, roadX(0.25f, f6, f), roadY(f6, f2, f3), fMin * ((0.075f * f6) + 0.018f), -4601882, f4);
-        float f7 = 0.1f + (0.06f * f5);
-        rival(canvas, roadX(0.75f, f7, f), roadY(f7, f2, f3), fMin * ((0.075f * f7) + 0.018f), -4402960, f4);
-        float f8 = 0.34f + (0.06f * f5);
-        rival(canvas, roadX(0.75f, f8, f), roadY(f8, f2, f3), fMin * ((0.075f * f8) + 0.018f), -4799262, f4);
-        float f9 = 0.95f - (((0.5f + f5) % 1.0f) * 0.85f);
-        moto(canvas, roadX(0.25f, f9, f), roadY(f9, f2, f3), fMin * ((0.04f * f9) + 0.012f), f4);
     }
 
     public void buscarDestino() {

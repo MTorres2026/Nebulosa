@@ -1,3 +1,15 @@
+# Lote v127 (versionCode 127) — PENDIENTE DE PROBAR
+
+## v127 · Menos tráfico en la demo de conducción
+Pedido: *«aparecen demasiados coches… que queden solo dos coches, el mío y otro;
+la moto incluso puedes quitarla»*.
+
+- `PantallaConduccionView.trafico()` pintaba **tres coches rivales y una moto**.
+  Ahora queda **uno solo** (`rival` del carril 0.25, que se acerca de frente y
+  pasa de largo), y **fuera la moto**.
+- Las funciones `moto()` y `VehiculosDetallados3732.moto()` siguen en el código
+  (no se borran), simplemente ya no se llaman.
+
 # Lote v126 (versionCode 126) — PENDIENTE DE PROBAR
 
 ## v126 · Manchas claras en las patas de los caballos

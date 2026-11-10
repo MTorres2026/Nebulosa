@@ -14,8 +14,8 @@ permissions:
   contents: write
 
 env:
-  APK_NAME: Nebulosa-v126-polvo-botones.apk
-  RELEASE_TAG: v126
+  APK_NAME: Nebulosa-v127-trafico.apk
+  RELEASE_TAG: v127
 
 jobs:
   apk:
@@ -126,11 +126,11 @@ jobs:
         run: |
           gh release view "$RELEASE_TAG" >/dev/null 2>&1 || gh release create "$RELEASE_TAG" \
             --target "$GITHUB_SHA" \
-            --title "Nebulosa $RELEASE_TAG · 3.7.66-polvo-botones" \
-            --notes "Tres arreglos. 1) Fuera las manchas claras de las patas de los caballos: el polvo se dibujaba encima del carro y con color de día; ahora va detrás, solo en el carro y apagado. 2) Pantalla de conducción: fuera los botones de Neumáticos y de play/pausa (♪), que no hacían falta; queda Siguiente canción (⏭). 3) El polvo ya no se descuadra con la pared Drácula III en espejo.
+            --title "Nebulosa $RELEASE_TAG · 3.7.67-trafico" \
+            --notes "La demo de conducción iba demasiado cargada: fuera la moto y dos de los tres coches. Queda el tuyo y uno que viene de frente y pasa, que es lo que le da vida sin llenar la pantalla.
 
-          versionCode 126 · versionName 3.7.66-polvo-botones · minSdk 24 · target 34
-          Firma estable de Nebulosa: se instala encima de la v125 sin desinstalar."
+          versionCode 127 · versionName 3.7.67-trafico · minSdk 24 · target 34
+          Firma estable de Nebulosa: se instala encima de la v126 sin desinstalar."
           gh release upload "$RELEASE_TAG" "out/${{ env.APK_NAME }}" --clobber
 
       # Además se publica como etiqueta git: así el APK se puede traer por git
@@ -141,6 +141,6 @@ jobs:
           git config user.email "ci@nebulosa.local"
           cp "out/${{ env.APK_NAME }}" "./$APK_NAME"
           git add -f "$APK_NAME"
-          git commit -qm "APK v126 (artefacto de compilacion)"
+          git commit -qm "APK v127 (artefacto de compilacion)"
           git tag -f "apk-$RELEASE_TAG"
           git push -f origin "refs/tags/apk-$RELEASE_TAG"
