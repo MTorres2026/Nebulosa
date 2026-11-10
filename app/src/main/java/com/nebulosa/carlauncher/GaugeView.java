@@ -1,121 +1,103 @@
 package com.nebulosa.carlauncher;
 
 import android.content.Context;
+import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RadialGradient;
 import android.graphics.RectF;
+import android.graphics.Shader;
 import android.util.AttributeSet;
 import android.view.View;
 import java.util.Locale;
 
-/* JADX INFO: loaded from: classes.dex */
+/**
+ * v130: velocímetro detallado (bisel metálico, halo, escala y aguja), con cinco
+ * estilos elegibles. La API pública no cambia respecto a v128/v129.
+ */
 public class GaugeView extends View {
-    private final Paint arcoFondo;
-    private final Paint arcoRojo;
-    private final Paint arcoValor;
-    private int colorAcento;
-    private int decimales;
-    private String etiqueta;
-    private final Paint marcas;
-    private float maximo;
-    private float minimo;
-    private final RectF rect;
-    private final Paint textoGrande;
-    private final Paint textoPequeno;
-    private String textoValor;
-    private String unidad;
-    private float valor;
-    private float zonaRoja;
-    private boolean zonasVelocidad;
-    /* v128: color del arco según lo que hace el coche, como el cuadro del BYD. */
+
     public static final int ESTADO_NORMAL = 0;
     public static final int ESTADO_ECO = 1;
     public static final int ESTADO_SPORT = 2;
     public static final int ESTADO_REGEN = 3;
-    private int estado;
 
-    /* v129: varios velocímetros, como en el cuadro del coche. */
     public static final int ESTILO_CLUSTER = 0;
     public static final int ESTILO_LINEAL = 1;
     public static final int ESTILO_SOBRIO = 2;
     public static final int ESTILO_ANALOGICO = 3;
     public static final int ESTILO_COMPACTO = 4;
+
+    private float minimo;
+    private float maximo;
+    private float zonaRoja;
+    private float valor;
+    private String textoValor = "0";
+    private String unidad = "";
+    private String etiqueta = "";
+    private int colorAcento;
+    private int decimales;
+    private boolean zonasVelocidad;
+    private int estado;
     private int estilo = ESTILO_CLUSTER;
 
-    private final Paint arcoEco = new Paint(1);
+    private final Paint arcoFondo = new Paint(1);
+    private final Paint arcoValor = new Paint(1);
+    private final Paint halo = new Paint(1);
+    private final Paint marcas = new Paint(1);
+    private final Paint textoGrande = new Paint(1);
+    private final Paint textoPequeno = new Paint(1);
     private final Paint textoZona = new Paint(1);
+    private final Paint relleno = new Paint(1);
+    private final Paint bisel = new Paint(1);
+    private final Path camino = new Path();
+    private final RectF rect = new RectF();
+    private int colorTextoGrande = -1;
+    private int colorTextoPequeno = -4607015;
 
     public GaugeView(Context context) {
         super(context);
-        this.minimo = 0.0f;
-        this.maximo = 240.0f;
-        this.zonaRoja = Float.NaN;
-        this.valor = 0.0f;
-        this.textoValor = "0";
-        this.unidad = "";
-        this.etiqueta = "";
-        this.colorAcento = -9508865;
-        this.decimales = 0;
-        this.arcoFondo = new Paint(1);
-        this.arcoValor = new Paint(1);
-        this.arcoRojo = new Paint(1);
-        this.marcas = new Paint(1);
-        this.textoGrande = new Paint(1);
-        this.textoPequeno = new Paint(1);
-        this.rect = new RectF();
         init();
     }
 
     public GaugeView(Context context, AttributeSet attributeSet) {
         super(context, attributeSet);
-        this.minimo = 0.0f;
-        this.maximo = 240.0f;
-        this.zonaRoja = Float.NaN;
-        this.valor = 0.0f;
-        this.textoValor = "0";
-        this.unidad = "";
-        this.etiqueta = "";
-        this.colorAcento = -9508865;
-        this.decimales = 0;
-        this.arcoFondo = new Paint(1);
-        this.arcoValor = new Paint(1);
-        this.arcoRojo = new Paint(1);
-        this.marcas = new Paint(1);
-        this.textoGrande = new Paint(1);
-        this.textoPequeno = new Paint(1);
-        this.rect = new RectF();
         init();
     }
 
     private void init() {
-        float f = getResources().getDisplayMetrics().density;
+        this.minimo = 0.0f;
+        this.maximo = 240.0f;
+        this.zonaRoja = Float.NaN;
+        this.colorAcento = -9508865;
+        try {
+            /* El halo difuminado necesita dibujo por software en este lienzo. */
+            setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+        } catch (Throwable ignorado) {
+            // sin halo, pero se pinta igual
+        }
         this.arcoFondo.setStyle(Paint.Style.STROKE);
-        float f2 = 14.0f * f;
-        this.arcoFondo.setStrokeWidth(f2);
         this.arcoFondo.setStrokeCap(Paint.Cap.ROUND);
-        this.arcoFondo.setColor(872415231);
+        this.arcoFondo.setColor(0x2AFFFFFF);
         this.arcoValor.setStyle(Paint.Style.STROKE);
-        this.arcoValor.setStrokeWidth(f2);
         this.arcoValor.setStrokeCap(Paint.Cap.ROUND);
-        this.arcoRojo.setStyle(Paint.Style.STROKE);
-        this.arcoRojo.setStrokeWidth(f2);
-        this.arcoRojo.setStrokeCap(Paint.Cap.ROUND);
-        this.arcoRojo.setColor(-1750963);
-        this.arcoEco.setStyle(Paint.Style.STROKE);
-        this.arcoEco.setStrokeWidth(f2);
-        this.arcoEco.setStrokeCap(Paint.Cap.ROUND);
-        this.arcoEco.setColor(-13254823);
-        this.textoZona.setTextAlign(Paint.Align.CENTER);
-        this.textoZona.setFakeBoldText(true);
+        this.halo.setStyle(Paint.Style.STROKE);
+        this.halo.setStrokeCap(Paint.Cap.ROUND);
         this.marcas.setStyle(Paint.Style.STROKE);
-        this.marcas.setStrokeWidth(f * 2.0f);
-        this.marcas.setColor(-1996488705);
+        this.bisel.setStyle(Paint.Style.STROKE);
+        this.relleno.setStyle(Paint.Style.FILL);
         this.textoGrande.setColor(-1);
         this.textoGrande.setTextAlign(Paint.Align.CENTER);
         this.textoGrande.setFakeBoldText(true);
         this.textoPequeno.setColor(-4607015);
         this.textoPequeno.setTextAlign(Paint.Align.CENTER);
+        this.textoZona.setTextAlign(Paint.Align.CENTER);
+        this.textoZona.setFakeBoldText(true);
     }
+
+    /* --------------------------------------------------------------- API */
 
     public void setZonasVelocidad(boolean z) {
         this.zonasVelocidad = z;
@@ -148,13 +130,19 @@ public class GaugeView extends View {
         invalidate();
     }
 
-    public void setEstilo(int i) {
-        this.estilo = Math.max(0, Math.min(ESTILO_COMPACTO, i));
+    public void setColorAcento(int i) {
+        this.colorAcento = i;
         invalidate();
     }
 
-    public int estilo() {
-        return this.estilo;
+    public void setColoresTexto(int i, int i2) {
+        this.colorTextoGrande = i;
+        this.colorTextoPequeno = i2;
+        this.textoGrande.setColor(i);
+        this.textoPequeno.setColor(i2);
+        this.marcas.setColor(i == -15458261 ? 0x66FFFFFF : 0x99FFFFFF);
+        this.arcoFondo.setColor(i == -15458261 ? 0x33000000 : 0x2AFFFFFF);
+        invalidate();
     }
 
     public void setEstado(int i) {
@@ -166,18 +154,13 @@ public class GaugeView extends View {
         return this.estado;
     }
 
-    public void setColorAcento(int i) {
-        this.colorAcento = i;
+    public void setEstilo(int i) {
+        this.estilo = Math.max(0, Math.min(ESTILO_COMPACTO, i));
         invalidate();
     }
 
-    public void setColoresTexto(int i, int i2) {
-        this.textoGrande.setColor(i);
-        this.textoPequeno.setColor(i2);
-        boolean z = i == -15458261;
-        this.marcas.setColor(z ? 1711276032 : -1996488705);
-        this.arcoFondo.setColor(z ? 436207616 : 872415231);
-        invalidate();
+    public int estilo() {
+        return this.estilo;
     }
 
     private String formatear(float f) {
@@ -189,6 +172,149 @@ public class GaugeView extends View {
         }
         return String.format(Locale.US, "%." + this.decimales + "f", Float.valueOf(f)).replace('.', ',');
     }
+
+    /* ------------------------------------------------------------ común */
+
+    private float densidad() {
+        return getResources().getDisplayMetrics().density;
+    }
+
+    private float lado() {
+        return Math.min(getWidth(), getHeight()) - ((6.0f * densidad()) * 2.0f);
+    }
+
+    private float fraccion() {
+        if (Float.isNaN(this.valor) || this.maximo <= this.minimo) {
+            return 0.0f;
+        }
+        return Math.max(0.0f, Math.min(1.0f, (this.valor - this.minimo) / (this.maximo - this.minimo)));
+    }
+
+    private int colorEstado() {
+        if (this.estado == ESTADO_ECO) {
+            return -11612288;
+        }
+        if (this.estado == ESTADO_SPORT) {
+            return -42406;
+        }
+        if (this.estado == ESTADO_REGEN) {
+            return -8420097;
+        }
+        return this.colorAcento == 0 ? -14227986 : this.colorAcento;
+    }
+
+    /** Fondo oscuro con degradado radial, como el cristal del cuadro. */
+    private void fondoRadial(Canvas canvas, float cx, float cy, float radio) {
+        this.relleno.setStyle(Paint.Style.FILL);
+        this.relleno.setShader(new RadialGradient(cx, cy, radio,
+                0xFF13202C, 0xFF04080C, Shader.TileMode.CLAMP));
+        canvas.drawCircle(cx, cy, radio, this.relleno);
+        this.relleno.setShader(null);
+    }
+
+    /** Bisel metálico: tres aros concéntricos que simulan el cromado. */
+    private void biselMetalico(Canvas canvas, float cx, float cy, float radio, float grosor) {
+        this.bisel.setMaskFilter(null);
+        this.bisel.setStyle(Paint.Style.STROKE);
+        this.bisel.setStrokeWidth(grosor);
+        this.bisel.setColor(0xFF0A1219);
+        canvas.drawCircle(cx, cy, radio, this.bisel);
+        this.bisel.setStrokeWidth(grosor * 0.55f);
+        this.bisel.setColor(0xFF5D7486);
+        canvas.drawCircle(cx, cy, radio - (grosor * 0.72f), this.bisel);
+        this.bisel.setStrokeWidth(grosor * 0.35f);
+        this.bisel.setColor(0xFF9FB6C6);
+        canvas.drawCircle(cx, cy, radio - (grosor * 1.05f), this.bisel);
+        this.bisel.setStrokeWidth(1.0f * densidad());
+        this.bisel.setColor(0x33FFFFFF);
+        canvas.drawCircle(cx, cy, radio + (grosor * 0.35f), this.bisel);
+    }
+
+    /** Arco con halo difuminado, filo interior iluminado y color de estado. */
+    private void arcoDetallado(Canvas canvas, float cx, float cy, RectF rect, float inicio, float barrido,
+                               int color, float grosor) {
+        if (barrido <= 0.1f) {
+            return;
+        }
+        try {
+            this.halo.setMaskFilter(new BlurMaskFilter(grosor * 1.6f, BlurMaskFilter.Blur.NORMAL));
+        } catch (Throwable ignorado) {
+            this.halo.setMaskFilter(null);
+        }
+        this.halo.setStyle(Paint.Style.STROKE);
+        this.halo.setStrokeCap(Paint.Cap.ROUND);
+        this.halo.setStrokeWidth(grosor * 1.35f);
+        this.halo.setColor((color & 0xFFFFFF) | 0x66000000);
+        canvas.drawArc(rect, inicio, barrido, false, this.halo);
+        this.halo.setMaskFilter(null);
+
+        this.arcoValor.setStrokeWidth(grosor);
+        this.arcoValor.setColor(color);
+        canvas.drawArc(rect, inicio, barrido, false, this.arcoValor);
+
+        /* Filo fino casi blanco: da el brillo de arriba del aro de las fotos. */
+        RectF filo = new RectF(rect);
+        float desplazamiento = grosor * 0.26f;
+        filo.inset(desplazamiento, desplazamiento);
+        this.arcoValor.setStrokeWidth(Math.max(1.2f * densidad(), grosor * 0.22f));
+        this.arcoValor.setColor(0x99FFFFFF);
+        canvas.drawArc(filo, inicio, barrido, false, this.arcoValor);
+        this.arcoValor.setStrokeWidth(grosor);
+    }
+
+    /** Escala de números y marcas dentro del aro. */
+    private void escala(Canvas canvas, float cx, float cy, float radio, float inicio, float barrido,
+                        int divisiones, float tamTexto) {
+        this.marcas.setStyle(Paint.Style.STROKE);
+        for (int i = 0; i <= divisiones * 4; i++) {
+            boolean mayor = i % 4 == 0;
+            double ang = Math.toRadians(inicio + ((barrido * i) / (divisiones * 4.0f)));
+            float r1 = radio * 0.965f;
+            float r2 = radio * (mayor ? 0.885f : 0.925f);
+            this.marcas.setStrokeWidth((mayor ? 2.2f : 1.1f) * densidad());
+            this.marcas.setColor(mayor ? 0xE6FFFFFF : 0x80FFFFFF);
+            canvas.drawLine((float) (cx + (Math.cos(ang) * r1)), (float) (cy + (Math.sin(ang) * r1)),
+                    (float) (cx + (Math.cos(ang) * r2)), (float) (cy + (Math.sin(ang) * r2)), this.marcas);
+        }
+        this.textoZona.setTextSize(tamTexto);
+        this.textoZona.setColor(0xDDFFFFFF);
+        for (int i = 0; i <= divisiones; i++) {
+            double ang = Math.toRadians(inicio + ((barrido * i) / (float) divisiones));
+            String marca = String.valueOf(Math.round(this.minimo + ((this.maximo - this.minimo) * (i / (float) divisiones))));
+            canvas.drawText(marca,
+                    (float) (cx + (Math.cos(ang) * radio * 0.79f)),
+                    (float) (cy + (Math.sin(ang) * radio * 0.79f) + (tamTexto * 0.36f)),
+                    this.textoZona);
+        }
+    }
+
+    private void numeroGrande(Canvas canvas, float cx, float cy, float lado, float escala) {
+        this.textoGrande.setTextSize(escala * lado);
+        this.textoGrande.setShadowLayer(Math.max(2.0f, lado * 0.03f), 0.0f, 0.0f, 0x88000000);
+        canvas.drawText(this.textoValor, cx, cy + (escala * lado * 0.36f), this.textoGrande);
+        this.textoGrande.setShadowLayer(0.0f, 0.0f, 0.0f, 0);
+    }
+
+    private void unidadBajo(Canvas canvas, float cx, float cy, float lado, float fy) {
+        if (this.unidad == null || this.unidad.isEmpty()) {
+            return;
+        }
+        this.textoPequeno.setTextSize(Math.max(9.0f * densidad(), 0.068f * lado));
+        this.textoPequeno.setColor(this.colorTextoPequeno);
+        canvas.drawText(this.unidad, cx, cy + (fy * lado), this.textoPequeno);
+    }
+
+    private void etiquetaBajo(Canvas canvas, float cx, float cy, float lado, float fy, int color) {
+        String texto = this.etiqueta == null ? "" : this.etiqueta.trim();
+        if (texto.length() == 0 || "velocidad".equalsIgnoreCase(texto)) {
+            return;
+        }
+        this.textoZona.setTextSize(Math.max(9.0f * densidad(), 0.056f * lado));
+        this.textoZona.setColor(color);
+        canvas.drawText(texto.toUpperCase(Locale.ROOT), cx, cy + (fy * lado), this.textoZona);
+    }
+
+    /* ----------------------------------------------------------- dibujo */
 
     @Override // android.view.View
     protected void onDraw(Canvas canvas) {
@@ -215,62 +341,7 @@ public class GaugeView extends View {
         }
     }
 
-    private float densidad() {
-        return getResources().getDisplayMetrics().density;
-    }
-
-    private float lado() {
-        return Math.min(getWidth(), getHeight()) - ((9.0f * densidad()) * 2.0f);
-    }
-
-    private float fraccion() {
-        if (Float.isNaN(this.valor) || this.maximo <= this.minimo) {
-            return 0.0f;
-        }
-        return Math.max(0.0f, Math.min(1.0f, (this.valor - this.minimo) / (this.maximo - this.minimo)));
-    }
-
-    private RectF circulo(float lado, float cx, float cy) {
-        this.rect.set(cx - (lado / 2.0f), cy - (lado / 2.0f), cx + (lado / 2.0f), cy + (lado / 2.0f));
-        return this.rect;
-    }
-
-    /* Arco con halo: primero uno ancho y tenue, luego el fino y brillante. */
-    private void arcoBrillo(Canvas canvas, RectF rect, float inicio, float barrido, int color, float grosor) {
-        this.arcoValor.setStyle(Paint.Style.STROKE);
-        this.arcoValor.setStrokeCap(Paint.Cap.ROUND);
-        this.arcoValor.setStrokeWidth(grosor * 2.6f);
-        this.arcoValor.setColor((color & 0xFFFFFF) | 0x22000000);
-        canvas.drawArc(rect, inicio, barrido, false, this.arcoValor);
-        this.arcoValor.setStrokeWidth(grosor);
-        this.arcoValor.setColor(color);
-        canvas.drawArc(rect, inicio, barrido, false, this.arcoValor);
-    }
-
-    private void numeroGrande(Canvas canvas, float cx, float cy, float lado, float escala) {
-        this.textoGrande.setTextSize(escala * lado);
-        canvas.drawText(this.textoValor, cx, cy + (escala * lado * 0.36f), this.textoGrande);
-    }
-
-    private void unidadBajo(Canvas canvas, float cx, float cy, float lado, float fraccionY) {
-        if (this.unidad == null || this.unidad.isEmpty()) {
-            return;
-        }
-        this.textoPequeno.setTextSize(Math.max(9.0f * densidad(), 0.07f * lado));
-        canvas.drawText(this.unidad, cx, cy + (fraccionY * lado), this.textoPequeno);
-    }
-
-    private void etiquetaBajo(Canvas canvas, float cx, float cy, float lado, float fraccionY, int color) {
-        String etiqueta = this.etiqueta == null ? "" : this.etiqueta.trim();
-        if (etiqueta.length() == 0 || "velocidad".equalsIgnoreCase(etiqueta)) {
-            return;
-        }
-        this.textoZona.setTextSize(Math.max(9.0f * densidad(), 0.058f * lado));
-        this.textoZona.setColor(color);
-        canvas.drawText(etiqueta.toUpperCase(Locale.ROOT), cx, cy + (fraccionY * lado), this.textoZona);
-    }
-
-    /* --- Opción 1: cluster completo (aro con escala y número dentro) --- */
+    /* Opción 1: cluster completo, con bisel, escala y número dentro. */
     private void dibujarCluster(Canvas canvas) {
         float lado = lado();
         if (lado <= 0.0f) {
@@ -278,37 +349,31 @@ public class GaugeView extends View {
         }
         float cx = getWidth() / 2.0f;
         float cy = getHeight() / 2.0f;
-        float grosor = Math.max(3.0f * densidad(), 0.040f * lado);
-        RectF rect = circulo(lado, cx, cy);
-        this.arcoFondo.setStyle(Paint.Style.STROKE);
-        this.arcoFondo.setStrokeWidth(grosor * 0.55f);
-        canvas.drawArc(rect, 150.0f, 240.0f, false, this.arcoFondo);
+        float radio = lado / 2.0f;
         int color = colorEstado();
-        float frac = fraccion();
-        if (frac > 0.002f) {
-            arcoBrillo(canvas, rect, 150.0f, frac * 240.0f, color, grosor);
-        }
-        /* escala: 5 números alrededor */
-        this.textoZona.setTextSize(Math.max(8.5f * densidad(), 0.055f * lado));
-        this.textoZona.setColor(-12303292);
-        float radio = (lado / 2.0f) + (grosor * 1.9f);
-        for (int i = 0; i <= 4; i++) {
-            double ang = Math.toRadians(150.0d + (i * 60.0d));
-            String marca = String.valueOf(Math.round(this.minimo + ((this.maximo - this.minimo) * (i / 4.0f))));
-            canvas.drawText(marca,
-                    (float) (cx + (Math.cos(ang) * radio)),
-                    (float) (cy + (Math.sin(ang) * radio) + (0.018f * lado)),
-                    this.textoZona);
-        }
-        numeroGrande(canvas, cx, cy, lado, 0.34f);
-        unidadBajo(canvas, cx, cy, lado, 0.185f);
-        etiquetaBajo(canvas, cx, cy, lado, 0.30f, color);
+        float grosor = Math.max(4.0f * densidad(), 0.055f * lado);
+
+        fondoRadial(canvas, cx, cy, radio);
+        biselMetalico(canvas, cx, cy, radio, Math.max(2.5f * densidad(), 0.03f * radio));
+
+        float radioArco = radio * 0.80f;
+        RectF aro = new RectF(cx - radioArco, cy - radioArco, cx + radioArco, cy + radioArco);
+        this.arcoFondo.setStrokeWidth(grosor * 0.5f);
+        canvas.drawArc(aro, 150.0f, 240.0f, false, this.arcoFondo);
+        arcoDetallado(canvas, cx, cy, aro, 150.0f, fraccion() * 240.0f, color, grosor);
+
+        escala(canvas, cx, cy, radioArco - (grosor * 1.5f), 150.0f, 240.0f, 4,
+                Math.max(8.0f * densidad(), 0.052f * lado));
+
+        numeroGrande(canvas, cx, cy, lado, 0.30f);
+        unidadBajo(canvas, cx, cy, lado, 0.175f);
+        etiquetaBajo(canvas, cx, cy, lado, 0.32f, color);
         if (this.estado == ESTADO_REGEN) {
             flechaRegeneracion(canvas, cx, cy, lado, color);
         }
     }
 
-    /* --- Opción 2: minimalista lineal (dos barras y número enorme) --- */
+    /* Opción 2: minimalista lineal, con barras y degradado. */
     private void dibujarLineal(Canvas canvas) {
         float lado = lado();
         if (lado <= 0.0f) {
@@ -316,32 +381,39 @@ public class GaugeView extends View {
         }
         float cx = getWidth() / 2.0f;
         float cy = getHeight() / 2.0f;
-        float altoBarra = 0.62f * lado;
-        float anchoBarra = Math.max(7.0f * densidad(), 0.075f * lado);
-        float separacion = 0.40f * lado;
         int color = colorEstado();
+        float alto = 0.66f * lado;
+        float ancho = Math.max(8.0f * densidad(), 0.085f * lado);
+        float sep = 0.36f * lado;
+
         for (int i = 0; i < 2; i++) {
-            float bx = cx + (i == 0 ? -separacion : separacion);
-            RectF carril = new RectF(bx - (anchoBarra / 2.0f), cy - (altoBarra / 2.0f),
-                    bx + (anchoBarra / 2.0f), cy + (altoBarra / 2.0f));
-            this.arcoFondo.setStyle(Paint.Style.FILL);
-            this.arcoFondo.setColor(0x2AFFFFFF);
-            canvas.drawRoundRect(carril, anchoBarra / 2.0f, anchoBarra / 2.0f, this.arcoFondo);
-            float relleno = i == 0 ? fraccion() : fraccion();
+            float bx = cx + (i == 0 ? -sep : sep);
+            RectF carril = new RectF(bx - (ancho / 2.0f), cy - (alto / 2.0f), bx + (ancho / 2.0f), cy + (alto / 2.0f));
+            this.relleno.setShader(null);
+            this.relleno.setColor(0x33FFFFFF);
+            canvas.drawRoundRect(carril, ancho / 2.0f, ancho / 2.0f, this.relleno);
+            float relleno = fraccion();
             if (relleno > 0.01f) {
-                RectF valor = new RectF(carril.left, carril.bottom - (altoBarra * relleno),
-                        carril.right, carril.bottom);
-                this.arcoValor.setStyle(Paint.Style.FILL);
-                this.arcoValor.setColor(color);
-                canvas.drawRoundRect(valor, anchoBarra / 2.0f, anchoBarra / 2.0f, this.arcoValor);
+                RectF valor = new RectF(carril.left, carril.bottom - (alto * relleno), carril.right, carril.bottom);
+                this.relleno.setShader(new LinearGradient(carril.left, valor.top, carril.left, carril.bottom,
+                        color, (color & 0xFFFFFF) | 0x99FFFFFF, Shader.TileMode.CLAMP));
+                canvas.drawRoundRect(valor, ancho / 2.0f, ancho / 2.0f, this.relleno);
+                this.relleno.setShader(null);
+            }
+            /* marcas dentro de la barra */
+            this.marcas.setStrokeWidth(1.0f * densidad());
+            this.marcas.setColor(0x55000000);
+            for (int m = 1; m < 10; m++) {
+                float y = carril.top + ((alto * m) / 10.0f);
+                canvas.drawLine(carril.left, y, carril.right, y, this.marcas);
             }
         }
-        numeroGrande(canvas, cx, cy, lado, 0.30f);
-        unidadBajo(canvas, cx, cy, lado, 0.16f);
+        numeroGrande(canvas, cx, cy, lado, 0.28f);
+        unidadBajo(canvas, cx, cy, lado, 0.155f);
         etiquetaBajo(canvas, cx, cy, lado, 0.30f, color);
     }
 
-    /* --- Opción 3: sobrio digital (aro con degradado y número limpio) --- */
+    /* Opción 3: sobrio digital, aro completo con halo. */
     private void dibujarSobrio(Canvas canvas) {
         float lado = lado();
         if (lado <= 0.0f) {
@@ -349,23 +421,22 @@ public class GaugeView extends View {
         }
         float cx = getWidth() / 2.0f;
         float cy = getHeight() / 2.0f;
-        float grosor = Math.max(4.0f * densidad(), 0.055f * lado);
-        RectF rect = circulo(lado * 0.86f, cx, cy);
+        float radio = lado / 2.0f;
         int color = colorEstado();
-        this.arcoFondo.setStyle(Paint.Style.STROKE);
-        this.arcoFondo.setStrokeWidth(grosor * 0.35f);
-        this.arcoFondo.setColor(0x22FFFFFF);
-        canvas.drawCircle(cx, cy, (lado * 0.43f) + (grosor * 1.6f), this.arcoFondo);
-        float frac = fraccion();
-        if (frac > 0.002f) {
-            arcoBrillo(canvas, rect, -90.0f, frac * 360.0f, color, grosor);
-        }
-        numeroGrande(canvas, cx, cy, lado, 0.30f);
-        unidadBajo(canvas, cx, cy, lado, 0.17f);
+        float grosor = Math.max(4.5f * densidad(), 0.06f * lado);
+        fondoRadial(canvas, cx, cy, radio);
+        biselMetalico(canvas, cx, cy, radio, Math.max(2.5f * densidad(), 0.028f * radio));
+        float radioArco = radio * 0.82f;
+        RectF aro = new RectF(cx - radioArco, cy - radioArco, cx + radioArco, cy + radioArco);
+        this.arcoFondo.setStrokeWidth(grosor * 0.4f);
+        canvas.drawArc(aro, -90.0f, 360.0f, false, this.arcoFondo);
+        arcoDetallado(canvas, cx, cy, aro, -90.0f, Math.max(2.0f, fraccion() * 360.0f), color, grosor);
+        numeroGrande(canvas, cx, cy, lado, 0.28f);
+        unidadBajo(canvas, cx, cy, lado, 0.165f);
         etiquetaBajo(canvas, cx, cy, lado, 0.30f, color);
     }
 
-    /* --- Opción 4: analógico clásico con aguja --- */
+    /* Opción 4: analógico clásico con aguja y bisel. */
     private void dibujarAnalogico(Canvas canvas) {
         float lado = lado();
         if (lado <= 0.0f) {
@@ -374,55 +445,60 @@ public class GaugeView extends View {
         float cx = getWidth() / 2.0f;
         float cy = getHeight() / 2.0f;
         float radio = lado / 2.0f;
+        int color = colorEstado();
         float inicio = 150.0f;
         float barrido = 240.0f;
-        int color = colorEstado();
-        /* fondo del cuadro */
-        this.arcoFondo.setStyle(Paint.Style.FILL);
-        this.arcoFondo.setColor(0x66000000);
-        canvas.drawCircle(cx, cy, radio, this.arcoFondo);
-        this.arcoFondo.setStyle(Paint.Style.STROKE);
-        this.arcoFondo.setStrokeWidth(Math.max(2.0f * densidad(), 0.02f * radio));
-        this.arcoFondo.setColor(0x33FFFFFF);
-        canvas.drawCircle(cx, cy, radio, this.arcoFondo);
-        /* marcas y números */
-        int divisiones = 8;
-        this.marcas.setStyle(Paint.Style.STROKE);
-        for (int i = 0; i <= divisiones; i++) {
-            double ang = Math.toRadians(inicio + ((barrido * i) / divisiones));
-            float r1 = radio * 0.92f;
-            float r2 = radio * (i % 2 == 0 ? 0.80f : 0.85f);
-            this.marcas.setStrokeWidth((i % 2 == 0 ? 2.4f : 1.4f) * densidad());
-            this.marcas.setColor(i % 2 == 0 ? -1 : -8355712);
-            canvas.drawLine((float) (cx + (Math.cos(ang) * r1)), (float) (cy + (Math.sin(ang) * r1)),
-                    (float) (cx + (Math.cos(ang) * r2)), (float) (cy + (Math.sin(ang) * r2)), this.marcas);
-            if (i % 2 == 0) {
-                this.textoZona.setTextSize(Math.max(9.0f * densidad(), 0.062f * lado));
-                this.textoZona.setColor(-1);
-                String marca = String.valueOf(Math.round(this.minimo + ((this.maximo - this.minimo) * (i / (float) divisiones))));
-                canvas.drawText(marca, (float) (cx + (Math.cos(ang) * radio * 0.68f)),
-                        (float) (cy + (Math.sin(ang) * radio * 0.68f) + (0.02f * lado)), this.textoZona);
-            }
+
+        fondoRadial(canvas, cx, cy, radio);
+        biselMetalico(canvas, cx, cy, radio, Math.max(3.0f * densidad(), 0.035f * radio));
+        this.relleno.setShader(null);
+        this.relleno.setColor(0x66000000);
+        canvas.drawCircle(cx, cy, radio * 0.94f, this.relleno);
+
+        escala(canvas, cx, cy, radio * 0.88f, inicio, barrido, 8, Math.max(9.0f * densidad(), 0.052f * lado));
+
+        /* Aguja: triángulo afilado + halo. */
+        double ang = Math.toRadians(inicio + (barrido * fraccion()));
+        float largo = radio * 0.72f;
+        float cola = radio * 0.10f;
+        float anchoBase = Math.max(2.0f * densidad(), 0.016f * lado);
+        float px = (float) Math.cos(ang);
+        float py = (float) Math.sin(ang);
+        float nx = -py;
+        float ny = px;
+        this.camino.reset();
+        this.camino.moveTo(cx - (px * cola), cy - (py * cola));
+        this.camino.lineTo(cx + (nx * anchoBase), cy + (ny * anchoBase));
+        this.camino.lineTo(cx + (px * largo), cy + (py * largo));
+        this.camino.lineTo(cx - (nx * anchoBase), cy - (ny * anchoBase));
+        this.camino.close();
+        try {
+            this.halo.setMaskFilter(new BlurMaskFilter(largo * 0.06f, BlurMaskFilter.Blur.NORMAL));
+        } catch (Throwable ignorado) {
+            this.halo.setMaskFilter(null);
         }
-        /* aguja */
-        double angAguja = Math.toRadians(inicio + (barrido * fraccion()));
-        float largo = radio * 0.74f;
-        this.arcoValor.setStyle(Paint.Style.STROKE);
-        this.arcoValor.setStrokeCap(Paint.Cap.ROUND);
-        this.arcoValor.setStrokeWidth(Math.max(2.5f * densidad(), 0.02f * lado));
-        this.arcoValor.setColor(color);
-        canvas.drawLine(cx, cy, (float) (cx + (Math.cos(angAguja) * largo)),
-                (float) (cy + (Math.sin(angAguja) * largo)), this.arcoValor);
-        this.arcoValor.setStyle(Paint.Style.FILL);
-        canvas.drawCircle(cx, cy, Math.max(3.5f * densidad(), 0.028f * lado), this.arcoValor);
-        /* unidad debajo del centro */
+        this.halo.setStyle(Paint.Style.FILL);
+        this.halo.setColor((color & 0xFFFFFF) | 0x77000000);
+        canvas.drawPath(this.camino, this.halo);
+        this.halo.setMaskFilter(null);
+        this.relleno.setShader(null);
+        this.relleno.setColor(color);
+        canvas.drawPath(this.camino, this.relleno);
+
+        /* Eje central metálico. */
+        this.relleno.setShader(new RadialGradient(cx, cy, Math.max(6.0f * densidad(), 0.05f * lado),
+                0xFFFFFFFF, 0xFF33414D, Shader.TileMode.CLAMP));
+        canvas.drawCircle(cx, cy, Math.max(5.0f * densidad(), 0.042f * lado), this.relleno);
+        this.relleno.setShader(null);
+
         if (this.unidad != null && !this.unidad.isEmpty()) {
-            this.textoPequeno.setTextSize(Math.max(8.0f * densidad(), 0.055f * lado));
-            canvas.drawText(this.unidad, cx, cy + (radio * 0.42f), this.textoPequeno);
+            this.textoPequeno.setTextSize(Math.max(8.0f * densidad(), 0.052f * lado));
+            this.textoPequeno.setColor(this.colorTextoPequeno);
+            canvas.drawText(this.unidad, cx, cy + (radio * 0.36f), this.textoPequeno);
         }
     }
 
-    /* --- Opción 5: compacto (para widgets) --- */
+    /* Opción 5: compacto, para widgets. */
     private void dibujarCompacto(Canvas canvas) {
         float lado = lado();
         if (lado <= 0.0f) {
@@ -430,36 +506,22 @@ public class GaugeView extends View {
         }
         float cx = getWidth() / 2.0f;
         float cy = getHeight() / 2.0f;
-        float grosor = Math.max(3.0f * densidad(), 0.052f * lado);
-        RectF rect = circulo(lado * 0.92f, cx, cy);
+        float radio = lado / 2.0f;
         int color = colorEstado();
-        float frac = fraccion();
-        this.arcoFondo.setStyle(Paint.Style.STROKE);
-        this.arcoFondo.setStrokeWidth(grosor);
-        canvas.drawArc(rect, 120.0f, 300.0f, false, this.arcoFondo);
-        if (frac > 0.002f) {
-            arcoBrillo(canvas, rect, 120.0f, frac * 300.0f, color, grosor);
-        }
-        numeroGrande(canvas, cx, cy, lado, 0.30f);
-        unidadBajo(canvas, cx, cy, lado, 0.19f);
-    }
-
-    private int colorEstado() {
-        if (this.estado == ESTADO_ECO) {
-            return -11612288;   /* verde */
-        }
-        if (this.estado == ESTADO_SPORT) {
-            return -42406;       /* rojo */
-        }
-        if (this.estado == ESTADO_REGEN) {
-            return -8420097;     /* azul claro */
-        }
-        return this.colorAcento;
+        float grosor = Math.max(3.5f * densidad(), 0.055f * lado);
+        fondoRadial(canvas, cx, cy, radio);
+        float radioArco = radio * 0.84f;
+        RectF aro = new RectF(cx - radioArco, cy - radioArco, cx + radioArco, cy + radioArco);
+        this.arcoFondo.setStrokeWidth(grosor * 0.45f);
+        canvas.drawArc(aro, 120.0f, 300.0f, false, this.arcoFondo);
+        arcoDetallado(canvas, cx, cy, aro, 120.0f, fraccion() * 300.0f, color, grosor);
+        numeroGrande(canvas, cx, cy, lado, 0.28f);
+        unidadBajo(canvas, cx, cy, lado, 0.185f);
     }
 
     /* Flecha circular de «regenerando». */
     private void flechaRegeneracion(Canvas canvas, float cx, float cy, float lado, int color) {
-        float radio = (0.5f * lado) - (0.16f * lado);
+        float radio = (0.5f * lado) - (0.22f * lado);
         float grosor = Math.max(2.0f * densidad(), 0.018f * lado);
         this.arcoValor.setStrokeWidth(grosor);
         this.arcoValor.setColor(color);
@@ -469,12 +531,12 @@ public class GaugeView extends View {
         float puntaY = cy + ((float) Math.sin(angulo) * radio);
         float tam = 0.045f * lado;
         this.arcoValor.setStyle(Paint.Style.FILL);
-        android.graphics.Path punta = new android.graphics.Path();
-        punta.moveTo(puntaX - tam, puntaY - tam);
-        punta.lineTo(puntaX + tam, puntaY - (tam * 0.2f));
-        punta.lineTo(puntaX - (tam * 0.2f), puntaY + tam);
-        punta.close();
-        canvas.drawPath(punta, this.arcoValor);
+        this.camino.reset();
+        this.camino.moveTo(puntaX - tam, puntaY - tam);
+        this.camino.lineTo(puntaX + tam, puntaY - (tam * 0.2f));
+        this.camino.lineTo(puntaX - (tam * 0.2f), puntaY + tam);
+        this.camino.close();
+        canvas.drawPath(this.camino, this.arcoValor);
         this.arcoValor.setStyle(Paint.Style.STROKE);
     }
 }

@@ -1,3 +1,23 @@
+# Lote v130 (versionCode 130) — PENDIENTE DE PROBAR
+
+## v130 · Velocímetros con detalle (bisel, halo, escala, aguja)
+Reportado: *«es todo muy básico, ¿no puedes hacerlo con los detalles de las imágenes?»*.
+
+`GaugeView` reescrito con piezas de dibujo nuevas:
+- **`fondoRadial`**: fondo de cristal con `RadialGradient` (#13202C → #04080C).
+- **`biselMetalico`**: tres aros concéntricos (oscuro, gris acero, claro) + filo
+  blanco exterior → aspecto cromado del cuadro.
+- **`arcoDetallado`**: halo con `BlurMaskFilter` (alfa 0x66), arco nítido del color
+  del estado y **filo interior casi blanco** que da el brillo de arriba.
+  Para que el desenfoque funcione, la vista usa `LAYER_TYPE_SOFTWARE`.
+- **`escala`**: 17 marcas (mayores y menores) + números alrededor del arco.
+- **Aguja analógica**: triángulo afilado con halo difuminado y **eje metálico**
+  (`RadialGradient` blanco→gris).
+- **Barras lineales** con `LinearGradient` y marcas internas.
+- Número con sombra suave para que se lea sobre el cristal.
+
+Los cinco estilos y el selector no cambian.
+
 # Lote v129 (versionCode 129) — PENDIENTE DE PROBAR
 
 ## v129 · Cinco velocímetros y selector
