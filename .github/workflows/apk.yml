@@ -14,8 +14,8 @@ permissions:
   contents: write
 
 env:
-  APK_NAME: Nebulosa-v135-accesos-en-columna.apk
-  RELEASE_TAG: v135
+  APK_NAME: Nebulosa-v136-patas-limpias.apk
+  RELEASE_TAG: v136
 
 jobs:
   apk:
@@ -124,12 +124,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NOTAS="Los accesos directos se rellenan de arriba abajo: tres iconos por columna y, al llenarse, se empieza otra columna a la derecha. El botón de añadir va al final, en la siguiente casilla libre."
+          NOTAS="Arregladas las manchas blanquecinas de las patas de los caballos en la animación del galope: los seis fotogramas van con la zona de patas oscurecida y reforzada, sin el halo gris del recorte. Cada fotograma pesa un 80 por ciento menos, así que el APK también baja."
           NOTAS="$NOTAS
-          versionCode 135 · versionName 3.7.75-accesos-en-columna · minSdk 24 · target 34. Firma estable: se instala encima de la v134 sin desinstalar."
+          versionCode 136 · versionName 3.7.76-patas-limpias · minSdk 24 · target 34. Firma estable: se instala encima de la v135 sin desinstalar."
           gh release view "$RELEASE_TAG" >/dev/null 2>&1 || gh release create "$RELEASE_TAG" \
             --target "$GITHUB_SHA" \
-            --title "Nebulosa $RELEASE_TAG · 3.7.75-accesos-en-columna" \
+            --title "Nebulosa $RELEASE_TAG · 3.7.76-patas-limpias" \
             --notes "$NOTAS"
           gh release upload "$RELEASE_TAG" "out/${{ env.APK_NAME }}" --clobber
 
@@ -141,6 +141,6 @@ jobs:
           git config user.email "ci@nebulosa.local"
           cp "out/${{ env.APK_NAME }}" "./$APK_NAME"
           git add -f "$APK_NAME"
-          git commit -qm "APK v135 (artefacto de compilacion)"
+          git commit -qm "APK v136 (artefacto de compilacion)"
           git tag -f "apk-$RELEASE_TAG"
           git push -f origin "refs/tags/apk-$RELEASE_TAG"

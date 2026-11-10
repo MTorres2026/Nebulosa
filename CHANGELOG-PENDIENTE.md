@@ -1,3 +1,23 @@
+# Lote v136 (versionCode 136) — PENDIENTE DE PROBAR
+
+## v136 · Patas del galope sin manchas blanquecinas
+Reportado: *«las patas de los caballos, esas manchas blanquecinas, no están bien
+recortadas; parado sí, en la animación se ven mal»*.
+
+Los seis `carroza_oblicua_galope_*.webp` venían con el casco y parte del pelo
+claros (restos del recorte), y al ir sobre fondo oscuro se veían como manchas.
+
+Procesado aplicado a los seis (nada de código Java, solo los assets):
+- **Zona de patas** (46–99 % de alto, 0–52 % de ancho) con máscara suavizada
+  (desenfoque 10 px para que no haya costura):
+  - color × (1 − 0,62 · máscara) → las patas y cascos se oscurecen;
+  - alfa × (1 + 1,1 · máscara) → se refuerzan las partes que el recorte había
+    dejado casi transparentes (el menudillo que unía pata y casco).
+- Guardado en WebP calidad 90: **de ~615 KB a ~125 KB por fotograma**.
+
+Comprobado: la carrocería está pixel a pixel en el mismo sitio en los seis
+fotogramas (`x[668,1289] y[66,767]`), así que el galope no salta.
+
 # Lote v135 (versionCode 135) — PENDIENTE DE PROBAR
 
 ## v135 · Accesos directos de arriba abajo
