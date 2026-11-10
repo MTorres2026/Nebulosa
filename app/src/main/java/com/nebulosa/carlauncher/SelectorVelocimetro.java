@@ -29,8 +29,11 @@ final class SelectorVelocimetro {
             "Sobrio digital",
             "Analógico clásico",
             "Compacto (widget)",
+            "Cluster con alas",
             "Aleatorio"
     };
+
+    private static final int ESTILOS = 6;
 
     private SelectorVelocimetro() {
     }
@@ -39,17 +42,17 @@ final class SelectorVelocimetro {
     static int estiloActual(Context contexto) {
         int guardado = Tema.prefs(contexto).getInt(CLAVE, 0);
         if (guardado < 0) {
-            return (int) (Math.random() * 5.0d);
+            return (int) (Math.random() * ESTILOS);
         }
-        return Math.max(0, Math.min(GaugeView.ESTILO_COMPACTO, guardado));
+        return Math.max(0, Math.min(GaugeView.ESTILO_ALAS, guardado));
     }
 
     private static String nombreGuardado(Context contexto) {
         int guardado = Tema.prefs(contexto).getInt(CLAVE, 0);
         if (guardado < 0) {
-            return NOMBRES[5];
+            return NOMBRES[6];
         }
-        return NOMBRES[Math.max(0, Math.min(4, guardado))];
+        return NOMBRES[Math.max(0, Math.min(ESTILOS - 1, guardado))];
     }
 
     /** Pone la fila «Velocímetro» en Ajustes, la primera de la lista. */
@@ -114,7 +117,7 @@ final class SelectorVelocimetro {
         int relleno = Math.round(10.0f * densidad);
         contenedor.setPadding(relleno, relleno, relleno, relleno);
 
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < ESTILOS; i++) {
             final int estilo = i;
             LinearLayout fila = new LinearLayout(actividad);
             fila.setOrientation(LinearLayout.HORIZONTAL);
@@ -123,13 +126,22 @@ final class SelectorVelocimetro {
 
             GaugeView muestra = new GaugeView(actividad);
             int tam = Math.round(96.0f * densidad);
-            muestra.setLayoutParams(new LinearLayout.LayoutParams(tam, tam));
+            /* El estilo con alas solo se entiende en ancho: miniatura apaisada. */
+            if (estilo == GaugeView.ESTILO_ALAS) {
+                muestra.setLayoutParams(new LinearLayout.LayoutParams(
+                        Math.round(168.0f * densidad), tam));
+            } else {
+                muestra.setLayoutParams(new LinearLayout.LayoutParams(tam, tam));
+            }
             muestra.setEstilo(estilo);
             muestra.setColorAcento(Tema.colorAcento(actividad));
             muestra.setColoresTexto(0xFFEAF1F8, 0xFFB7C6D6);
             muestra.setRango(0.0f, 160.0f, 130.0f);
             muestra.setEtiqueta("", "km/h", 0);
             muestra.setValor(78.0f);
+            if (estilo == GaugeView.ESTILO_ALAS) {
+                muestra.setAlas("Autonomía", "320 km", "Batería 80 %", "Límite", "90", "Radar 500 m");
+            }
 
             TextView nombre = new TextView(actividad);
             nombre.setText((estilo + 1) + ". " + NOMBRES[estilo]);
@@ -158,7 +170,7 @@ final class SelectorVelocimetro {
         }
 
         TextView aleatorio = new TextView(actividad);
-        aleatorio.setText("6. Aleatorio: uno distinto cada vez");
+        aleatorio.setText((ESTILOS + 1) + ". Aleatorio: uno distinto cada vez");
         aleatorio.setTextSize(15.0f);
         aleatorio.setTextColor(0xFF7FD4FF);
         aleatorio.setPadding(relleno, relleno * 2, relleno, relleno);
@@ -167,7 +179,7 @@ final class SelectorVelocimetro {
             @Override
             public void onClick(View v) {
                 Tema.prefs(actividad).edit().putInt(CLAVE, -1).apply();
-                boton.setText("🔵 Velocímetro: " + NOMBRES[5]);
+                boton.setText("🔵 Velocímetro: " + NOMBRES[6]);
                 if (hueco[0] != null) {
                     hueco[0].dismiss();
                 }

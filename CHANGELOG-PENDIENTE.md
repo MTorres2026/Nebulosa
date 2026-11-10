@@ -1,3 +1,21 @@
+# Lote v137 (versionCode 137) — PENDIENTE DE PROBAR
+
+## v137 · Sexto velocímetro: «Cluster con alas»
+El usuario pasó `SpeedGaugeView.java` + `INTEGRACION.md`: un cuadro con aro de
+neón y dos alas laterales (Autonomía / Marcha / Modo).
+
+- No se ha copiado la clase tal cual (usaba lambdas, package ajeno y datos fijos
+  tipo «Eco», «D»): se ha **integrado como sexto estilo** en `GaugeView`
+  (`ESTILO_ALAS`), compartiendo la API de siempre.
+- Dibujo: pista, progreso con halo, aro exterior, 36 marcas, marcador blanco,
+  número y unidad; a los lados, **alas curvas con degradado del color del tema**.
+- **Solo datos reales**: izquierda autonomía + nivel de energía (OBD), derecha
+  límite de la vía (OSM) y radar si está cerca. Lo que no se sabe **no se pinta**
+  (no hay «--» ni marchas inventadas).
+- Sin datos, las alas desaparecen y se dibuja el cluster estirado.
+- En la pantalla principal, este estilo pide **todo el ancho** de la tarjeta
+  (los demás siguen cuadrados); en Ajustes su miniatura es apaisada.
+
 # Lote v136 (versionCode 136) — PENDIENTE DE PROBAR
 
 ## v136 · Patas del galope sin manchas blanquecinas

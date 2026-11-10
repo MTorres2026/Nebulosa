@@ -857,9 +857,13 @@ public class MainActivity extends Activity {
         ViewGroup.LayoutParams layoutParams = this.gaugeVel.getLayoutParams();
         /* v132: el velocímetro es cuadrado y la tarjeta se ajusta a él, así que el
            ancho acompaña a la altura (antes el círculo nadaba en una tarjeta ancha). */
-        if (Math.abs(layoutParams.height - iMax2) > dp(4) || layoutParams.width != iMax2) {
+        /* v137: el cluster con alas necesita todo el ancho de la tarjeta; el
+           resto de estilos van cuadrados para que la tarjeta no sobre. */
+        int ancho = this.gaugeVel.estilo() == GaugeView.ESTILO_ALAS
+                ? ViewGroup.LayoutParams.MATCH_PARENT : iMax2;
+        if (Math.abs(layoutParams.height - iMax2) > dp(4) || layoutParams.width != ancho) {
             layoutParams.height = iMax2;
-            layoutParams.width = iMax2;
+            layoutParams.width = ancho;
             this.gaugeVel.setLayoutParams(layoutParams);
         }
         CarreteraAnimadaView carreteraAnimadaView = this.carreteraAnimada;
@@ -1503,6 +1507,36 @@ public class MainActivity extends Activity {
         }
     }
 
+    /* v137: las alas del cluster ancho solo llevan datos reales; lo que no se
+       sabe va vacío y esa línea no se pinta (nada de «--» colgando). */
+    private void alimentarAlasGauge() {
+        try {
+            if (this.gaugeVel == null) {
+                return;
+            }
+            String autonomia = String.valueOf(this.valAutonomia.getText()).trim();
+            if (autonomia.startsWith("--")) {
+                autonomia = "";
+            }
+            String cantidad = String.valueOf(this.valCombustible.getText()).trim();
+            if (cantidad.startsWith("--")) {
+                cantidad = "";
+            }
+            String etiquetaEnergia = this.lblEnergia == null ? "" : String.valueOf(this.lblEnergia.getText()).trim();
+            String extra = cantidad.isEmpty() ? "" : (etiquetaEnergia.isEmpty() ? cantidad : etiquetaEnergia + " " + cantidad);
+            String limite = this.limiteViaKmh > 0 ? String.valueOf(this.limiteViaKmh) : "";
+            String radar = "";
+            if (this.distanciaRadarM > 0.0f && this.distanciaRadarM < 2000.0f) {
+                radar = "Radar " + Math.round(this.distanciaRadarM / 10.0f) * 10 + " m";
+            }
+            boolean millas = Tema.usarMph(this);
+            this.gaugeVel.setAlas(millas ? "AUTONOMÍA MI" : "AUTONOMÍA", autonomia, extra,
+                    "LÍMITE", limite, radar);
+        } catch (Throwable ignorado) {
+            // sin datos, el dibujo cae al cluster sin alas
+        }
+    }
+
     private void configurarGaugePrincipal() {
         boolean zUsarMph = Tema.usarMph(this);
         this.gaugeVel.setRango(0.0f, zUsarMph ? 160.0f : 260.0f, zUsarMph ? 124.0f : 200.0f);
@@ -1510,6 +1544,16 @@ public class MainActivity extends Activity {
         this.gaugeVel.setEtiqueta("Velocidad", Tema.unidadVelocidad(this), 0);
         /* v129: el estilo elegido en Ajustes (o aleatorio). */
         this.gaugeVel.setEstilo(SelectorVelocimetro.estiloActual(this));
+        /* v137: el ancho depende del estilo (alas = todo el ancho). */
+        ViewGroup.LayoutParams lpGauge = this.gaugeVel.getLayoutParams();
+        if (lpGauge != null) {
+            int anchoGauge = this.gaugeVel.estilo() == GaugeView.ESTILO_ALAS
+                    ? ViewGroup.LayoutParams.MATCH_PARENT : lpGauge.height;
+            if (anchoGauge > 0 && lpGauge.width != anchoGauge) {
+                lpGauge.width = anchoGauge;
+                this.gaugeVel.setLayoutParams(lpGauge);
+            }
+        }
     }
 
     private void crearDock() {
@@ -2166,6 +2210,7 @@ public class MainActivity extends Activity {
         /* v131: si no hay ningún dato, la fila de autonomía/batería no se enseña:
            así la tarjeta no queda con hueco vacío debajo del velocímetro. */
         ajustarFilaDatosTarjeta();
+        alimentarAlasGauge();
         String[] strArr = {"DI", "DD", "TI", "TD"};
         int i3 = 0;
         for (int i4 = 4; i3 < i4; i4 = 4) {
