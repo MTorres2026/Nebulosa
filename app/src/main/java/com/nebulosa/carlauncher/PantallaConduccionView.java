@@ -132,6 +132,15 @@ public class PantallaConduccionView extends View {
         if (navegacionEscena3741 != null) {
             navegacionEscena3741.adjuntar(this);
         }
+        /* v140: mapa 3D de verdad en el panel (si MapLibre arranca). */
+        try {
+            if (this.mapa3d == null && (getParent() instanceof ViewGroup) && (getContext() instanceof Activity)) {
+                this.mapa3d = new MiniMapa3D((Activity) getContext());
+                this.mapa3d.iniciar((ViewGroup) getParent());
+            }
+        } catch (Throwable ignorado) {
+            this.mapa3d = null;
+        }
         arrancar();
     }
 
@@ -288,6 +297,11 @@ public class PantallaConduccionView extends View {
                 gpsConduccion3718.cerrar();
             }
         }
+        /* v140: al desengancharse, el mapa 3D se destruye. */
+        if (this.mapa3d != null) {
+            this.mapa3d.destruir();
+            this.mapa3d = null;
+        }
         super.onDetachedFromWindow();
     }
 
@@ -423,28 +437,6 @@ public class PantallaConduccionView extends View {
             }
         } catch (Throwable ignorado) {
             // sin mapa 3D, el panel se queda como estaba
-        }
-    }
-
-    @Override // android.view.View
-    protected void onAttachedToWindow() {
-        super.onAttachedToWindow();
-        try {
-            if (this.mapa3d == null && (getParent() instanceof ViewGroup) && (getContext() instanceof Activity)) {
-                this.mapa3d = new MiniMapa3D((Activity) getContext());
-                this.mapa3d.iniciar((ViewGroup) getParent());
-            }
-        } catch (Throwable ignorado) {
-            this.mapa3d = null;
-        }
-    }
-
-    @Override // android.view.View
-    protected void onDetachedFromWindow() {
-        super.onDetachedFromWindow();
-        if (this.mapa3d != null) {
-            this.mapa3d.destruir();
-            this.mapa3d = null;
         }
     }
 
