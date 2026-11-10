@@ -20,8 +20,8 @@ android {
         applicationId "com.nebulosa.carlauncher"
         minSdk 24
         targetSdk 34
-        versionCode 139
-        versionName "3.7.79-alas-cyan"
+        versionCode 140
+        versionName "3.7.80-mapa-3d-panel"
     }
 
     compileOptions {

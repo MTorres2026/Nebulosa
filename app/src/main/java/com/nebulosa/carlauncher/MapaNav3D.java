@@ -31,6 +31,8 @@ final class MapaNav3D {
     private static final String FUENTE_RUTA = "nebulosa-ruta";
     private static final String FUENTE_COCHE = "nebulosa-coche";
     private static final String FUENTE_DESTINO = "nebulosa-destino";
+    /* v140: flechas (chevrones) que avanzan por la ruta hacia el coche. */
+    private static final String FUENTE_CHEVRONES = "nebulosa-chevrones";
     /* v111: chinchetas de ayuda a la conducción, una fuente por tipo (sin
        expresiones: más simple y no depende de la versión de MapLibre). */
     private static final String FUENTE_POI = "nebulosa-poi-";
@@ -108,6 +110,25 @@ final class MapaNav3D {
     private double destLat = Double.NaN;
     private double destLon = Double.NaN;
     private String ultimaRuta = "";
+    private final ArrayList<double[]> rutaChevrones = new ArrayList<>();
+    private int faseChevrones;
+    private boolean animandoChevrones;
+    private final Runnable tickChevrones = new Runnable() {
+        @Override // java.lang.Runnable
+        public void run() {
+            if (!animandoChevrones) {
+                return;
+            }
+            faseChevrones = (faseChevrones + 1) % 1000;
+            pintarChevrones();
+            try {
+                if (mapa != null) {
+                    mapa.postDelayed(this, 280L);
+                }
+            } catch (Throwable unused) {
+            }
+        }
+    };
 
     MapaNav3D(Activity actividad, FrameLayout contenedor) {
         this.actividad = actividad;
@@ -193,6 +214,7 @@ final class MapaNav3D {
 
     private void alCargarEstilo(Style style) {
         this.estilo = style;
+        arrancarChevrones();
         this.intentosPaleta = 0;
         /* v112: en algunos equipos el estilo avisa de que está cargado ANTES de
            que las capas se puedan consultar, y entonces la paleta no se aplicaba
@@ -295,6 +317,26 @@ final class MapaNav3D {
         try {
             if (style.getSourceAs(FUENTE_RUTA) == null) {
                 style.addSource(new GeoJsonSource(FUENTE_RUTA, VACIO_LINEA));
+            }
+        } catch (Throwable unused) {
+        }
+        /* v140: capa de chevrones encima de la ruta. */
+        try {
+            if (style.getSourceAs(FUENTE_CHEVRONES) == null) {
+                style.addSource(new GeoJsonSource(FUENTE_CHEVRONES,
+                        "{\"type\":\"FeatureCollection\",\"features\":[]}"));
+            }
+            if (style.getImage("nebulosa-chevron") == null) {
+                style.addImage("nebulosa-chevron", chevronBitmap());
+            }
+            if (style.getLayer("nebulosa-chevrones-capa") == null) {
+                style.addLayer(new org.maplibre.android.style.layers.SymbolLayer(
+                        "nebulosa-chevrones-capa", FUENTE_CHEVRONES).withProperties(
+                        PropertyFactory.iconImage("nebulosa-chevron"),
+                        PropertyFactory.iconRotate(org.maplibre.android.style.expressions.Expression.get("rumbo")),
+                        PropertyFactory.iconSize(0.85f),
+                        PropertyFactory.iconAllowOverlap(true),
+                        PropertyFactory.iconIgnorePlacement(true)));
             }
         } catch (Throwable unused) {
         }
@@ -655,6 +697,9 @@ final class MapaNav3D {
                 actualizarPunto(FUENTE_DESTINO, dLon, dLat);
             }
             if (ruta != null && ruta.size() > 1) {
+                rutaChevrones.clear();
+                rutaChevrones.addAll(ruta);
+                pintarChevrones();
                 String json = rutaGeoJson(ruta);
                 if (!json.equals(ultimaRuta)) {
                     ultimaRuta = json;
@@ -683,6 +728,110 @@ final class MapaNav3D {
             }
         } catch (Throwable unused) {
         }
+    }
+
+    /* v140: flechas que se van moviendo por la ruta hacia el coche. Se recalculan
+       cada 280 ms desplazando la fase, así parece que el camino avanza. */
+    private void arrancarChevrones() {
+        if (animandoChevrones) {
+            return;
+        }
+        animandoChevrones = true;
+        try {
+            if (mapa != null) {
+                mapa.removeCallbacks(tickChevrones);
+                mapa.postDelayed(tickChevrones, 280L);
+            }
+        } catch (Throwable unused) {
+        }
+    }
+
+    private static final double SEPARACION_CHEVRON_M = 26.0d;
+
+    private void pintarChevrones() {
+        try {
+            if (!listo || estilo == null || Double.isNaN(lat) || rutaChevrones.size() < 2) {
+                return;
+            }
+            GeoJsonSource fuente = estilo.getSourceAs(FUENTE_CHEVRONES);
+            if (fuente == null) {
+                return;
+            }
+            int total = rutaChevrones.size();
+            int indiceCoche = 0;
+            double mejor = Double.MAX_VALUE;
+            for (int i = 0; i < total; i++) {
+                double[] p = rutaChevrones.get(i);
+                if (p == null || p.length < 2) {
+                    continue;
+                }
+                double d = metrosEntre(lat, lon, p[0], p[1]);
+                if (d < mejor) {
+                    mejor = d;
+                    indiceCoche = i;
+                }
+            }
+            double desfase = ((faseChevrones % 10) / 10.0d) * SEPARACION_CHEVRON_M;
+            StringBuilder sb = new StringBuilder(1024);
+            sb.append("{\"type\":\"FeatureCollection\",\"features\":[");
+            double recorrido = 0.0d;
+            double siguiente = desfase;
+            boolean primero = true;
+            int puestos = 0;
+            for (int i = indiceCoche; i < total - 1 && puestos < 36; i++) {
+                double[] a = rutaChevrones.get(i);
+                double[] b = rutaChevrones.get(i + 1);
+                if (a == null || b == null || a.length < 2 || b.length < 2) {
+                    continue;
+                }
+                double tramo = metrosEntre(a[0], a[1], b[0], b[1]);
+                if (tramo < 0.5d) {
+                    continue;
+                }
+                float[] rumboTramo = new float[2];
+                Location.distanceBetween(a[0], a[1], b[0], b[1], rumboTramo);
+                while (siguiente <= (recorrido + tramo) && puestos < 36) {
+                    double fraccion = (siguiente - recorrido) / tramo;
+                    double la = a[0] + ((b[0] - a[0]) * fraccion);
+                    double lo = a[1] + ((b[1] - a[1]) * fraccion);
+                    if (!primero) {
+                        sb.append(',');
+                    }
+                    primero = false;
+                    sb.append("{\"type\":\"Feature\",\"properties\":{\"rumbo\":")
+                            .append(Math.round(rumboTramo[1]))
+                            .append("},\"geometry\":{\"type\":\"Point\",\"coordinates\":[")
+                            .append(lo).append(',').append(la).append("]}}");
+                    siguiente += SEPARACION_CHEVRON_M;
+                    puestos++;
+                }
+                recorrido += tramo;
+            }
+            sb.append("]}");
+            fuente.setGeoJson(sb.toString());
+        } catch (Throwable unused) {
+        }
+    }
+
+    /* Chevron blanco dibujado a mano (sin depender de fuentes ni iconos). */
+    private android.graphics.Bitmap chevronBitmap() {
+        float densidad = actividad.getResources().getDisplayMetrics().density;
+        int tam = Math.max(16, Math.round(30.0f * densidad));
+        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(
+                tam, tam, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas canvas = new android.graphics.Canvas(bitmap);
+        android.graphics.Paint pincel = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        pincel.setStyle(android.graphics.Paint.Style.STROKE);
+        pincel.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+        pincel.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+        pincel.setStrokeWidth(tam * 0.17f);
+        pincel.setColor(0xFFFFFFFF);
+        android.graphics.Path trazo = new android.graphics.Path();
+        trazo.moveTo(tam * 0.22f, tam * 0.62f);
+        trazo.lineTo(tam * 0.5f, tam * 0.34f);
+        trazo.lineTo(tam * 0.78f, tam * 0.62f);
+        canvas.drawPath(trazo, pincel);
+        return bitmap;
     }
 
     private void pintarRuta(String json) {
@@ -1033,6 +1182,13 @@ final class MapaNav3D {
     }
 
     void pausar() {
+        animandoChevrones = false;
+        try {
+            if (mapa != null) {
+                mapa.removeCallbacks(tickChevrones);
+            }
+        } catch (Throwable unused) {
+        }
         try {
             if (mapa != null) {
                 mapa.onPause();

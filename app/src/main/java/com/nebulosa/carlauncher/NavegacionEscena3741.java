@@ -85,6 +85,10 @@ public class NavegacionEscena3741 {
     private int limiteVia;
     private final RectF mapR;
     private final MiniMapaRuta3741 mapa;
+    /* v140: caja del mapa en coordenadas de pantalla (la lee PantallaConduccionView). */
+    final RectF rectMapaVisible = new RectF();
+    /* v140: si el mapa 3D de MapLibre está encima, no se pintan las teselas. */
+    boolean mapaExternoActivo;
     private int mapaModo;
     private int nocheModo;
     private final RectF offR;
@@ -933,9 +937,13 @@ public class NavegacionEscena3741 {
         }
         float f21 = fDp * 16.0f;
         glass(canvas, this.mapR, f21);
-        if (!z) {
-            float f22 = 8.0f * fDp;
-            this.mapa.dibujar(canvas, new RectF(this.mapR.left + f22, this.mapR.top + (42.0f * fDp), this.mapR.right - f22, this.mapR.bottom - (26.0f * fDp)), this.gps, this.acento);
+        float f22 = 8.0f * fDp;
+        /* v140: la zona del mapa se guarda para que el mapa 3D de verdad
+           (MapLibre) se coloque justo encima de esta caja. */
+        this.rectMapaVisible.set(this.mapR.left + f22, this.mapR.top + (42.0f * fDp),
+                this.mapR.right - f22, this.mapR.bottom - (26.0f * fDp));
+        if (!z && !this.mapaExternoActivo) {
+            this.mapa.dibujar(canvas, this.rectMapaVisible, this.gps, this.acento);
         }
         float f23 = 60.0f * fDp;
         float f24 = 48.0f * fDp;

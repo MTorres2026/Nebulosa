@@ -14,8 +14,8 @@ permissions:
   contents: write
 
 env:
-  APK_NAME: Nebulosa-v139-alas-cyan.apk
-  RELEASE_TAG: v139
+  APK_NAME: Nebulosa-v140-mapa-3d-panel.apk
+  RELEASE_TAG: v140
 
 jobs:
   apk:
@@ -124,12 +124,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NOTAS="La pista del aro va ahora en cian translúcido (como el diseño original, antes gris). Y el ala izquierda deja de repetir la batería del móvil, que ya sale arriba: sin OBD muestra la altitud del GPS y, si no hay, la distancia del viaje."
+          NOTAS="El panel de GPS de la pantalla de conducción pasa a ser un mapa 3D de verdad (MapLibre, inclinado y girando con el rumbo), encima de la carretera dibujada. Y la ruta lleva flechas que avanzan hacia el coche, también en el GPS grande."
           NOTAS="$NOTAS
-          versionCode 139 · versionName 3.7.79-alas-cyan · minSdk 24 · target 34. Firma estable: se instala encima de la v138 sin desinstalar."
+          versionCode 140 · versionName 3.7.80-mapa-3d-panel · minSdk 24 · target 34. Firma estable: se instala encima de la v139 sin desinstalar."
           gh release view "$RELEASE_TAG" >/dev/null 2>&1 || gh release create "$RELEASE_TAG" \
             --target "$GITHUB_SHA" \
-            --title "Nebulosa $RELEASE_TAG · 3.7.79-alas-cyan" \
+            --title "Nebulosa $RELEASE_TAG · 3.7.80-mapa-3d-panel" \
             --notes "$NOTAS"
           gh release upload "$RELEASE_TAG" "out/${{ env.APK_NAME }}" --clobber
 
@@ -141,6 +141,6 @@ jobs:
           git config user.email "ci@nebulosa.local"
           cp "out/${{ env.APK_NAME }}" "./$APK_NAME"
           git add -f "$APK_NAME"
-          git commit -qm "APK v139 (artefacto de compilacion)"
+          git commit -qm "APK v140 (artefacto de compilacion)"
           git tag -f "apk-$RELEASE_TAG"
           git push -f origin "refs/tags/apk-$RELEASE_TAG"

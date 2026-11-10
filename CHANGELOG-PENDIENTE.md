@@ -1,3 +1,22 @@
+# Lote v140 (versionCode 140) — PENDIENTE DE PROBAR
+
+## v140 · Mapa 3D en el panel y flechas que avanzan (opción A)
+Pedido: *«el GPS en 3D en primera persona con las flechas avanzando»* → eligió A.
+
+- **`MiniMapa3D`** (nuevo): caja `FrameLayout` con un **`MapaNav3D`** dentro, colocada
+  exactamente encima de la caja que la escena usa para el mapa
+  (`NavegacionEscena3741.rectMapaVisible`), con esquinas redondeadas y recorte.
+- `NavegacionEscena3741`: guarda su caja de mapa y, si el mapa externo está
+  activo, **deja de pintar las teselas** a mano (ni descarga).
+- `PantallaConduccionView`: crea el mapa al engancharse, lo coloca y lo alimenta
+  (ruta + posición, cada 700 ms), lo oculta cuando la pantalla no se ve y lo
+  destruye al desengancharse. Sin MapLibre, se queda el mapa de siempre.
+- **`MapaNav3D`: capa de chevrones** (`nebulosa-chevrones`) sobre la ruta: puntos
+  cada 26 m desde el coche, con el rumbo de cada tramo, y un `tick` cada 280 ms
+  que desplaza la fase → las flechas **avanzan hacia el coche**. También salen en
+  el GPS grande.
+- Riesgo asumido: dos superficies OpenGL a la vez (mapa grande + panel).
+
 # Lote v139 (versionCode 139) — PENDIENTE DE PROBAR
 
 ## v139 · Pista cian y ala izquierda útil

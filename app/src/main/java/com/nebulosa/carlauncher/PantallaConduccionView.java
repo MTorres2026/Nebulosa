@@ -1,5 +1,6 @@
 package com.nebulosa.carlauncher;
 
+import android.app.Activity;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
@@ -10,6 +11,7 @@ import android.location.Location;
 import android.os.SystemClock;
 import android.view.Choreographer;
 import android.view.MotionEvent;
+import android.view.ViewGroup;
 import android.view.View;
 import java.util.Locale;
 
@@ -42,6 +44,9 @@ public class PantallaConduccionView extends View {
     private long ultimoToqueConduccion3742;
     private float velocidad;
     private boolean visibleFrame;
+    /* v140: mapa 3D de verdad encima del panel (MapLibre). */
+    private MiniMapa3D mapa3d;
+    private long ultimoMapa3d;
 
     public interface Acciones {
         void ajustes();
@@ -393,7 +398,54 @@ public class PantallaConduccionView extends View {
         if (navegacionEscena3741 != null) {
             navegacionEscena3741.dibujar(canvas, width, height, this.p, -13058568);
         }
+        actualizarMapa3d();
         this.canvas = null;
+    }
+
+    /* v140: coloca y alimenta el mapa 3D del panel. Si MapLibre no arranca,
+       `mapa3d` es null y todo sigue como antes (mapa dibujado a mano). */
+    private void actualizarMapa3d() {
+        try {
+            if (this.mapa3d == null) {
+                return;
+            }
+            boolean ver = isShown() && getVisibility() == 0 && this.navegacion != null;
+            this.mapa3d.visible(ver);
+            this.navegacion.mapaExternoActivo = ver;
+            if (!ver) {
+                return;
+            }
+            this.mapa3d.colocar(this.navegacion.rectMapaVisible);
+            long ahora = SystemClock.uptimeMillis();
+            if (ahora - this.ultimoMapa3d >= 700) {
+                this.ultimoMapa3d = ahora;
+                this.mapa3d.actualizar(this.gps);
+            }
+        } catch (Throwable ignorado) {
+            // sin mapa 3D, el panel se queda como estaba
+        }
+    }
+
+    @Override // android.view.View
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        try {
+            if (this.mapa3d == null && (getParent() instanceof ViewGroup) && (getContext() instanceof Activity)) {
+                this.mapa3d = new MiniMapa3D((Activity) getContext());
+                this.mapa3d.iniciar((ViewGroup) getParent());
+            }
+        } catch (Throwable ignorado) {
+            this.mapa3d = null;
+        }
+    }
+
+    @Override // android.view.View
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        if (this.mapa3d != null) {
+            this.mapa3d.destruir();
+            this.mapa3d = null;
+        }
     }
 
     private float roadL(float f, float f2) {
