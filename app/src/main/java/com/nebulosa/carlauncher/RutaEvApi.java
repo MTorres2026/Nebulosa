@@ -72,7 +72,9 @@ public final class RutaEvApi {
         if (!Double.isFinite(lat) || !Double.isFinite(lon) || lat < -90.0d || lat > 90.0d) {
             return salida;
         }
-        final int radio = Math.max(200, Math.min(6000, radioM));
+        /* v128: antes se recortaba a 6 km; ahora se puede buscar lejos cuando no
+           hay cargadores cerca (10, 20, 40 km). */
+        final int radio = Math.max(200, Math.min(60000, radioM));
         /* v121: se pregunta a la vez a los tres servidores de Overpass y a Photon,
            y se recoge lo que llegue en 12 s. Antes iban en fila con 30 s cada uno y
            el panel se quedaba en «Buscando…» minuto y medio. */
@@ -390,7 +392,9 @@ public final class RutaEvApi {
             cuerpo.append(trozo).append("(around:").append(radio).append(',')
                     .append(num(lat)).append(',').append(num(lon)).append(");");
         }
-        consulta = consulta + cuerpo + ");out center tags;";
+        /* v128: como ahora se busca lejos, se pide un tope de resultados para no
+           descargar media provincia. */
+        consulta = consulta + cuerpo + ");out tags center " + (radio > 8000 ? 150 : 300) + ";";
         JSONArray elementos = getJson(servidor + "?data=" + enc(consulta), 11000).optJSONArray("elements");
         if (elementos == null) {
             return salida;

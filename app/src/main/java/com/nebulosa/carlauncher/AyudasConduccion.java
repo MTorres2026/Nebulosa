@@ -98,6 +98,9 @@ final class AyudasConduccion {
     private static final String[] CON_PASTILLA = {"cargador", "parking"};
 
     private String tipoActivo = "";
+    /* v128: si no hay nada en el radio normal, se amplía en vez de decir «no hay». */
+    private int radioAmpliado;
+    private int radioPintado;
     private List<RutaEvApi.PuntoCercano> ultimos = new ArrayList<RutaEvApi.PuntoCercano>();
     private double ultimaLat = Double.NaN;
     private double ultimaLon = Double.NaN;
@@ -233,6 +236,7 @@ final class AyudasConduccion {
         }
         apagar();
         tipoActivo = tipo;
+        radioAmpliado = 0;
         pintarBotones();
         Location aqui = ubicacion();
         if (aqui == null) {
@@ -629,7 +633,8 @@ final class AyudasConduccion {
     private void consultar(final Location aqui, final boolean forzar) {
         consultando = true;
         final String tipo = tipoActivo;
-        final int radio = radioDe(tipo);
+        final int radio = radioAmpliado > 0 ? radioAmpliado : radioDe(tipo);
+        radioPintado = radio;
         ultimaLat = aqui.getLatitude();
         ultimaLon = aqui.getLongitude();
         ultimaConsulta = System.currentTimeMillis();
@@ -662,6 +667,18 @@ final class AyudasConduccion {
                             return;
                         }
                         List<RutaEvApi.PuntoCercano> definitiva = resultado;
+                        if (definitiva.isEmpty() && radio < 20000
+                                && ("cargador".equals(tipo) || "gasolinera".equals(tipo))) {
+                            /* v128: en vez de «no hay», se busca más lejos. */
+                            radioAmpliado = radio < 10000 ? 10000 : 20000;
+                            panelLista.removeAllViews();
+                            panelTitulo.setText("Ninguno cerca: amplío a "
+                                    + (radioAmpliado / 1000) + " km…");
+                            panel.setVisibility(View.VISIBLE);
+                            consultando = false;
+                            consultar(aqui, true);
+                            return;
+                        }
                         if ("radar".equals(tipo)) {
                             /* v111: a los radares de OSM se suman los que hayas
                                marcado tú con «Radar aquí». */
@@ -733,8 +750,9 @@ final class AyudasConduccion {
     private void pintarLista(final String tipo, List<RutaEvApi.PuntoCercano> lista) {
         panelLista.removeAllViews();
         if (lista.isEmpty()) {
+            int usado = radioPintado > 0 ? radioPintado : radioDe(tipo);
             panelTitulo.setText(nombreDe(tipo) + ": ninguno a menos de "
-                    + (radioDe(tipo) >= 1000 ? (radioDe(tipo) / 1000) + " km" : radioDe(tipo) + " m")
+                    + (usado >= 1000 ? (usado / 1000) + " km" : usado + " m")
                     + " en OpenStreetMap");
             panel.setVisibility(View.VISIBLE);
             return;

@@ -659,23 +659,45 @@ public class NavegacionEscena3741 {
         }
         final double lat = aqui.getLatitude();
         final double lon = aqui.getLongitude();
-        toast("Buscando cargadores a menos de 5 km…");
+        toast("Buscando cargadores cerca…");
         this.io.execute(new Runnable() {
             @Override
             public void run() {
+                /* v128: nunca se queda en «no hay». Se busca a 5 km y, si no hay
+                   nada, se va ampliando (10, 20, 40 km) hasta encontrar alguno. */
+                int[] radios = {5000, 10000, 20000, 40000};
                 List<RutaEvApi.PuntoCercano> lista = null;
                 String fallo = null;
-                try {
-                    lista = RutaEvApi.buscarCercanos(lat, lon, "cargador", 5000);
-                } catch (Exception e) {
-                    fallo = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+                int usado = 0;
+                for (int i = 0; i < radios.length; i++) {
+                    usado = radios[i];
+                    try {
+                        List<RutaEvApi.PuntoCercano> prueba =
+                                RutaEvApi.buscarCercanos(lat, lon, "cargador", radios[i]);
+                        if (prueba != null && !prueba.isEmpty()) {
+                            lista = prueba;
+                            break;
+                        }
+                    } catch (Exception e) {
+                        fallo = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+                    }
+                    if (i + 1 < radios.length) {
+                        final int siguiente = radios[i + 1];
+                        NavegacionEscena3741.this.handler.post(new Runnable() {
+                            @Override
+                            public void run() {
+                                toast("No hay cerca: amplío a " + (siguiente / 1000) + " km…");
+                            }
+                        });
+                    }
                 }
                 final List<RutaEvApi.PuntoCercano> resultado = lista;
                 final String error = fallo;
+                final int radioUsado = usado;
                 NavegacionEscena3741.this.handler.post(new Runnable() {
                     @Override
                     public void run() {
-                        mostrarCargadores(resultado, error);
+                        mostrarCargadores(resultado, error, radioUsado);
                     }
                 });
             }
@@ -699,14 +721,17 @@ public class NavegacionEscena3741 {
         return String.format(Locale.US, "%.1f km", metros / 1000.0f);
     }
 
-    private void mostrarCargadores(final List<RutaEvApi.PuntoCercano> lista, String fallo) {
+    private void mostrarCargadores(final List<RutaEvApi.PuntoCercano> lista, String fallo, int radioM) {
         if (lista == null || lista.isEmpty()) {
             toast(fallo != null
                     ? "No he podido consultar el mapa (" + fallo + ")"
-                    : "Ningún cargador a menos de 5 km en OpenStreetMap");
+                    : "No hay ningún cargador en 40 km a la redonda");
             return;
         }
-        int tope = Math.min(8, lista.size());
+        String titulo = radioM > 6000
+                ? "Cargadores cerca · hasta " + (radioM / 1000) + " km"
+                : "Cargadores cerca";
+        int tope = Math.min(10, lista.size());
         CharSequence[] opciones = new CharSequence[tope];
         for (int i = 0; i < tope; i++) {
             RutaEvApi.PuntoCercano punto = lista.get(i);
@@ -717,7 +742,7 @@ public class NavegacionEscena3741 {
         }
         try {
             new AlertDialog.Builder(this.ui)
-                    .setTitle("Cargadores cerca")
+                    .setTitle(titulo)
                     .setItems(opciones, new DialogInterface.OnClickListener() {
                         @Override
                         public void onClick(DialogInterface dialogo, int i) {
