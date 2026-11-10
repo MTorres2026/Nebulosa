@@ -1,3 +1,15 @@
+# Lote v157 (versionCode 157) — PENDIENTE DE PROBAR
+
+## v157 · GPS: al apagar, desaparece el cuadro del mapa (v2)
+
+En la v156 se ocultaba el panel 3D pero el mapa propio (MapaRutaView)
+seguía visible con la última posición. Ahora:
+
+- Al apagar el GPS: se oculta **tanto** el mapa 3D como el mapa propio,
+  así el cuadro del mapa desaparece por completo.
+- Al encender el GPS: se muestran de nuevo ambos mapas con la ruta y la
+  posición del coche.
+
 # Lote v156 (versionCode 156) — PENDIENTE DE PROBAR
 
 ## v156 · GPS: al apagar, desaparece el cuadro del mapa

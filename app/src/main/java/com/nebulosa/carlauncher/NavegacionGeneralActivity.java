@@ -1490,6 +1490,7 @@ public class NavegacionGeneralActivity extends Activity {
                 huecoManiobra.setVisibility(View.GONE);
             }
             mapa.setRutaNavegacion(null, null, Double.NaN, Double.NaN);
+            mapa.setVisibility(View.GONE);
             if (mapa3d != null) {
                 mapa3d.actualizar(null, null, Double.NaN, Double.NaN, false);
                 mapa3d.setVisibilidad(View.GONE);
@@ -1565,6 +1566,7 @@ public class NavegacionGeneralActivity extends Activity {
         } else if (gps.tieneDestino()) {
             txtEstado.setText(gps.senalBuena() ? "GPS OK" : "GPS débil");
         }
+        mapa.setVisibility(View.VISIBLE);
         mapa.setRutaNavegacion(gps.ruta(), gps.ultima(),
                 gps.tieneDestino() ? gps.destLat() : Double.NaN,
                 gps.tieneDestino() ? gps.destLon() : Double.NaN);
