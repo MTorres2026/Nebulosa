@@ -227,8 +227,11 @@ final class MiniMapa3D {
             try {
                 String texto = "3D: " + estado();
                 this.diagnostico.setText(texto);
-                boolean estorba = this.visible && "ok".equals(estado());
-                this.diagnostico.setVisibility(estorba ? View.GONE : View.VISIBLE);
+                /* v146: se deja siempre mientras se está depurando el 3D; si no,
+                   el caso "dice ok y no pinta" se queda sin pistas. */
+                this.diagnostico.setVisibility(View.VISIBLE);
+                this.diagnostico.bringToFront();
+                this.caja.bringToFront();
             } catch (Throwable ignorado) {
             }
         }

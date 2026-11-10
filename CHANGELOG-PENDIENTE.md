@@ -1,3 +1,17 @@
+# Lote v146 (versionCode 146) — PENDIENTE DE PROBAR
+
+## v146 · La caja no puede colgar de `raiz`
+`MainActivity` llama a `pantallaConduccionView.bringToFront()` **en cada
+fotograma** del bucle de demo, así que cualquier caja hermana suya queda debajo
+siempre. `bringToFront()` desde la propia caja no sirve: al fotograma siguiente
+la escena vuelve a subir.
+
+- La caja del mapa 3D cuelga ahora del **contenedor de la ventana**
+  (`android.R.id.content`), hermana de `raiz`, con el mismo origen de
+  coordenadas. Nada la tapa.
+- El rótulo de estado se queda **siempre visible** dentro de la caja mientras
+  se depura (antes se ocultaba al llegar a `ok`, que es justo el caso ambiguo).
+
 # Lote v145 (versionCode 145) — PENDIENTE DE PROBAR
 
 ## v145 · La caja del mapa se quedaba detrás de la pantalla de conducción

@@ -440,16 +440,33 @@ public class PantallaConduccionView extends View {
     private void actualizarMapa3d(Canvas canvas) {
         try {
             if (this.mapa3d == null) {
-                if (this.navegacion == null || !(getParent() instanceof ViewGroup)
-                        || !(getContext() instanceof Activity)) {
+                if (this.navegacion == null || !(getContext() instanceof Activity)) {
                     return;
                 }
                 RectF donde = this.navegacion.rectMapaVisible;
                 if (donde.width() < dp(60.0f) || donde.height() < dp(40.0f)) {
                     return;
                 }
+                /* v146: la caja NO puede colgar de `raiz`, porque esta pantalla
+                   se sube al frente en cada fotograma (`bringToFront`) y la
+                   dejaría debajo. Va en el contenedor de la ventana, hermana de
+                   `raiz`, donde nada la tapa. Mismo origen de coordenadas. */
+                ViewGroup anfitrion = null;
+                try {
+                    View contenido = getRootView().findViewById(android.R.id.content);
+                    if (contenido instanceof ViewGroup) {
+                        anfitrion = (ViewGroup) contenido;
+                    }
+                } catch (Throwable ignorado) {
+                }
+                if (anfitrion == null && (getParent() instanceof ViewGroup)) {
+                    anfitrion = (ViewGroup) getParent();
+                }
+                if (anfitrion == null) {
+                    return;
+                }
                 this.mapa3d = new MiniMapa3D((Activity) getContext());
-                this.mapa3d.iniciar((ViewGroup) getParent(), donde);
+                this.mapa3d.iniciar(anfitrion, donde);
                 this.ultimoMapa3d = 0L;
             }
             /* v141: primero se le da la posición; solo se enseña cuando el mapa
