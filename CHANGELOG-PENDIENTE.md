@@ -1,3 +1,10 @@
+# Lote v134 (versionCode 134) — PENDIENTE DE PROBAR
+
+## v134 · Accesos directos arriba, no en el medio
+Pedido: *«una fila más arriba o una fila más abajo, pero en el medio no»*.
+`panel_fav_der` cambia `layout_gravity` de `center_vertical` a **`top`**: la
+primera fila de iconos queda a la altura del encabezado de la tarjeta.
+
 # Lote v133 (versionCode 133) — PENDIENTE DE PROBAR
 
 ## v133 · Accesos directos junto al velocímetro

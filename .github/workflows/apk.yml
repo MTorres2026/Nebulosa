@@ -14,8 +14,8 @@ permissions:
   contents: write
 
 env:
-  APK_NAME: Nebulosa-v133-accesos-junto-al-cuadro.apk
-  RELEASE_TAG: v133
+  APK_NAME: Nebulosa-v134-accesos-arriba.apk
+  RELEASE_TAG: v134
 
 jobs:
   apk:
@@ -124,12 +124,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NOTAS="Los accesos directos se mudan al lado del velocímetro: desaparecen de arriba a la derecha y aparecen pegados a la tarjeta del cuadro, en columnas de tres (hasta 6 más el botón de añadir)."
+          NOTAS="Los accesos directos dejan de ir centrados en vertical: ahora arrancan en la fila de arriba, alineados con el encabezado de la tarjeta del velocímetro."
           NOTAS="$NOTAS
-          versionCode 133 · versionName 3.7.73-accesos-junto-al-cuadro · minSdk 24 · target 34. Firma estable: se instala encima de la v132 sin desinstalar."
+          versionCode 134 · versionName 3.7.74-accesos-arriba · minSdk 24 · target 34. Firma estable: se instala encima de la v133 sin desinstalar."
           gh release view "$RELEASE_TAG" >/dev/null 2>&1 || gh release create "$RELEASE_TAG" \
             --target "$GITHUB_SHA" \
-            --title "Nebulosa $RELEASE_TAG · 3.7.73-accesos-junto-al-cuadro" \
+            --title "Nebulosa $RELEASE_TAG · 3.7.74-accesos-arriba" \
             --notes "$NOTAS"
           gh release upload "$RELEASE_TAG" "out/${{ env.APK_NAME }}" --clobber
 
@@ -141,6 +141,6 @@ jobs:
           git config user.email "ci@nebulosa.local"
           cp "out/${{ env.APK_NAME }}" "./$APK_NAME"
           git add -f "$APK_NAME"
-          git commit -qm "APK v133 (artefacto de compilacion)"
+          git commit -qm "APK v134 (artefacto de compilacion)"
           git tag -f "apk-$RELEASE_TAG"
           git push -f origin "refs/tags/apk-$RELEASE_TAG"
