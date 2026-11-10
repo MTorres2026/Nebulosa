@@ -1,5 +1,10 @@
 # Pendientes pedidos por el usuario
 
+> **Regla de trabajo (2026-11-08):** NO compilar ni publicar hasta que el usuario
+> lo pida. Antes se compilaba en cuanto había un cambio y se le cortaban las
+> ideas a medias («te precipitas al compilar»). Se acumulan los cambios y se
+> compila cuando lo diga.
+
 Ordenados por la última petición. No están hechos: están apuntados a propósito.
 
 ## 1. Botón «Inicio» en TODAS las pantallas (pedido 2026-11-08, v122)
