@@ -561,6 +561,39 @@ public class MusicaActivity extends Activity {
                 }
             } catch (Throwable ignorado) {
             }
+            /* v153: algunas apps de música (Meld, Metrolist, Musicolet…) no se
+               declaran con CATEGORY_APP_MUSIC ni tienen MediaBrowserService, así
+               que nunca aparecían. Barrido adicional por ACTION_MAIN con los
+               paquetes conocidos. */
+            String[] conocidos = { "meld", "com.musicolet", "com.maxmpz.audioplayer",
+                    "com.spotify.music", "com.google.android.apps.youtube.music" };
+            for (int i = 0; i < conocidos.length; i++) {
+                String paquete = conocidos[i];
+                if (!paquete.contains("*") && !mapa.containsKey(paquete)) {
+                    try {
+                        android.content.pm.ApplicationInfo info =
+                                gestor.getApplicationInfo(paquete, 0);
+                        mapa.put(paquete, String.valueOf(gestor.getApplicationLabel(info)));
+                    } catch (Throwable ignorado) {
+                    }
+                } else if (paquete.contains("*")) {
+                    String prefijo = paquete.substring(0, paquete.indexOf('*'));
+                    try {
+                        List<android.content.pm.ApplicationInfo> instalados =
+                                gestor.getInstalledApplications(0);
+                        for (int k = 0; k < instalados.size(); k++) {
+                            android.content.pm.ApplicationInfo info = instalados.get(k);
+                            if (info.packageName != null &&
+                                    info.packageName.startsWith(prefijo) &&
+                                    !mapa.containsKey(info.packageName)) {
+                                mapa.put(info.packageName,
+                                        String.valueOf(gestor.getApplicationLabel(info)));
+                            }
+                        }
+                    } catch (Throwable ignorado) {
+                    }
+                }
+            }
             try {
                 Intent intento = new Intent("android.media.browse.MediaBrowserService");
                 List<android.content.pm.ResolveInfo> encontradas = gestor.queryIntentServices(intento, 0);
@@ -630,8 +663,12 @@ public class MusicaActivity extends Activity {
             if (intento != null) {
                 intento.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 startActivity(intento);
+            } else {
+                aviso("No se puede abrir " + nombreDe(paquete) +
+                        " desde el coche: ábrela en el móvil y dale al play");
             }
         } catch (Throwable ignorado) {
+            aviso("No se ha podido abrir " + nombreDe(paquete));
         }
     }
 
@@ -712,7 +749,18 @@ public class MusicaActivity extends Activity {
                         public void onClick(DialogInterface dialogo, int boton) {
                             String consulta = campo.getText().toString().trim();
                             if (consulta.length() > 0) {
-                                reproducir(consulta, "", ServicioMusica.paquete);
+                                /* v153: si no suena nada, pide al reproductor
+                                   habitual que el usuario fijó (+ Elegir), no
+                                   al primer intent que pille el sistema. */
+                                String paquete = ServicioMusica.paquete;
+                                if (paquete == null || paquete.length() == 0) {
+                                    paquete = Tema.prefs(MusicaActivity.this).getString(Tema.K_APP_MUSICA, "");
+                                }
+                                if (paquete == null || paquete.length() == 0) {
+                                    aviso("Elige primero un reproductor habitual (+ Elegir)");
+                                    return;
+                                }
+                                reproducir(consulta, "", paquete);
                             }
                         }
                     })
@@ -731,18 +779,14 @@ public class MusicaActivity extends Activity {
             intento.putExtra(android.app.SearchManager.QUERY, texto);
             if (paquete != null && paquete.length() > 0) {
                 intento.setPackage(paquete);
+            } else {
+                aviso("Elige primero un reproductor habitual (+ Elegir)");
+                return;
             }
             intento.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(intento);
-        } catch (Throwable primero) {
-            try {
-                Intent intento = new Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH);
-                intento.putExtra(android.app.SearchManager.QUERY, texto);
-                intento.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                startActivity(intento);
-            } catch (Throwable segundo) {
-                aviso("Este reproductor no acepta búsquedas desde el coche");
-            }
+        } catch (Throwable ignorado) {
+            aviso("Este reproductor no acepta búsquedas desde el coche");
         }
     }
 

@@ -1,3 +1,17 @@
+# Lote v153 (versionCode 153) — PENDIENTE DE PROBAR
+
+## v153 · Música: abrir el reproductor elegido de verdad
+
+- Al pedir una canción se usaba la app que sonaba en ese momento; si no sonaba
+  nada, saltaba el selector del sistema (YouTube, Spotify…). Ahora usa el
+  **reproductor habitual** que fijaste con «+ Elegir**; si no hay ninguno,
+  avisa antes de lanzar nada.
+- «Abrir» del habitual ya no falla en silencio: si la app no se puede lanzar
+  desde el coche (muchos reproductores son solo servicio), avisa de que la
+  abras en el móvil y le des al play.
+- «+ Elegir» encuentra también Meld, Metrolist, Musicolet y similares aunque
+  no se declaren como apps de música.
+
 # Lote v151 (versionCode 151) — PENDIENTE DE PROBAR
 
 ## v151 · Música: la tarjeta se salía y el «+ Elegir» no aparecía
