@@ -1,3 +1,15 @@
+# Lote v158 (versionCode 158) — PENDIENTE DE PROBAR
+
+## v158 · GPS: al apagar, detiene el mapa MapLibre por completo
+
+En la v157 se ocultaba el panel pero el MapView de MapLibre seguía
+renderizando en segundo plano, así el cuadro del mapa seguía visible.
+Ahora:
+
+- Al apagar el GPS: se llama `onPause()` del MapView y se oculta el contenedor,
+  deteniendo el renderizado por completo.
+- Al encender el GPS: se llama `onResume()` y el mapa vuelve a dibujarse.
+
 # Lote v157 (versionCode 157) — PENDIENTE DE PROBAR
 
 ## v157 · GPS: al apagar, desaparece el cuadro del mapa (v2)

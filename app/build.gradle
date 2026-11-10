@@ -20,8 +20,8 @@ android {
         applicationId "com.nebulosa.carlauncher"
         minSdk 24
         targetSdk 34
-        versionCode 157
-        versionName "3.7.95-gps-panel-oculto"
+        versionCode 158
+        versionName "3.7.96-gps-pausa-maplibre"
     }
 
     compileOptions {
