@@ -20,8 +20,8 @@ android {
         applicationId "com.nebulosa.carlauncher"
         minSdk 24
         targetSdk 34
-        versionCode 155
-        versionName "3.7.93-musica-solo-app"
+        versionCode 156
+        versionName "3.7.94-gps-panel-desaparece"
     }
 
     compileOptions {

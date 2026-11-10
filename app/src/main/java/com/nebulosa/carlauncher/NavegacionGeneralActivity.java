@@ -1492,6 +1492,7 @@ public class NavegacionGeneralActivity extends Activity {
             mapa.setRutaNavegacion(null, null, Double.NaN, Double.NaN);
             if (mapa3d != null) {
                 mapa3d.actualizar(null, null, Double.NaN, Double.NaN, false);
+                mapa3d.setVisibility(View.GONE);
             }
             return;
         }
@@ -1568,6 +1569,7 @@ public class NavegacionGeneralActivity extends Activity {
                 gps.tieneDestino() ? gps.destLat() : Double.NaN,
                 gps.tieneDestino() ? gps.destLon() : Double.NaN);
         if (mapa3d != null) {
+            mapa3d.setVisibility(View.VISIBLE);
             mapa3d.actualizar(gps.ruta(), gps.ultima(),
                     gps.tieneDestino() ? gps.destLat() : Double.NaN,
                     gps.tieneDestino() ? gps.destLon() : Double.NaN,

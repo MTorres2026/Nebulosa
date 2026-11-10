@@ -1,3 +1,12 @@
+# Lote v156 (versionCode 156) — PENDIENTE DE PROBAR
+
+## v156 · GPS: al apagar, desaparece el cuadro del mapa
+
+- Cuando se apaga el GPS, el panel de mapa (cuadro con la calle y la flecha)
+  se oculta completamente en vez de quedarse visible con la última posición.
+- Al volver a encender el GPS, el panel vuelve a mostrarse con la ruta y la
+  posición del coche.
+
 # Lote v155 (versionCode 155) — PENDIENTE DE PROBAR
 
 ## v155 · Música: solo abrir la app, sin reproductor integrado
