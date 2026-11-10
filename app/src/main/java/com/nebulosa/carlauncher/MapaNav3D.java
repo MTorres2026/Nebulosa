@@ -97,6 +97,7 @@ final class MapaNav3D {
     private final Activity actividad;
     private final FrameLayout contenedor;
     private MapView mapa;
+    private FrameLayout.LayoutParams mapaLp;
     private MapLibreMap control;
     private Style estilo;
     private boolean listo;
@@ -163,6 +164,7 @@ final class MapaNav3D {
             mapa.onCreate(estado == null ? new Bundle() : estado);
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+            mapaLp = lp;
             contenedor.addView(mapa, lp);
             mapa.getMapAsync(new OnMapReadyCallback() {
                 @Override
@@ -1244,6 +1246,15 @@ final class MapaNav3D {
 
     void pausar() {
         animandoChevrones = false;
+        /* Quita el MapView físicamente del contenedor para que no siga
+           dibujando aunque el contenedor esté oculto (algunos equipos
+           renderizan SurfaceView aunque el padre esté en GONE). */
+        try {
+            if (contenedor != null && mapa != null) {
+                contenedor.removeView(mapa);
+            }
+        } catch (Throwable unused) {
+        }
         try {
             if (contenedor != null) {
                 contenedor.setVisibility(View.GONE);
@@ -1266,7 +1277,19 @@ final class MapaNav3D {
 
     void reanudar() {
         try {
-            if (contenedor != null) {
+            if (contenedor != null && mapa != null && mapaLp != null) {
+                boolean yaEsta = false;
+                for (int i = 0; i < contenedor.getChildCount(); i++) {
+                    if (contenedor.getChildAt(i) == mapa) {
+                        yaEsta = true;
+                        break;
+                    }
+                }
+                if (!yaEsta) {
+                    contenedor.addView(mapa, mapaLp);
+                }
+                contenedor.setVisibility(View.VISIBLE);
+            } else if (contenedor != null) {
                 contenedor.setVisibility(View.VISIBLE);
             }
         } catch (Throwable unused) {

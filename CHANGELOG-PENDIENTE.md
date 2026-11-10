@@ -1,3 +1,16 @@
+# Lote v161 (versionCode 161) — PENDIENTE DE PROBAR
+
+## v161 · GPS: al apagar, elimina el MapView del contenedor
+
+En la v160 se ocultaba el contenedor del mapa pero el MapView de MapLibre
+seguía dibujando en su superficie propia (SurfaceView) aunque el padre
+estuviera en GONE. Ahora:
+
+- Al apagar el GPS: el MapView se **elimina físicamente** del contenedor
+  (`removeView`) además de ocultar el contenedor y llamar `onPause()`.
+- Al encender el GPS: el MapView se **vuelve a añadir** al contenedor y se
+  llama `onResume()`, volviendo a mostrarse el mapa con la ruta.
+
 # Lote v160 (versionCode 160) — PENDIENTE DE PROBAR
 
 ## v160 · GPS: al apagar, oculta el contenedor del mapa por completo
