@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.Context;
 import android.location.Location;
 import android.os.Bundle;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import java.util.ArrayList;
@@ -144,6 +145,12 @@ final class MapaNav3D {
     MapaNav3D(Activity actividad, FrameLayout contenedor) {
         this.actividad = actividad;
         this.contenedor = contenedor;
+    }
+
+    void setVisibilidad(int visibilidad) {
+        if (contenedor != null) {
+            contenedor.setVisibility(visibilidad);
+        }
     }
 
     /* Crea el mapa. Todo va protegido: si MapLibre no arranca en este equipo,
