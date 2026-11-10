@@ -14,8 +14,8 @@ permissions:
   contents: write
 
 env:
-  APK_NAME: Nebulosa-v125-espejo-inicio.apk
-  RELEASE_TAG: v125
+  APK_NAME: Nebulosa-v126-polvo-botones.apk
+  RELEASE_TAG: v126
 
 jobs:
   apk:
@@ -126,11 +126,11 @@ jobs:
         run: |
           gh release view "$RELEASE_TAG" >/dev/null 2>&1 || gh release create "$RELEASE_TAG" \
             --target "$GITHUB_SHA" \
-            --title "Nebulosa $RELEASE_TAG · 3.7.65-espejo-inicio" \
-            --notes "Dos cosas. 1) La pared Drácula III va en espejo: el castillo a la derecha y la carroza mirando al castillo, para que el velocímetro no tape nada. 2) Botón «Inicio» (⌂) arriba a la derecha en TODAS las pantallas menos el inicio: un toque cancela la ruta, calla la voz y vuelve al inicio. También sirve para salir del GPS.
+            --title "Nebulosa $RELEASE_TAG · 3.7.66-polvo-botones" \
+            --notes "Tres arreglos. 1) Fuera las manchas claras de las patas de los caballos: el polvo se dibujaba encima del carro y con color de día; ahora va detrás, solo en el carro y apagado. 2) Pantalla de conducción: fuera los botones de Neumáticos y de play/pausa (♪), que no hacían falta; queda Siguiente canción (⏭). 3) El polvo ya no se descuadra con la pared Drácula III en espejo.
 
-          versionCode 125 · versionName 3.7.65-espejo-inicio · minSdk 24 · target 34
-          Firma estable de Nebulosa: se instala encima de la v124 sin desinstalar."
+          versionCode 126 · versionName 3.7.66-polvo-botones · minSdk 24 · target 34
+          Firma estable de Nebulosa: se instala encima de la v125 sin desinstalar."
           gh release upload "$RELEASE_TAG" "out/${{ env.APK_NAME }}" --clobber
 
       # Además se publica como etiqueta git: así el APK se puede traer por git
@@ -141,6 +141,6 @@ jobs:
           git config user.email "ci@nebulosa.local"
           cp "out/${{ env.APK_NAME }}" "./$APK_NAME"
           git add -f "$APK_NAME"
-          git commit -qm "APK v125 (artefacto de compilacion)"
+          git commit -qm "APK v126 (artefacto de compilacion)"
           git tag -f "apk-$RELEASE_TAG"
           git push -f origin "refs/tags/apk-$RELEASE_TAG"

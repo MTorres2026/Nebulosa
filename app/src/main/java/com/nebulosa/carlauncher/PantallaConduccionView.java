@@ -159,7 +159,10 @@ public class PantallaConduccionView extends View {
         this.path = new Path();
         this.r = new RectF();
         this.botones = new RectF[11];
-        this.etiquetas = new String[]{"Buscar", "Música", "Consumo", "Neumáticos", "Teléfono", "SALIR", "Split", "Apps", "Ajustes", "♪", "⏭"};
+        /* v126: fuera «Neumáticos» (no servía) y fuera «♪» (queda solo «⏭»).
+           Los índices 3 y 9 se conservan en el array pero no se dibujan ni se
+           tocan, para no remapear el resto. */
+        this.etiquetas = new String[]{"Buscar", "Música", "Consumo", "", "Teléfono", "SALIR", "Split", "Apps", "Ajustes", "", "⏭"};
         this.limite = -1.0f;
         this.frame = new Choreographer.FrameCallback() { // from class: com.nebulosa.carlauncher.PantallaConduccionView.1
             @Override // android.view.Choreographer.FrameCallback
@@ -465,7 +468,7 @@ public class PantallaConduccionView extends View {
             if (i >= rectFArr.length) {
                 return;
             }
-            if ((i >= 5 || !debeOcultarSecundarios3742()) && (i != 3 || this.neumaticosDisponibles)) {
+            if (botonVisible(i)) {
                 RectF rectF = rectFArr[i];
                 float f6 = rectF.left;
                 float f7 = rectF.top;
@@ -482,6 +485,14 @@ public class PantallaConduccionView extends View {
         }
     }
 
+    /* v126: qué botones existen en pantalla. */
+    private boolean botonVisible(int i) {
+        if (i == 3 || i == 9) {
+            return false;
+        }
+        return i >= 5 || !debeOcultarSecundarios3742();
+    }
+
     private void botonesLayout(float f, float f2, float f3) {
         float fDp = dp(104.0f);
         float fDp2 = dp(44.0f);
@@ -491,7 +502,7 @@ public class PantallaConduccionView extends View {
            demás ocupan su hueco; el resto de la escena no cambia. */
         int slot = 0;
         for (int i = 0; i < 5; i++) {
-            if (i == 3 && !this.neumaticosDisponibles) {
+            if (!botonVisible(i)) {
                 this.botones[i].setEmpty();
                 continue;
             }
@@ -502,11 +513,23 @@ public class PantallaConduccionView extends View {
         float fDp4 = dp(60.0f);
         float fDp5 = dp(this.velocidad < 15.0f ? 52.0f : 44.0f);
         float fDp6 = dp(8.0f);
-        float f6 = (f - ((6.0f * fDp4) + (5.0f * fDp6))) / 2.0f;
+        int abajo = 0;
+        for (int i2 = 5; i2 < 11; i2++) {
+            if (botonVisible(i2)) {
+                abajo++;
+            }
+        }
+        float f6 = (f - ((abajo * fDp4) + ((abajo - 1) * fDp6))) / 2.0f;
         float fDp7 = (f2 - fDp5) - dp(8.0f);
-        for (int i2 = 0; i2 < 6; i2++) {
-            float f7 = (i2 * (fDp4 + fDp6)) + f6;
-            this.botones[i2 + 5].set(f7, fDp7, f7 + fDp4, fDp7 + fDp5);
+        int hueco = 0;
+        for (int i3 = 5; i3 < 11; i3++) {
+            if (!botonVisible(i3)) {
+                this.botones[i3].setEmpty();
+                continue;
+            }
+            float f7 = (hueco * (fDp4 + fDp6)) + f6;
+            this.botones[i3].set(f7, fDp7, f7 + fDp4, fDp7 + fDp5);
+            hueco++;
         }
     }
 
@@ -524,7 +547,7 @@ public class PantallaConduccionView extends View {
             float y2 = motionEvent.getY();
             int i = 0;
             while (i < this.botones.length) {
-                if ((i < 5 && debeOcultarSecundarios3742()) || (i == 3 && !this.neumaticosDisponibles)) {
+                if (!botonVisible(i)) {
                     i++;
                 } else {
                     if (this.botones[i].contains(x2, y2)) {

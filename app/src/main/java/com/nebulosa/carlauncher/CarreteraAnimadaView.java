@@ -529,10 +529,13 @@ public class CarreteraAnimadaView extends View {
         } else {
             dibujarSombraCoche(canvas, f3, fMin2, f10 + dp(2.0f), f8);
         }
-        dibujarCoche(canvas, f3, f11, fMin2, f7);
+        /* v126: el polvo va ANTES del sprite; si no, cae encima de las patas.
+           Se deja ya calculado el hueco del sprite para que el polvo sepa dónde va. */
+        this.destinoSprite.set(f3 - (fMin2 / 2.0f), f11, f3 + (fMin2 / 2.0f), f11 + f7);
         if (!this.modoTrasero) {
             dibujarPolvoCarroza(canvas);
         }
+        dibujarCoche(canvas, f3, f11, fMin2, f7);
         if (this.vehiculoAnimado == 1 && bitmapSpriteActual != null) {
             float f12 = this.modoTrasero ? f3 : (this.integradaDracula ? this.destinoSprite.left + (0.16f * fMin2) : f3 - (0.34f * fMin2));
             boolean z = this.integradaDracula && !this.modoTrasero;
@@ -889,10 +892,14 @@ public class CarreteraAnimadaView extends View {
             this.pintor.setShader(null);
             float fDp = this.destinoSprite.bottom - dp(2.0f);
             if (this.integradaDracula) {
-                float[][] fArr = {new float[]{0.105f, 0.94f, 0.0f}, new float[]{0.205f, 0.965f, 2.1f}, new float[]{0.355f, 0.91f, 4.4f}, new float[]{0.465f, 0.885f, 1.3f}, new float[]{0.605f, 0.9f, 5.2f}, new float[]{0.745f, 0.92f, 3.3f}};
+                /* v126: solo detrás del carro; las patas de los caballos no llevan polvo. */
+                float[][] fArr = {new float[]{0.355f, 0.91f, 4.4f}, new float[]{0.465f, 0.885f, 1.3f}, new float[]{0.605f, 0.9f, 5.2f}, new float[]{0.745f, 0.92f, 3.3f}};
                 int i = 0;
-                while (i < 6) {
-                    float fWidth = this.destinoSprite.left + (this.destinoSprite.width() * fArr[i][0]);
+                while (i < 4) {
+                    /* Con la pared en espejo (fondo 12) la carroza va volteada: el
+                       polvo tiene que voltearse igual que ella. */
+                    float fraccion = this.fondo == 12 ? 1.0f - fArr[i][0] : fArr[i][0];
+                    float fWidth = this.destinoSprite.left + (this.destinoSprite.width() * fraccion);
                     float fHeight = this.destinoSprite.top + (this.destinoSprite.height() * fArr[i][c]);
                     int i2 = 0;
                     while (i2 < 4) {
@@ -902,10 +909,10 @@ public class CarreteraAnimadaView extends View {
                         int i3 = i;
                         float fSin = (fHeight - ((float) (Math.sin(d) * ((double) dp(6.0f))))) + (dp(7.0f) * f3);
                         int iRound = Math.round((f2 - f3) * ((82.0f * fMin) + 54.0f));
-                        this.pintor.setColor(Color.argb(iRound, 154, 137, 112));
+                        this.pintor.setColor(Color.argb(Math.min(70, iRound / 2), 96, 88, 78));
                         canvas.drawCircle(fDp2, fSin, dp((f3 * 4.6f) + 2.0f), this.pintor);
                         if (i2 == 1) {
-                            this.pintor.setColor(Color.argb(Math.min(210, iRound + 46), 105, 96, 84));
+                            this.pintor.setColor(Color.argb(Math.min(90, (iRound / 2) + 24), 118, 108, 94));
                             canvas.drawCircle(fDp2 + dp(3.0f), fSin - dp(4.0f), dp(1.1f), this.pintor);
                         }
                         i2++;

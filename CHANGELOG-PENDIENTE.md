@@ -1,3 +1,25 @@
+# Lote v126 (versionCode 126) — PENDIENTE DE PROBAR
+
+## v126 · Manchas claras en las patas de los caballos
+- `dibujarPolvoCarroza` se llamaba **después** de `dibujarCoche` → el polvo caía
+  encima del sprite. Ahora va antes, y `destinoSprite` se calcula antes para que
+  el polvo sepa dónde va.
+- Fuera las dos posiciones de las **patas** (`0.105` y `0.205`): quedan las cuatro
+  del carro.
+- Color de día → noche: `argb(alfa/2, 96, 88, 78)`, alfa máximo **70** (antes 136),
+  y el brillo secundario `argb(min(90), 118, 108, 94)`.
+- Con la pared 12 (espejo) la fracción se invierte (`1 - fracción`), así el polvo
+  aparece del lado correcto.
+
+## v126 · Botones de la pantalla de conducción
+Decisión del usuario: *opción 1* + fuera Neumáticos.
+- Fuera **«♪» (play/pausa)**; queda **«⏭» (siguiente canción)**.
+- Fuera **«Neumáticos»** (no servía para nada).
+- Nuevo `botonVisible(int)`: los índices 3 y 9 se conservan en los arrays pero no
+  se dibujan ni se tocan, para no remapear el resto del `switch`.
+- La fila de abajo pasa de **6 a 5 botones** y se centra sola contando los
+  visibles (`SALIR · Split · Apps · Ajustes · ⏭`).
+
 # Lote v125 (versionCode 125) — PENDIENTE DE PROBAR
 
 ## v125 · Pared «Drácula III» en espejo
