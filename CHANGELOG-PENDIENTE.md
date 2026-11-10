@@ -1,3 +1,16 @@
+# Lote v159 (versionCode 159) — PENDIENTE DE PROBAR
+
+## v159 · GPS: al apagar, detiene el mapa MapLibre por completo
+
+Los métodos `pausar()`/`reanudar()` de `MapaNav3D` ya existían (paraban
+la animación de chevrones y llamaban `onPause()`/`onResume()` del MapView)
+pero no ocultaban el contenedor. Ahora:
+
+- Al apagar el GPS: `pausar()` oculta el contenedor del mapa y llama
+  `onPause()` del MapView, deteniendo el renderizado por completo.
+- Al encender el GPS: `reanudar()` muestra el contenedor y llama
+  `onResume()` del MapView.
+
 # Lote v158 (versionCode 158) — PENDIENTE DE PROBAR
 
 ## v158 · GPS: al apagar, detiene el mapa MapLibre por completo

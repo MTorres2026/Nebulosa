@@ -153,31 +153,6 @@ final class MapaNav3D {
         }
     }
 
-    /* Detiene el renderizado del MapView y oculta el contenedor. */
-    void pausar() {
-        if (contenedor != null) {
-            contenedor.setVisibility(View.GONE);
-        }
-        if (mapa != null) {
-            try {
-                mapa.onPause();
-            } catch (Throwable ignorado) {
-            }
-        }
-    }
-
-    /* Vuelve a mostrar el contenedor y reanuda el renderizado del MapView. */
-    void reanudar() {
-        if (contenedor != null) {
-            contenedor.setVisibility(View.VISIBLE);
-        }
-        if (mapa != null) {
-            try {
-                mapa.onResume();
-            } catch (Throwable ignorado) {
-            }
-        }
-    }
 
     /* Crea el mapa. Todo va protegido: si MapLibre no arranca en este equipo,
        se devuelve false y el llamante se queda con el mapa propio. */
@@ -1270,6 +1245,12 @@ final class MapaNav3D {
     void pausar() {
         animandoChevrones = false;
         try {
+            if (contenedor != null) {
+                contenedor.setVisibility(View.GONE);
+            }
+        } catch (Throwable unused) {
+        }
+        try {
             if (mapa != null) {
                 mapa.removeCallbacks(tickChevrones);
             }
@@ -1284,6 +1265,12 @@ final class MapaNav3D {
     }
 
     void reanudar() {
+        try {
+            if (contenedor != null) {
+                contenedor.setVisibility(View.VISIBLE);
+            }
+        } catch (Throwable unused) {
+        }
         try {
             if (mapa != null) {
                 /* v142: faltaba onStart(); sin él el mapa no siempre llega a
