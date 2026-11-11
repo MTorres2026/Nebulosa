@@ -1497,7 +1497,7 @@ public class NavegacionGeneralActivity extends Activity {
             } catch (Throwable ignorado) {
             }
             if (mapa3d != null) {
-                mapa3d.pausar();
+                mapa3d.setApagado(true);
             }
             /* Oculta todo el contenido del mapa (MapaRutaView + MapView de
                MapLibre + botones de zoom) de golpe. */
@@ -1585,6 +1585,7 @@ public class NavegacionGeneralActivity extends Activity {
                 gps.tieneDestino() ? gps.destLat() : Double.NaN,
                 gps.tieneDestino() ? gps.destLon() : Double.NaN);
         if (mapa3d != null) {
+            mapa3d.setApagado(false);
             mapa3d.reanudar();
             mapa3d.actualizar(gps.ruta(), gps.ultima(),
                     gps.tieneDestino() ? gps.destLat() : Double.NaN,

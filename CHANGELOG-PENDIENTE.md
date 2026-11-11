@@ -1,3 +1,17 @@
+# Lote v164 (versionCode 164) — PENDIENTE DE PROBAR
+
+## v164 · GPS: cerradura setApagado() para que el cuadro no reaparezca
+
+El arreglo definitivo: el método `setApagado()` de `MapaNav3D` actúa como
+cerradura. Cuando el GPS se apaga, destruye el MapView, oculta la caja y
+marca `apagado = true`. Mientras tanto, `reanudar()` (que llama `onResume`
+desde `onResume()` de la actividad) no hace nada, así que el mapa no puede
+volver a crearse por accidente. Al encender, `setApagado(false)` desbloquea
+la recreación y el mapa vuelve con la ruta y la posición del coche.
+
+Además, al apagar el GPS ya no se llama a `mapa3d.actualizar()`, así que el
+mapa no intenta pintar nada mientras está apagado.
+
 # Lote v163 (versionCode 163) — PENDIENTE DE PROBAR
 
 ## v163 · GPS: al apagar, oculta el frame interior del mapa

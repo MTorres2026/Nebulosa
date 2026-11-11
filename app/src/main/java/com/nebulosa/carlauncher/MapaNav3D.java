@@ -119,6 +119,7 @@ final class MapaNav3D {
     private int faseChevrones;
     private boolean animandoChevrones;
     private boolean cicloIniciado;
+    private boolean apagado;
     private final Runnable tickChevrones = new Runnable() {
         @Override // java.lang.Runnable
         public void run() {
@@ -152,6 +153,29 @@ final class MapaNav3D {
         if (contenedor != null) {
             contenedor.setVisibility(visibilidad);
         }
+    }
+
+    /* GPS apagado: el mapa se destruye Y la caja entera desaparece (antes
+       quedaba el cuadro vacío). Mientras esté apagado, reanudar() no hace
+       nada, así ningún onResume/refresco vuelve a crear el mapa por su cuenta.
+       Al encender, la caja vuelve y el mapa se recrea. Llamarlo varias veces
+       seguidas con el mismo valor no cuesta nada. */
+    void setApagado(boolean apagado) {
+        if (this.apagado == apagado) {
+            return;
+        }
+        this.apagado = apagado;
+        if (apagado) {
+            pausar();
+            setVisibilidad(View.GONE);
+        } else {
+            setVisibilidad(View.VISIBLE);
+            reanudar();
+        }
+    }
+
+    boolean apagado() {
+        return apagado;
     }
 
 
@@ -1271,9 +1295,15 @@ final class MapaNav3D {
         mapa = null;
         control = null;
         listo = false;
+        /* El MapView nuevo que cree reanudar() necesita su propio onStart(). */
+        cicloIniciado = false;
     }
 
     void reanudar() {
+        /* Con el GPS apagado no se recrea nada. */
+        if (apagado) {
+            return;
+        }
         /* Si el MapView fue destruido al apagar, lo recreamos desde cero. */
         if (mapa == null) {
             try {
