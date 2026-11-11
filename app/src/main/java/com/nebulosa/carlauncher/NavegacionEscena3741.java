@@ -1433,6 +1433,9 @@ public class NavegacionEscena3741 {
         float fDp = dp();
         this.panel.setEmpty();
         this.mapR.setEmpty();
+        /* GPS apagado: la caja del mapa ya no existe. Sin esto, rectMapaVisible
+           conservaba la última posición y el mapa 3D seguía pintado encima. */
+        this.rectMapaVisible.setEmpty();
         this.vozR.setEmpty();
         this.vistaR.setEmpty();
         this.senalR.setEmpty();

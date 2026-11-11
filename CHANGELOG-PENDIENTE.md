@@ -1,3 +1,16 @@
+# Lote v165 (versionCode 165) — PENDIENTE DE PROBAR
+
+## v165 · GPS: vaciar rectMapaVisible al apagar
+
+El archivo que me enviaste tiene una línea clave que faltaba en mi código:
+en `dibujarApagado()`, además de vaciar `mapR`, hay que vaciar
+`rectMapaVisible`. Ese rect es el que usa `PantallaConduccionView` para saber
+dónde pintar el mapa 3D de MapLibre. Si no se vacía, el mapa sigue pintado en
+su última posición aunque el panel esté oculto.
+
+Ahora, al apagar el GPS, `rectMapaVisible.setEmpty()` vacía la caja del mapa
+para que `PantallaConduccionView` no dibuje nada encima.
+
 # Lote v164 (versionCode 164) — PENDIENTE DE PROBAR
 
 ## v164 · GPS: cerradura setApagado() para que el cuadro no reaparezca
