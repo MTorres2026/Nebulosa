@@ -8,6 +8,8 @@ import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.location.Location;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.view.Choreographer;
 import android.view.MotionEvent;
@@ -47,6 +49,15 @@ public class PantallaConduccionView extends View {
     /* v140: mapa 3D de verdad encima del panel (MapLibre). */
     private MiniMapa3D mapa3d;
     private long ultimoMapa3d;
+    /* Handler para destruir el mapa 3D fuera del ciclo de dibujo (evita NPE
+       al destruir el MapView mientras Android está renderizando). */
+    private final Handler mapaDestruirHandler = new Handler(Looper.getMainLooper());
+    private final Runnable destruirMapa3dRunnable = new Runnable() {
+        @Override
+        public void run() {
+            cerrarMapa3d();
+        }
+    };
 
     public interface Acciones {
         void ajustes();
@@ -448,10 +459,16 @@ public class PantallaConduccionView extends View {
                         this.mapa3d.visible(false);
                     } catch (Throwable ignorado) {
                     }
-                    cerrarMapa3d();
+                    /* Destruir fuera del ciclo de dibujo: hacerlo aquí mismo
+                       causa NullPointerException en el árbol de vistas de
+                       Android. Lo diferimos al siguiente frame. */
+                    mapaDestruirHandler.removeCallbacks(destruirMapa3dRunnable);
+                    mapaDestruirHandler.post(destruirMapa3dRunnable);
                 }
                 return;
             }
+            /* GPS encendido: cancelar destrucción pendiente si la hubiera. */
+            mapaDestruirHandler.removeCallbacks(destruirMapa3dRunnable);
             if (this.mapa3d == null) {
                 if (this.navegacion == null || !(getContext() instanceof Activity)) {
                     return;

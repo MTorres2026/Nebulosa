@@ -61,6 +61,10 @@ final class MiniMapa3D {
                 lp.leftMargin = Math.max(0, Math.round(this.sitio.left));
                 lp.topMargin = Math.max(0, Math.round(this.sitio.top));
             }
+            /* Si la caja ya tiene padre (no debería pasar), la sacamos primero. */
+            if (this.caja.getParent() instanceof ViewGroup) {
+                ((ViewGroup) this.caja.getParent()).removeView(this.caja);
+            }
             raiz.addView(this.caja, lp);
             /* v143: primero onCreate (iniciar) y luego onStart/onResume; al revés
                el ciclo llegaba con el MapView todavía a null. */
@@ -70,7 +74,10 @@ final class MiniMapa3D {
 
         } catch (Throwable ignorado) {
             this.etapa = "error-init";
-            this.caja.setVisibility(View.GONE);
+            try {
+                this.caja.setVisibility(View.GONE);
+            } catch (Throwable t2) {
+            }
         }
     }
 
@@ -136,7 +143,7 @@ final class MiniMapa3D {
         }
         this.visible = ver;
         try {
-            this.caja.setVisibility(View.VISIBLE);
+            this.caja.setVisibility(ver ? View.VISIBLE : View.GONE);
             aplicarSitio();
             if (ver) {
                 /* v145: la escena se sube al frente (`bringToFront`) al entrar en

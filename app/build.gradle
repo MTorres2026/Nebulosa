@@ -20,8 +20,8 @@ android {
         applicationId "com.nebulosa.carlauncher"
         minSdk 24
         targetSdk 34
-        versionCode 166
-        versionName "3.7.104-gps-pantalla-oculta-mapa3d"
+        versionCode 167
+        versionName "3.7.105-gps-destruccion-diferida"
     }
 
     compileOptions {

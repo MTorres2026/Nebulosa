@@ -1,3 +1,20 @@
+# Lote v167 (versionCode 167) — PENDIENTE DE PROBAR
+
+## v167 · GPS: destruir el mapa 3D fuera del ciclo de dibujo
+
+El error de arranque (NullPointerException en ViewGroup) ocurría porque
+`cerrarMapa3d()` destruía el MapView **durante** `onDraw()`, el ciclo de
+dibujo de Android. Eso dejaba el árbol de vistas en un estado inconsistente
+y la app no arrancaba.
+
+Ahora la destrucción del mapa 3D se **difería** con un `Handler.post()`:
+se ejecuta en el siguiente frame de UI, fuera del ciclo de dibujo, así que
+no interrumpe el renderizado.
+
+También se arregló un bug en `MiniMapa3D.visible()`: al ocultar el mapa
+(`ver = false`) ahora pone correctamente `View.GONE` en lugar de
+`View.VISIBLE`.
+
 # Lote v166 (versionCode 166) — PENDIENTE DE PROBAR
 
 ## v166 · GPS: ocultar y destruir el mapa 3D al apagar
