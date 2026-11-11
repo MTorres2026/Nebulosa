@@ -439,6 +439,19 @@ public class PantallaConduccionView extends View {
        `mapa3d` es null y todo sigue como antes (mapa dibujado a mano). */
     private void actualizarMapa3d(Canvas canvas) {
         try {
+            /* GPS apagado: el mapa 3D se oculta y se destruye (su caja se va con
+               él). Al encender, `mapa3d` es null y la rama de abajo lo recrea en
+               cuanto la escena vuelva a dar el rectángulo del mapa. */
+            if (this.navegacion != null && this.navegacion.gpsApagado()) {
+                if (this.mapa3d != null) {
+                    try {
+                        this.mapa3d.visible(false);
+                    } catch (Throwable ignorado) {
+                    }
+                    cerrarMapa3d();
+                }
+                return;
+            }
             if (this.mapa3d == null) {
                 if (this.navegacion == null || !(getContext() instanceof Activity)) {
                     return;

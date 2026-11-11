@@ -1,3 +1,18 @@
+# Lote v166 (versionCode 166) — PENDIENTE DE PROBAR
+
+## v166 · GPS: ocultar y destruir el mapa 3D al apagar
+
+El archivo `PantallaConduccionView.java` que me enviaste tiene un bloque
+crítico en `actualizarMapa3d()` que faltaba en mi código:
+
+Cuando el GPS está apagado, el mapa 3D se oculta (`visible(false)`),
+se destruye (`cerrarMapa3d()` → `destruir()` → pone `mapa3d = null`) y
+se hace `return` para no dibujar nada más. Cuando se enciende, `mapa3d`
+es null y se recrea desde cero usando el rectángulo de la escena.
+
+Sin ese bloque, el mapa 3D seguía intentando pintar aunque el panel
+estuviera oculto, por eso el cuadro del GPS seguía apareciendo.
+
 # Lote v165 (versionCode 165) — PENDIENTE DE PROBAR
 
 ## v165 · GPS: vaciar rectMapaVisible al apagar
