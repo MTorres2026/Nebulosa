@@ -187,57 +187,63 @@
         android:layout_weight="1"
         android:layout_marginStart="8dp">
 
-        <com.nebulosa.carlauncher.MapaRutaView
-            android:id="@+id/mapa_nav"
+        <FrameLayout
+            android:id="@+id/contenedor_mapa_interno"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"/>
+            android:layout_height="match_parent">
 
-        <!-- v89: zoom manual sobre el mapa (la cámara de navegación vuelve con
-             «Vamos» o «Centrar»). -->
-        <LinearLayout
-            android:orientation="vertical"
-            android:layout_gravity="end|center_vertical"
-            android:layout_marginEnd="10dp"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content">
+            <com.nebulosa.carlauncher.MapaRutaView
+                android:id="@+id/mapa_nav"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"/>
 
-            <Button
-                android:id="@+id/btn_nav_mas"
-                android:text="+"
-                android:textSize="20sp"
-                android:textStyle="bold"
-                android:background="@drawable/boton_nebulosa"
-                android:minWidth="0dp"
-                android:minHeight="0dp"
-                android:padding="0dp"
-                android:layout_width="48dp"
-                android:layout_height="48dp"/>
+            <!-- v89: zoom manual sobre el mapa (la cámara de navegación vuelve con
+                 «Vamos» o «Centrar»). -->
+            <LinearLayout
+                android:orientation="vertical"
+                android:layout_gravity="end|center_vertical"
+                android:layout_marginEnd="10dp"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content">
 
-            <Button
-                android:id="@+id/btn_nav_3d"
-                android:text="3D"
-                android:textSize="15sp"
-                android:textStyle="bold"
-                android:background="@drawable/boton_nebulosa_primario"
-                android:minWidth="0dp"
-                android:minHeight="0dp"
-                android:padding="0dp"
-                android:layout_marginTop="8dp"
-                android:layout_width="48dp"
-                android:layout_height="48dp"/>
+                <Button
+                    android:id="@+id/btn_nav_mas"
+                    android:text="+"
+                    android:textSize="20sp"
+                    android:textStyle="bold"
+                    android:background="@drawable/boton_nebulosa"
+                    android:minWidth="0dp"
+                    android:minHeight="0dp"
+                    android:padding="0dp"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"/>
 
-            <Button
-                android:id="@+id/btn_nav_menos"
-                android:text="&#8722;"
-                android:textSize="20sp"
-                android:textStyle="bold"
-                android:background="@drawable/boton_nebulosa"
-                android:minWidth="0dp"
-                android:minHeight="0dp"
-                android:padding="0dp"
-                android:layout_marginTop="8dp"
-                android:layout_width="48dp"
-                android:layout_height="48dp"/>
-        </LinearLayout>
+                <Button
+                    android:id="@+id/btn_nav_3d"
+                    android:text="3D"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    android:background="@drawable/boton_nebulosa_primario"
+                    android:minWidth="0dp"
+                    android:minHeight="0dp"
+                    android:padding="0dp"
+                    android:layout_marginTop="8dp"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"/>
+
+                <Button
+                    android:id="@+id/btn_nav_menos"
+                    android:text="&#8722;"
+                    android:textSize="20sp"
+                    android:textStyle="bold"
+                    android:background="@drawable/boton_nebulosa"
+                    android:minWidth="0dp"
+                    android:minHeight="0dp"
+                    android:padding="0dp"
+                    android:layout_marginTop="8dp"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"/>
+            </LinearLayout>
+        </FrameLayout>
     </FrameLayout>
 </LinearLayout>

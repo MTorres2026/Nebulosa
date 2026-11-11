@@ -1,3 +1,15 @@
+# Lote v163 (versionCode 163) — PENDIENTE DE PROBAR
+
+## v163 · GPS: al apagar, oculta el frame interior del mapa
+
+Ninguna aproximación anterior funcionó: el MapView de MapLibre seguía
+dibujando aunque se ocultara el contenedor o se destruyera la vista.
+Ahora el contenido del mapa (MapaRutaView, MapView de MapLibre y botones
+de zoom) vive dentro de un FrameLayout interior (`contenedor_mapa_interno`)
+dentro del contenedor del mapa. Al apagar el GPS, ese frame interior se
+pone en GONE de golpe, así no queda ninguna superficie dibujando. Al
+encender, vuelve a VISIBLE y el mapa se recrea si hace falta.
+
 # Lote v162 (versionCode 162) — PENDIENTE DE PROBAR
 
 ## v162 · GPS: al apagar, destruye el MapView de MapLibre

@@ -1252,44 +1252,28 @@ final class MapaNav3D {
             if (mapa != null) {
                 mapa.removeCallbacks(tickChevrones);
             }
-        } catch (Throwable unused) {
-        }
+        } catch (Throwable unused) {}
         try {
             if (mapa != null) {
                 mapa.onPause();
             }
-        } catch (Throwable unused) {
-        }
+        } catch (Throwable unused) {}
         try {
             if (mapa != null) {
                 mapa.onDestroy();
             }
-        } catch (Throwable unused) {
-        }
+        } catch (Throwable unused) {}
         try {
             if (contenedor != null && mapa != null) {
                 contenedor.removeView(mapa);
             }
-        } catch (Throwable unused) {
-        }
+        } catch (Throwable unused) {}
         mapa = null;
         control = null;
         listo = false;
-        try {
-            if (contenedor != null) {
-                contenedor.setVisibility(View.GONE);
-            }
-        } catch (Throwable unused) {
-        }
     }
 
     void reanudar() {
-        try {
-            if (contenedor != null) {
-                contenedor.setVisibility(View.VISIBLE);
-            }
-        } catch (Throwable unused) {
-        }
         /* Si el MapView fue destruido al apagar, lo recreamos desde cero. */
         if (mapa == null) {
             try {
@@ -1328,8 +1312,7 @@ final class MapaNav3D {
                 }
                 mapa.onResume();
             }
-        } catch (Throwable unused) {
-        }
+        } catch (Throwable unused) {}
     }
 
     void destruir() {

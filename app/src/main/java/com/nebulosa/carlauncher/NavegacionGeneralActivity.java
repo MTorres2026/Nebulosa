@@ -1258,7 +1258,7 @@ public class NavegacionGeneralActivity extends Activity {
         mapa = (MapaRutaView) findViewById(R.id.mapa_nav);
         if (!soloPanel) {
             try {
-                FrameLayout caja = (FrameLayout) findViewById(R.id.contenedor_mapa_nav);
+                FrameLayout caja = (FrameLayout) findViewById(R.id.contenedor_mapa_interno);
                 if (caja != null) {
                     MapaNav3D candidato = new MapaNav3D(this, caja);
                     if (candidato.iniciar(savedInstanceState)) {
@@ -1497,17 +1497,13 @@ public class NavegacionGeneralActivity extends Activity {
             } catch (Throwable ignorado) {
             }
             if (mapa3d != null) {
-                try {
-                    mapa3d.actualizar(null, null, Double.NaN, Double.NaN, false);
-                } catch (Throwable ignorado) {
-                }
                 mapa3d.pausar();
             }
-            /* Asegurarse de que el contenedor del mapa (MapaRutaView + MapView)
-               desaparezca por completo aunque alguna vista sea null. */
-            View contenedorMapa = findViewById(R.id.contenedor_mapa_nav);
-            if (contenedorMapa != null) {
-                contenedorMapa.setVisibility(View.GONE);
+            /* Oculta todo el contenido del mapa (MapaRutaView + MapView de
+               MapLibre + botones de zoom) de golpe. */
+            View contenedorInterno = findViewById(R.id.contenedor_mapa_interno);
+            if (contenedorInterno != null) {
+                contenedorInterno.setVisibility(View.GONE);
             }
             return;
         }
@@ -1580,9 +1576,9 @@ public class NavegacionGeneralActivity extends Activity {
         } else if (gps.tieneDestino()) {
             txtEstado.setText(gps.senalBuena() ? "GPS OK" : "GPS débil");
         }
-        View contenedorMapa = findViewById(R.id.contenedor_mapa_nav);
-        if (contenedorMapa != null) {
-            contenedorMapa.setVisibility(View.VISIBLE);
+        View contenedorInterno = findViewById(R.id.contenedor_mapa_interno);
+        if (contenedorInterno != null) {
+            contenedorInterno.setVisibility(View.VISIBLE);
         }
         mapa.setVisibility(View.VISIBLE);
         mapa.setRutaNavegacion(gps.ruta(), gps.ultima(),
