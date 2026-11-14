@@ -1,3 +1,16 @@
+# Lote v168 (versionCode 168) — PENDIENTE DE PROBAR
+
+## v168 · Mapas simplificados para el coche
+
+- El menú Mapas ya no ofrece «Mapa 3D de Nebulosa + instrucciones» (el mapa
+  integrado que no te gustaba). Ahora la opción 1 abre directamente tu app
+  de GPS del coche (Magic Earth, Google Maps, Waze…), la que elijas en
+  «Elegir la app de GPS del coche».
+- Quitada la segunda opción «GPS del coche a pantalla completa».
+- En la pantalla de navegación (si se abre desde otro sitio), el panel
+  izquierdo con destino, ancho, lado, cancelar, trabajo y casa queda
+  oculto: el mapa ocupa toda la pantalla.
+
 # Lote v167 (versionCode 167) — PENDIENTE DE PROBAR
 
 ## v167 · GPS: destruir el mapa 3D fuera del ciclo de dibujo
