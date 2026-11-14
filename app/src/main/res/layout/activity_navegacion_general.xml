@@ -9,13 +9,176 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <!-- Panel izquierdo ocultado: el mapa ocupa toda la pantalla -->
     <LinearLayout
         android:id="@+id/panel_nav_contenedor"
         android:orientation="vertical"
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:visibility="gone">
+
+        <ScrollView
+            android:id="@+id/panel_nav"
+            android:background="@drawable/card"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:fillViewport="true">
+            <LinearLayout
+                android:orientation="vertical"
+                android:padding="12dp"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <TextView
+                    android:id="@+id/nav_destino"
+                    android:text="Sin destino"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    android:textColor="@color/texto"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"/>
+
+                <FrameLayout
+                    android:id="@+id/hueco_maniobra"
+                    android:layout_width="match_parent"
+                    android:layout_height="140dp"
+                    android:layout_marginTop="8dp"/>
+
+                <TextView
+                    android:id="@+id/nav_dist"
+                    android:text="—"
+                    android:textSize="28sp"
+                    android:textStyle="bold"
+                    android:textColor="@color/acento"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"/>
+
+                <TextView
+                    android:id="@+id/nav_instruccion"
+                    android:text="¿A dónde vamos?"
+                    android:textSize="17sp"
+                    android:textStyle="bold"
+                    android:textColor="@color/texto"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"/>
+
+                <TextView
+                    android:id="@+id/nav_siguiente"
+                    android:text=""
+                    android:textSize="13sp"
+                    android:textColor="@color/texto_secundario"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"/>
+
+                <TextView
+                    android:id="@+id/nav_resumen"
+                    android:text=""
+                    android:textSize="13sp"
+                    android:textColor="@color/acento"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"/>
+
+                <TextView
+                    android:id="@+id/nav_estado"
+                    android:text=""
+                    android:textSize="12sp"
+                    android:textColor="@color/texto_secundario"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"/>
+            </LinearLayout>
+        </ScrollView>
+
+        <LinearLayout
+            android:orientation="vertical"
+            android:background="@drawable/card"
+            android:padding="8dp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp">
+
+            <Button
+                android:id="@+id/btn_nav_vamos"
+                android:text="Vamos"
+                android:textSize="18sp"
+                android:textStyle="bold"
+                android:background="@drawable/boton_nebulosa_primario"
+                android:minHeight="54dp"
+                android:maxLines="1"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"/>
+
+            <LinearLayout
+                android:orientation="horizontal"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp">
+                <Button
+                    android:id="@+id/btn_nav_destino"
+                    android:text="Destino"
+                    android:textSize="13sp"
+                    android:minHeight="44dp"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"/>
+                <Button
+                    android:id="@+id/btn_nav_centrar"
+                    android:text="Centrar"
+                    android:textSize="13sp"
+                    android:minHeight="44dp"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="6dp"/>
+                <Button
+                    android:id="@+id/btn_nav_salir"
+                    android:text="Salir"
+                    android:textSize="13sp"
+                    android:minHeight="44dp"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="6dp"/>
+            </LinearLayout>
+
+            <LinearLayout
+                android:orientation="horizontal"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp">
+                <Button
+                    android:id="@+id/btn_nav_completo"
+                    android:text="Abrir GPS completo"
+                    android:textSize="13sp"
+                    android:minHeight="44dp"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"/>
+                <Button
+                    android:id="@+id/btn_nav_gps"
+                    android:text="Encender GPS"
+                    android:textSize="13sp"
+                    android:minHeight="44dp"
+                    android:visibility="gone"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="6dp"/>
+                <Button
+                    android:id="@+id/btn_nav_voz"
+                    android:text="Voz sí"
+                    android:textSize="13sp"
+                    android:minHeight="44dp"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="6dp"/>
+            </LinearLayout>
+        </LinearLayout>
     </LinearLayout>
 
     <FrameLayout
