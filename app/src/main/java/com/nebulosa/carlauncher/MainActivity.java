@@ -3163,11 +3163,11 @@ public class MainActivity extends Activity {
        del coche: la deja entera y solo ocupa una columna a la izquierda. */
     private void abrirGpsConPanel() {
         try {
-            Intent intent = new Intent(this, (Class<?>) NavegacionGeneralActivity.class);
-            intent.putExtra("flotante", true);
-            startActivity(intent);
+            /* Sin cortinilla izquierda: abre el GPS externo (Magic Earth,
+               Google Maps, Waze…) a pantalla completa y ya está. */
+            abrirMapas();
         } catch (Throwable t) {
-            Toast.makeText(this, "No se pudo abrir el panel de navegación", 1).show();
+            Toast.makeText(this, "No se pudo abrir el GPS del coche", 1).show();
         }
     }
 

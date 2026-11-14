@@ -477,7 +477,9 @@ public class CarreteraAnimadaView extends View {
         float width2 = bitmapSpriteActual != null ? ((float) bitmapSpriteActual.getWidth()) / ((float) bitmapSpriteActual.getHeight()) : 1.16f;
         if (this.integradaDracula && this.modoTrasero) {
             float f4t = width;
-            f3 = xSegunPantalla(0.50f, f4t);
+            /* v171: Drácula II (vista trasera, «carrito de culo»): la carroza
+               va más a la izquierda para quedar centrada sobre el camino. */
+            f3 = xSegunPantalla(0.38f, f4t);
             fMin2 = Math.min(0.62f * f4t, height * 0.66f * width2);
             f2 = 0.94f;
         } else if (this.integradaDracula && this.fondo == 12) {
