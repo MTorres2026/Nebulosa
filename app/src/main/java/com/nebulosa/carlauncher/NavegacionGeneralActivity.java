@@ -1241,6 +1241,16 @@ public class NavegacionGeneralActivity extends Activity {
                convierte en el panel flotante sobre el GPS real. */
             flotante = true;
         }
+        if (!soloPanel && !flotante) {
+            /* Sin cortina izquierda: abre el GPS externo directamente y
+               termina. Nunca se muestra el panel de destino/ancho/lado. */
+            Intent gps = SplitGps.intentGps(this);
+            if (gps != null) {
+                startActivity(gps);
+            }
+            finish();
+            return;
+        }
         if (soloPanel) {
             /* Sin mapa propio: el mapa es la app de GPS real, en la otra mitad.
                El panel se estira a todo el ancho de su ventana. */
@@ -1774,7 +1784,7 @@ public class NavegacionGeneralActivity extends Activity {
         String[] opciones = new String[]{
                 "Abrir " + nombre + " a pantalla completa",
                 "Intentar el panel flotante otra vez",
-                "Volver al mapa 3D de Nebulosa"
+                "Abrir GPS externo"
         };
         new AlertDialog.Builder(this)
                 .setTitle("No se puede abrir el panel")
@@ -1802,12 +1812,9 @@ public class NavegacionGeneralActivity extends Activity {
                 .show();
     }
 
-    /* Vuelve a la vista dividida de Nebulosa con su mapa propio. */
+    /* Abre el GPS externo (Magic Earth, Maps, Waze…), nunca el mapa propio. */
     private void abrirMapaPropio() {
-        try {
-            startActivity(new Intent(this, NavegacionGeneralActivity.class));
-        } catch (Throwable unused) {
-        }
+        abrirMapasExterno();
         finish();
     }
 
