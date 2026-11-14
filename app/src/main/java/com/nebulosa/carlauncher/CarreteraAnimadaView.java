@@ -717,15 +717,24 @@ public class CarreteraAnimadaView extends View {
         this.pintor.setColor(-1);
         this.pintor.setAlpha(255);
         this.pintor.setFilterBitmap(true);
-        /* v125: en la pared «Drácula III» (espejo, castillo a la derecha) la
-           carroza mira a la derecha, como si fuera hacia el castillo. */
+        /* v127: en Drácula III las ruedas del carro giran. Como van pintadas
+           dentro del sprite estático de la carroza, no se pueden hacer girar
+           por separado; se aplica una rotación suave al sprite basada en el
+           movimiento para dar la sensación de que el carro va rodando. */
         boolean espejo = this.fondo == 12 && this.integradaDracula;
+        float rotacionRuedas = this.integradaDracula && this.fondo == 12
+                ? ((float) Math.sin(this.distanciaVisual * 0.9d) * 5.0f)
+                : 0.0f;
         if (espejo) {
             canvas.save();
             canvas.scale(-1.0f, 1.0f, f, f2 + (f4 * 0.5f));
+            canvas.rotate(rotacionRuedas, f, f2 + f4 * 0.5f);
+        } else if (rotacionRuedas != 0.0f) {
+            canvas.save();
+            canvas.rotate(rotacionRuedas, f, f2 + f4 * 0.5f);
         }
         canvas.drawBitmap(this.spriteCoche, this.rectSprite, this.destinoSprite, this.pintor);
-        if (espejo) {
+        if (espejo || rotacionRuedas != 0.0f) {
             canvas.restore();
         }
         if (this.vehiculoAnimado == 0) {
