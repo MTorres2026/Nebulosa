@@ -788,7 +788,10 @@ public class NavegacionEscena3741 {
         if (this.modoManiobraGrande) {
             fMin = Math.min(f * 0.58f, Math.max(320.0f * fDp, f * 0.45f));
         } else if (i != 1) {
-            fMin = Math.min(240.0f * fDp, Math.max(fDp * 180.0f, 0.26f * f));
+            /* v172: el cuadro del GPS 3D a la derecha era demasiado pequeño.
+               Ahora ocupa al menos un 50 % más: ancho hasta 360 dp (antes 240)
+               y alto hasta 375 dp (antes 250). */
+            fMin = Math.min(360.0f * fDp, Math.max(fDp * 240.0f, 0.39f * f));
         } else {
             fMin = Math.min(fDp * 180.0f, Math.max(140.0f * fDp, 0.2f * f));
         }
@@ -798,9 +801,10 @@ public class NavegacionEscena3741 {
         if (z) {
             fMin2 = fDp * 66.0f;
         } else if (this.mapaModo == 1) {
-            fMin2 = Math.min(180.0f * fDp, Math.max(130.0f * fDp, (f2 - f5) - (70.0f * fDp)));
+            /* v172: modo «Pequeño» también un poco más grande. */
+            fMin2 = Math.min(240.0f * fDp, Math.max(170.0f * fDp, (f2 - f5) - (70.0f * fDp)));
         } else {
-            fMin2 = Math.min(250.0f * fDp, Math.max(170.0f * fDp, (f2 - f5) - (70.0f * fDp)));
+            fMin2 = Math.min(375.0f * fDp, Math.max(220.0f * fDp, (f2 - f5) - (70.0f * fDp)));
         }
         this.mapR.set(f4, f5, fMin + f4, fMin2 + f5);
         float f6 = fDp * 28.0f;
