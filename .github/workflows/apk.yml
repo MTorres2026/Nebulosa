@@ -14,8 +14,8 @@ permissions:
   contents: write
 
 env:
-  APK_NAME: Nebulosa-v172-mapa-mas-grande.apk
-  RELEASE_TAG: v172
+  APK_NAME: Nebulosa-v173-ruta-amarilla.apk
+  RELEASE_TAG: v173
 
 jobs:
   apk:
@@ -126,7 +126,7 @@ jobs:
         run: |
           NOTAS="Arreglos de la pantalla de Musica: la tarjeta del reproductor se salia por abajo (no se veian barra, tiempos ni botones) y el boton + Elegir no aparecia cuando no habia ninguna sesion de musica. Ademas la barra de progreso del sistema se cambiaba de tamaño y salia como una barra vertical suelta; ahora se dibuja a mano."
           NOTAS="$NOTAS
-          versionCode 172 · versionName 3.7.90-musica-arreglos · minSdk 24 · target 34. Firma estable: se instala encima de la v150 sin desinstalar."
+          versionCode 173 · versionName 3.7.90-musica-arreglos · minSdk 24 · target 34. Firma estable: se instala encima de la v150 sin desinstalar."
           gh release view "$RELEASE_TAG" >/dev/null 2>&1 || gh release create "$RELEASE_TAG" \
             --target "$GITHUB_SHA" \
             --title "Nebulosa $RELEASE_TAG · 3.7.90-musica-arreglos" \
@@ -141,6 +141,6 @@ jobs:
           git config user.email "ci@nebulosa.local"
           cp "out/${{ env.APK_NAME }}" "./$APK_NAME"
           git add -f "$APK_NAME"
-          git commit -qm "APK v172 (artefacto de compilacion)"
+          git commit -qm "APK v173 (artefacto de compilacion)"
           git tag -f "apk-$RELEASE_TAG"
           git push -f origin "refs/tags/apk-$RELEASE_TAG"

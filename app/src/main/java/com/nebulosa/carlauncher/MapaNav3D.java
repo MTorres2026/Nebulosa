@@ -422,8 +422,8 @@ final class MapaNav3D {
         try {
             if (style.getLayer("nebulosa-ruta-linea") == null) {
                 style.addLayer(new LineLayer("nebulosa-ruta-linea", FUENTE_RUTA).withProperties(
-                        PropertyFactory.lineColor("#38B6FF"),
-                        PropertyFactory.lineWidth(10.0f),
+                        PropertyFactory.lineColor("#E8E844"),
+                        PropertyFactory.lineWidth(14.0f),
                         PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                         PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)));
             }
