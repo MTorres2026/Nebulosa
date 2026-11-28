@@ -585,7 +585,6 @@ public class MainActivity extends Activity {
         setContentView(R.layout.activity_main);
         engancharTicker();
         this.fondo = (FondoNebulosaView) findViewById(R.id.fondo);
-        migrarFondoMarino();
         ObdManager.get().iniciarContexto(this);
         this.gaugeVel = (GaugeView) findViewById(R.id.gauge_vel);
         this.widgetsGrid = (GridLayout) findViewById(R.id.widgets_grid);
@@ -1008,15 +1007,6 @@ public class MainActivity extends Activity {
         } catch (Exception unused) {
         }
         return super.dispatchTouchEvent(motionEvent);
-    }
-
-    /* v184: Drácula ha dejado de tener sentido en la pantalla nueva: quien lo
-       tuviera elegido pasa al azul marino con el logotipo de BYD, una sola vez. */
-    private void migrarFondoMarino() {
-        int fondoActual = Tema.fondo(this);
-        if (Tema.esDracula(fondoActual)) {
-            Tema.prefs(this).edit().putInt(Tema.K_FONDO, Tema.FONDO_MARINO).apply();
-        }
     }
 
     @Override // android.app.Activity
