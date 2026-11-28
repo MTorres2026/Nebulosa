@@ -648,7 +648,7 @@ public class MainActivity extends Activity {
             });
         }
         this.panelVelocidadDigital = findViewById(R.id.panel_velocidad_digital);
-        this.panelVelocidadDigitalTxt = (TextView) findViewById(R.id.velocidad_digital);
+        this.velocidadDigitalTxt = (TextView) findViewById(R.id.velocidad_digital);
         this.velocidadUnidadTxt = (TextView) findViewById(R.id.velocidad_unidad);
         View viewPanelVelocidadDigital = this.panelVelocidadDigital;
         if (viewPanelVelocidadDigital != null) {
@@ -1190,7 +1190,7 @@ public class MainActivity extends Activity {
         if (viewPanelVelocidadDigitalTema != null) {
             viewPanelVelocidadDigitalTema.setBackgroundResource(i);
         }
-        TextView textViewVelocidadDigitalTema = this.panelVelocidadDigitalTxt;
+        TextView textViewVelocidadDigitalTema = this.velocidadDigitalTxt;
         if (textViewVelocidadDigitalTema != null) {
             textViewVelocidadDigitalTema.setTextColor(iColorAcento);
         }
@@ -2409,7 +2409,7 @@ public class MainActivity extends Activity {
         }
         float velocidadConvertida = Tema.convertirVelocidad(this, this.velocidadActualKmh);
         this.gaugeVel.setValor(velocidadConvertida);
-        TextView textViewVelocidadDigital = this.panelVelocidadDigitalTxt;
+        TextView textViewVelocidadDigital = this.velocidadDigitalTxt;
         if (textViewVelocidadDigital != null) {
             textViewVelocidadDigital.setText(String.valueOf(Math.round(velocidadConvertida)));
         }
