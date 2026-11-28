@@ -139,10 +139,10 @@ public final class Tema {
         return i == 5;
     }
 
-    /* v175: la pantalla de inicio nueva es oscura y técnica; ese es el fondo de
-       fábrica desde ahora. */
+    /* v190: el fondo de fábrica es el azul marino con el logotipo de BYD, que es
+       el que va con la escena del coche. Tech nocturno queda como alternativa. */
     public static int fondoPorDefecto() {
-        return FONDO_TECH;
+        return FONDO_MARINO;
     }
 
     /* Drácula II (fondo 11): mismo carruaje integrado pero vista trasera

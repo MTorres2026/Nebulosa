@@ -20,8 +20,8 @@ android {
         applicationId "com.nebulosa.carlauncher"
         minSdk 24
         targetSdk 34
-        versionCode 189
-        versionName "3.7.127-gps40"
+        versionCode 190
+        versionName "3.7.128-gps41"
     }
 
     compileOptions {
