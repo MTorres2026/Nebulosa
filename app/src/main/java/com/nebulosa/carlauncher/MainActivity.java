@@ -605,7 +605,13 @@ public class MainActivity extends Activity {
             this.cuadroCluster.setOyente(new CuadroClusterView.Oyente() {
                 @Override
                 public void alTocar() {
-                    abrirNavegacionDesdeCluster();
+                    /* Sin destino, el cuadro abre Mapas; con destino, la navegación. */
+                    if (navegacionEscena3741 != null && navegacionEscena3741.gps() != null
+                            && navegacionEscena3741.gps().tieneDestino()) {
+                        abrirNavegacionDesdeCluster();
+                    } else {
+                        abrirMapas();
+                    }
                 }
 
                 @Override
@@ -3462,11 +3468,15 @@ public class MainActivity extends Activity {
         }
         cluster.setBateria(pct, autonomia);
         cluster.setLimite(this.limiteViaKmh);
+        /* Marcha y modo como en el cuadro del coche: en marcha, HIGH; parado, ECO. */
+        cluster.setMarcha("D", this.velocidadActualKmh > 0.7f ? "HIGH" : "ECO");
 
         NavegacionEscena3741 nav = this.navegacionEscena3741;
         boolean visible = nav != null && nav.gps() != null && nav.gps().tieneDestino() && !this.gpsMinimizadoDescartado;
         if (!visible) {
             cluster.setGps(false, null, null, null, null, null, null, null, Float.NaN, 0, false);
+            cluster.setMenu("Mapas", "Música", "Viajes",
+                    java.util.Arrays.asList("\u25C8", "\u266B", "\u25A4"));
             return;
         }
         GpsConduccion3718 gps = nav.gps();

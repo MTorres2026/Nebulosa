@@ -53,6 +53,7 @@ public class CuadroClusterView extends View {
     private float balanceo;
     private float velocidadBalanceo;
     private float freno;
+    private float tiempo;
     private float velocidadAnterior;
     private final java.util.Random azar = new java.util.Random();
 
@@ -61,10 +62,18 @@ public class CuadroClusterView extends View {
     private int acento = AZUL;
     private int limiteKmh = -1;
     private float bateriaPct = Float.NaN;
+    private String marcha = "D";
+    private String modo = "ECO";
     private String autonomia = "";
 
     /* Ficha del GPS. */
     private boolean gps;
+    /* v178: menú de la derecha (sin GPS, el hueco se aprovecha en accesos). */
+    private String menuA = "";
+    private String menuB = "";
+    private String menuC = "";
+    private java.util.List<String> iconosMenu = new java.util.ArrayList<>();
+    private final RectF cajaMenu = new RectF();
     private String flecha = "\u2191";
     private String distanciaTxt = "";
     private String via = "";
@@ -167,6 +176,11 @@ public class CuadroClusterView extends View {
         this.limiteKmh = limiteKmh;
     }
 
+    public void setMarcha(String marcha, String modo) {
+        this.marcha = limpio(marcha).length() > 0 ? limpio(marcha) : "D";
+        this.modo = limpio(modo).length() > 0 ? limpio(modo) : "ECO";
+    }
+
     public void setBateria(float pct, String autonomia) {
         this.bateriaPct = pct;
         this.autonomia = autonomia == null ? "" : autonomia;
@@ -190,6 +204,14 @@ public class CuadroClusterView extends View {
 
     private static String limpio(String s) {
         return s == null ? "" : s.trim();
+    }
+
+    /** Tres accesos directos que se pintan a la derecha cuando no hay GPS. */
+    public void setMenu(String a, String b, String c, java.util.List<String> iconos) {
+        this.menuA = limpio(a);
+        this.menuB = limpio(b);
+        this.menuC = limpio(c);
+        this.iconosMenu = iconos == null ? new java.util.ArrayList<String>() : iconos;
     }
 
     public void setCurva(float objetivo) {
@@ -298,6 +320,8 @@ public class CuadroClusterView extends View {
         dibujarVelocidad(canvas, w, h);
         if (gps) {
             dibujarGps(canvas, w, h);
+        } else {
+            dibujarMenu(canvas, w, h);
         }
     }
 
@@ -380,9 +404,10 @@ public class CuadroClusterView extends View {
         this.freno += (frenoObjetivo - this.freno) * Math.min(1.0f, dt * 9.0f);
 
         /* Muelle vertical: la calzada empuja el coche y el muelle lo devuelve. */
-        float rigidez = 70.0f;
-        float amortiguacion = 9.0f;
-        float empuje = (float) (azar.nextGaussian() * 0.55f * intensidad);
+        float rigidez = 55.0f;
+        float amortiguacion = 7.0f;
+        float bache = (float) (Math.sin(tiempo * 9.0d) * 0.30d) * (0.15f + intensidad);
+        float empuje = (float) (azar.nextGaussian() * 1.10f * (0.25f + intensidad)) + bache;
         this.velocidadBote += ((-rigidez * this.bote) - (amortiguacion * this.velocidadBote) + empuje) * dt;
         this.bote += this.velocidadBote * dt;
         if (this.bote > 1.0f) {
@@ -393,11 +418,15 @@ public class CuadroClusterView extends View {
             this.velocidadBote = 0.0f;
         }
 
-        /* Balanceo lateral más lento, como el de la carrocería en curva. */
-        float rigidezB = 40.0f;
-        float amortiguacionB = 7.0f;
-        float empujeB = (float) (azar.nextGaussian() * 0.32f * intensidad);
-        this.velocidadBalanceo += ((-rigidezB * this.balanceo) - (amortiguacionB * this.velocidadBalanceo) + empujeB) * dt;
+        /* Balanceo lateral: la carrocería nunca va recta del todo. Dos ondas
+           lentas desfasadas (siempre presentes) más los baches del asfalto. */
+        tiempo += dt;
+        float onda = (float) (Math.sin(tiempo * 1.35d) * 0.55d) + (float) (Math.sin(tiempo * 0.47d + 1.7d) * 0.35d);
+        float rigidezB = 30.0f;
+        float amortiguacionB = 5.0f;
+        float empujeB = (float) (azar.nextGaussian() * 0.9f * (0.2f + intensidad));
+        this.velocidadBalanceo += (((rigidezB * onda) - (rigidezB * this.balanceo))
+                - (amortiguacionB * this.velocidadBalanceo) + empujeB) * dt;
         this.balanceo += this.velocidadBalanceo * dt;
         if (this.balanceo > 1.0f) {
             this.balanceo = 1.0f;
@@ -413,14 +442,14 @@ public class CuadroClusterView extends View {
         float alto = h * 0.40f;
         float ancho = alto * coche.getWidth() / coche.getHeight();
         /* La suspensión solo mueve unos píxeles: lo justo para notarse. */
-        float desplazamiento = this.bote * h * 0.008f;
+        float desplazamiento = this.bote * h * 0.022f;
         float base = h * 0.885f + desplazamiento;
-        float centro = (w * 0.5f) + (this.balanceo * w * 0.006f);
+        float centro = (w * 0.5f) + (this.balanceo * w * 0.022f);
         float izq = centro - (ancho * 0.5f);
         float arr = base - alto;
 
         /* Sombra de contacto: se estira cuando el coche sube (luz bajo el coche). */
-        float separacion = Math.max(0.0f, -desplazamiento) / (h * 0.008f);
+        float separacion = Math.max(0.0f, -desplazamiento) / (h * 0.022f);
         p.setStyle(Paint.Style.FILL);
         p.setShader(new LinearGradient(0, arr, 0, base, 0x00000000, 0xB3000000, Shader.TileMode.CLAMP));
         caja.set(izq + (ancho * 0.10f),
@@ -443,7 +472,7 @@ public class CuadroClusterView extends View {
 
         /* Rotación mínima del balanceo sobre el punto de apoyo. */
         canvas.save();
-        canvas.rotate(this.balanceo * 0.55f, centro, base);
+        canvas.rotate(this.balanceo * 2.2f, centro, base);
         caja.set(izq, arr, izq + ancho, base);
         canvas.drawBitmap(coche, null, caja, p);
         canvas.restore();
@@ -471,6 +500,38 @@ public class CuadroClusterView extends View {
         t.setTextSize(h * 0.085f);
         t.setColor(SUAVE);
         canvas.drawText(unidad, x + anchoNum + (w * 0.012f), y, t);
+
+        /* v178: junto al velocímetro, la marcha y el modo (D · ECO/HIGH). */
+        float cxChip = x + anchoNum + (w * 0.05f);
+        float altoChip = h * 0.15f;
+        float yChip = y - altoChip + (h * 0.012f);
+        float anchoMarcha = (altoChip * 0.78f);
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(0xCC0E1620);
+        caja.set(cxChip, yChip, cxChip + anchoMarcha, yChip + altoChip);
+        canvas.drawRoundRect(caja, altoChip * 0.22f, altoChip * 0.22f, p);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(Math.max(1.0f, h * 0.004f));
+        p.setColor(0x55FFFFFF);
+        canvas.drawRoundRect(caja, altoChip * 0.22f, altoChip * 0.22f, p);
+        t.setTextAlign(Paint.Align.CENTER);
+        t.setTextSize(altoChip * 0.62f);
+        t.setColor(BLANCO);
+        canvas.drawText(marcha, caja.centerX(), caja.centerY() + (altoChip * 0.22f), t);
+
+        float xModo = caja.right + (w * 0.012f);
+        t.setTextSize(altoChip * 0.44f);
+        float anchoModo = t.measureText(modo) + (altoChip * 0.44f);
+        caja.set(xModo, yChip, xModo + anchoModo, yChip + altoChip);
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(0xCC0E1620);
+        canvas.drawRoundRect(caja, altoChip * 0.22f, altoChip * 0.22f, p);
+        p.setStyle(Paint.Style.STROKE);
+        p.setColor("ECO".equalsIgnoreCase(modo) ? 0x885CE07A : 0x885AB4F0);
+        canvas.drawRoundRect(caja, altoChip * 0.22f, altoChip * 0.22f, p);
+        t.setColor("ECO".equalsIgnoreCase(modo) ? VERDE : AZUL);
+        canvas.drawText(modo, caja.centerX(), caja.centerY() + (altoChip * 0.16f), t);
+        t.setTextAlign(Paint.Align.LEFT);
 
         /* Batería y autonomía, en una línea fina debajo. */
         t.setTextSize(h * 0.075f);
@@ -501,6 +562,65 @@ public class CuadroClusterView extends View {
     }
 
     /* ---------------------------------------------------------- ficha del GPS */
+
+    /* v178: sin destino, a la derecha del cuadro van tres accesos directos
+       (icono + nombre) para que el hueco no quede vacío. */
+    private void dibujarMenu(Canvas canvas, float w, float h) {
+        String[] nombres = {menuA, menuB, menuC};
+        boolean hay = false;
+        for (String n : nombres) {
+            if (n.length() > 0) {
+                hay = true;
+                break;
+            }
+        }
+        if (!hay) {
+            return;
+        }
+        float ancho = w * 0.34f;
+        float izq = w - ancho - (w * 0.035f);
+        float arriba = h * 0.10f;
+        float alto = h * 0.80f;
+        cajaMenu.set(izq, arriba, izq + ancho, arriba + alto);
+
+        p.setStyle(Paint.Style.FILL);
+        p.setShader(new LinearGradient(izq, arriba, izq, arriba + alto, 0x99121A24, 0xCC0B1017, Shader.TileMode.CLAMP));
+        canvas.drawRoundRect(cajaMenu, h * 0.05f, h * 0.05f, p);
+        p.setShader(null);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(Math.max(1.0f, h * 0.004f));
+        p.setColor(0x334FC3F7);
+        canvas.drawRoundRect(cajaMenu, h * 0.05f, h * 0.05f, p);
+
+        float altoCelda = alto / 3.0f;
+        for (int i = 0; i < 3; i++) {
+            if (nombres[i].length() == 0) {
+                continue;
+            }
+            float cy = arriba + (altoCelda * i) + (altoCelda * 0.5f);
+            if (i > 0) {
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(Math.max(1.0f, h * 0.003f));
+                p.setColor(0x1FFFFFFF);
+                canvas.drawLine(izq + (ancho * 0.12f), arriba + (altoCelda * i),
+                        izq + ancho - (ancho * 0.12f), arriba + (altoCelda * i), p);
+            }
+            String icono = i < iconosMenu.size() ? iconosMenu.get(i) : "";
+            float x = izq + (ancho * 0.12f);
+            if (icono.length() > 0) {
+                t.setTextAlign(Paint.Align.CENTER);
+                t.setTextSize(altoCelda * 0.30f);
+                t.setColor(acento);
+                canvas.drawText(icono, x + (altoCelda * 0.10f), cy + (altoCelda * 0.10f), t);
+                x += altoCelda * 0.30f;
+            }
+            t.setTextAlign(Paint.Align.LEFT);
+            t.setTextSize(altoCelda * 0.17f);
+            t.setColor(BLANCO);
+            canvas.drawText(recortar(nombres[i], (cajaMenu.right - x) - (ancho * 0.10f)), x, cy + (altoCelda * 0.06f), t);
+        }
+        p.setAlpha(255);
+    }
 
     private void dibujarGps(Canvas canvas, float w, float h) {
         float ancho = w * 0.56f;
