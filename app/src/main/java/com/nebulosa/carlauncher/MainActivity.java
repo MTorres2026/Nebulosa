@@ -37,8 +37,10 @@ import android.view.ViewGroup;
 import android.view.ViewParent;
 import android.view.ViewTreeObserver;
 import android.view.WindowManager;
+import android.text.InputType;
 import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.EditText;
 import android.widget.GridLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
@@ -611,7 +613,14 @@ public class MainActivity extends Activity {
             this.widgetEnergiaCaja.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
+                    dialogoEnergia();
+                }
+            });
+            this.widgetEnergiaCaja.setOnLongClickListener(new View.OnLongClickListener() {
+                @Override
+                public boolean onLongClick(View v) {
                     startActivity(new Intent(MainActivity.this, (Class<?>) RepostajesActivity.class));
+                    return true;
                 }
             });
         }
@@ -2518,6 +2527,99 @@ public class MainActivity extends Activity {
         }
     }
 
+    /**
+     * v187: la tarjeta de energía da datos reales, pero necesita una referencia.
+     * Con OBD (PID 015B) el SOC es del coche; sin OBD, Nebulosa estima descontando
+     * los km recorridos con la capacidad y el consumo configurados. Este diálogo
+     * sirve para decirle el porcentaje real que marca el coche (ancla) y para
+     * meter a mano el consumo medio si no hay OBD.
+     */
+    private void dialogoEnergia() {
+        LinearLayout cajaDialogo = new LinearLayout(this);
+        cajaDialogo.setOrientation(LinearLayout.VERTICAL);
+        int pad = dp(18);
+        cajaDialogo.setPadding(pad, pad, pad, pad);
+
+        ObdManager obd = ObdManager.get();
+        boolean hayObd = obd.conectado && !obd.demo && !Float.isNaN(obd.bateriaEvPct);
+        EstadoBateriaEv bat = EstadoBateriaEv.obtener(this,
+                Tema.prefs(this).getFloat(Tema.K_DIST_TOTAL, 0.0f) + (this.distanciaM - this.distanciaGuardadaM));
+        TextView estado = new TextView(this);
+        estado.setText(hayObd
+                ? "OBD conectado: el porcentaje se lee del coche (PID 015B). La autonomía se calcula con la capacidad y el consumo configurados."
+                : (Float.isNaN(bat.pct)
+                    ? "Sin OBD y sin referencia: escribe el porcentaje que marca el coche y Nebulosa descontará lo que conduzcas."
+                    : "Estimado a partir de tu última referencia (" + Math.round(bat.pct) + " % ahora). Escribe el porcentaje real del coche para recalibrar."));
+        estado.setTextColor(0xFF9FB0C4);
+        estado.setTextSize(13.0f);
+        cajaDialogo.addView(estado);
+
+        TextView etSocTxt = new TextView(this);
+        etSocTxt.setText("Porcentaje que marca el coche");
+        etSocTxt.setTextSize(13.0f);
+        cajaDialogo.addView(etSocTxt);
+        final EditText etSoc = new EditText(this);
+        etSoc.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        etSoc.setHint("p. ej. 68");
+        cajaDialogo.addView(etSoc);
+
+        TextView etConsumoTxt = new TextView(this);
+        etConsumoTxt.setText("Consumo medio (kWh/100 km)");
+        etConsumoTxt.setTextSize(13.0f);
+        cajaDialogo.addView(etConsumoTxt);
+        final EditText etConsumo = new EditText(this);
+        etConsumo.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        etConsumo.setText(String.format(this.es, "%.1f", Tema.consumoEvWhKm(this) / 100.0f));
+        cajaDialogo.addView(etConsumo);
+
+        TextView capTxt = new TextView(this);
+        capTxt.setText("Batería útil: " + String.format(this.es, "%.1f kWh", Tema.capacidadEvKwh(this))
+                + "  ·  cámbiala en el planificador de rutas EV.");
+        capTxt.setTextColor(0xFF9FB0C4);
+        capTxt.setTextSize(11.5f);
+        cajaDialogo.addView(capTxt);
+
+        new AlertDialog.Builder(this)
+                .setTitle("Batería y autonomía")
+                .setView(cajaDialogo)
+                .setPositiveButton("Guardar", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialogo, int boton) {
+                        String soc = etSoc.getText() == null ? "" : etSoc.getText().toString().trim().replace(',', '.');
+                        if (soc.length() > 0) {
+                            try {
+                                EstadoBateriaEv.fijarAncla(MainActivity.this, Float.parseFloat(soc));
+                            } catch (NumberFormatException ignorado) {
+                                Toast.makeText(MainActivity.this, "Porcentaje no válido", Toast.LENGTH_SHORT).show();
+                            }
+                        }
+                        String consumo = etConsumo.getText() == null ? "" : etConsumo.getText().toString().trim().replace(',', '.');
+                        if (consumo.length() > 0) {
+                            try {
+                                float kwh100 = Float.parseFloat(consumo);
+                                if (kwh100 >= 5.0f && kwh100 <= 45.0f) {
+                                    Tema.prefs(MainActivity.this).edit()
+                                            .putFloat(Tema.K_EV_CONSUMO, kwh100 * 100.0f).apply();
+                                }
+                            } catch (NumberFormatException ignorado) {
+                                // se queda el consumo anterior
+                            }
+                        }
+                        pintarEnergia();
+                        publicarFichaGps();
+                        Toast.makeText(MainActivity.this, "Batería actualizada", Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNeutralButton("Cargas", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialogo, int boton) {
+                        startActivity(new Intent(MainActivity.this, (Class<?>) RepostajesActivity.class));
+                    }
+                })
+                .setNegativeButton("Cancelar", (DialogInterface.OnClickListener) null)
+                .show();
+    }
+
     /** v184: vuelca batería, autonomía y costes de carga en la caja y el widget. */
     private void pintarEnergia() {
         if (this.widgetEnergia == null && this.widgetEnergiaCaja == null) {
@@ -2532,12 +2634,13 @@ public class MainActivity extends Activity {
                 Tema.prefs(this).getFloat(Tema.K_EV_CONSUMO_OBS, Float.NaN));
         double[] costes = costesDeCarga();
         boolean mph = Tema.usarMph(this);
+        float viaje = consumoViajeWhKm();
         if (this.widgetEnergia != null) {
-            this.widgetEnergia.setDatos(bat.pct, bat.estimada, autonomia, ref, obs,
+            this.widgetEnergia.setDatos(bat.pct, bat.estimada, autonomia, ref, obs, viaje,
                     costes[0], costes[1], costes[2] > 0.5d, mph);
         }
         if (this.widgetEnergiaCaja != null) {
-            this.widgetEnergiaCaja.setDatos(bat.pct, bat.estimada, autonomia, ref, obs,
+            this.widgetEnergiaCaja.setDatos(bat.pct, bat.estimada, autonomia, ref, obs, viaje,
                     costes[0], costes[1], costes[2] > 0.5d, mph);
         }
     }

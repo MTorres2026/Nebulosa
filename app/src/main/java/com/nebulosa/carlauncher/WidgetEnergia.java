@@ -34,6 +34,7 @@ public class WidgetEnergia extends View {
     private float autonomiaKm = Float.NaN;
     private float whKm = Float.NaN;
     private float observadoWhKm = Float.NaN;
+    private float viajeWhKm = Float.NaN;
     private double costeUltima;
     private double costeMes;
     private boolean hayCoste;
@@ -63,13 +64,15 @@ public class WidgetEnergia extends View {
 
     /** Rellena el widget. Cualquier dato desconocido se pasa como NaN. */
     public void setDatos(float soc, boolean estimado, float autonomiaKm, float whKm,
-                         float observadoWhKm, double costeUltima, double costeMes, boolean hayCoste,
+                         float observadoWhKm, float viajeWhKm,
+                         double costeUltima, double costeMes, boolean hayCoste,
                          boolean mph) {
         this.soc = soc;
         this.estimado = estimado;
         this.autonomiaKm = autonomiaKm;
         this.whKm = whKm;
         this.observadoWhKm = observadoWhKm;
+        this.viajeWhKm = viajeWhKm;
         this.costeUltima = costeUltima;
         this.costeMes = costeMes;
         this.hayCoste = hayCoste;
@@ -147,8 +150,11 @@ public class WidgetEnergia extends View {
 
         float y = base + (r * 1.30f);
         String consumo;
-        if (!Float.isNaN(observadoWhKm)) {
-            consumo = Math.round(observadoWhKm) + " Wh/km reales";
+        if (!Float.isNaN(viajeWhKm)) {
+            /* Medido de verdad: SOC inicial menos SOC final por los km del viaje. */
+            consumo = Math.round(viajeWhKm) + " Wh/km (viaje)";
+        } else if (!Float.isNaN(observadoWhKm)) {
+            consumo = Math.round(observadoWhKm) + " Wh/km (calibrado)";
         } else if (!Float.isNaN(whKm)) {
             consumo = Math.round(whKm) + " Wh/km ref.";
         } else {
