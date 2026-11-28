@@ -593,19 +593,7 @@ public class MainActivity extends Activity {
         this.valCombustible = (TextView) findViewById(R.id.val_combustible);
         this.lblEnergia = (TextView) findViewById(R.id.lbl_energia);
         this.favHint = null; // v86: barra superior sin pista
-        /* v179: los accesos directos pasan a la cabecera de la tarjeta del
-           cuadro, así aprovechan el ancho libre y no dejan huecos. */
-        LinearLayout cabeceraCuadro = (LinearLayout) findViewById(R.id.cuadro_cabecera);
-        if (cabeceraCuadro != null) {
-            LinearLayout filaFav = new LinearLayout(this);
-            filaFav.setOrientation(LinearLayout.HORIZONTAL);
-            filaFav.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            filaFav.setLayoutParams(new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-            this.favGridDer = filaFav;
-            cabeceraCuadro.addView(filaFav);
-            this.panelFavDer = filaFav;
-        }
+        montarPanelFavoritos();
         this.overlayNoche = findViewById(R.id.overlay_noche);
         this.scrollWidgets = (ScrollView) findViewById(R.id.scroll_widgets);
         this.panelViaje = findViewById(R.id.panel_viaje);
@@ -979,11 +967,13 @@ public class MainActivity extends Activity {
             @Override // java.lang.Runnable
             public void run() {
                 MainActivity.this.crearWidgets();
+                MainActivity.this.montarPanelFavoritos();
             }
         })) {
             return;
         }
         crearWidgets();
+        montarPanelFavoritos();
     }
 
     @Override // android.app.Activity, android.view.Window.Callback
@@ -3007,6 +2997,21 @@ public class MainActivity extends Activity {
             }
         } catch (Exception unused) {
         }
+    }
+
+    /* v180: el hueco libre de la derecha (cabecera de ESTADO) es donde van los
+       accesos directos: así la pantalla deja de estar vacía por la derecha y el
+       cuadro se queda limpio. Se reconstruye al final de onCreate y de
+       onActivityResult para no duplicar iconos. */
+    private void montarPanelFavoritos() {
+        LinearLayout panel = (LinearLayout) findViewById(R.id.panel_energia);
+        if (panel == null) {
+            return;
+        }
+        panel.removeAllViews();
+        this.favGridDer = panel;
+        this.panelFavDer = panel;
+        cargarFavoritos();
     }
 
     private void cargarFavoritos() {
