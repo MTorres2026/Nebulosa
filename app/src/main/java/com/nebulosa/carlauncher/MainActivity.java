@@ -981,6 +981,7 @@ public class MainActivity extends Activity {
     @Override // android.app.Activity
     protected void onResume() {
         super.onResume();
+        publicarFichaGps();
         aplicarPantallaEncendida();
         aplicarTema();
         configurarGaugePrincipal();
@@ -1578,6 +1579,8 @@ public class MainActivity extends Activity {
            se ocultan al cambiar de página. */
         actualizarEscenaCarretera();
         this.pagTxt.setText(new String[]{"Escaparate ♞○○", "Widgets ○♞○", "Viaje ○○♞"}[this.pagina].replace((char) 9822, (char) 9679));
+        /* v176: el cuadro pequeño va siempre con datos frescos, también sin OBD. */
+        publicarFichaGps();
         if (this.pagina == 2) {
             this.grafica.setDatos(this.muestras, Tema.colorAcento(this), this.claro);
         }
@@ -2375,7 +2378,7 @@ public class MainActivity extends Activity {
             this.valCombustible.setText(Math.round(obdManager.combustiblePct) + " %");
         }
         this.valVoltaje.setText(Float.isNaN(obdManager.voltaje) ? "-- V" : String.format(this.es, "%.1f V", Float.valueOf(obdManager.voltaje)));
-        /* v174: el cuadro nocturno se refresca con cada vuelta de datos. */
+        /* v176: el cuadro pequeño se refresca con cada vuelta de datos. */
         publicarFichaGps();
         /* v131: si no hay ningún dato, la fila de autonomía/batería no se enseña:
            así la tarjeta no queda con hueco vacío debajo del velocímetro. */
@@ -3436,7 +3439,7 @@ public class MainActivity extends Activity {
 
     /* --------------------------------------------------------- v174 cluster */
 
-    /** Rellena el cuadro nocturno con los datos que ya tiene la pantalla. */
+    /** Rellena el cuadro pequeño (coche + GPS) con los datos de la pantalla. */
     private void publicarFichaGps() {
         CuadroClusterView cluster = this.cuadroCluster;
         if (cluster == null) {

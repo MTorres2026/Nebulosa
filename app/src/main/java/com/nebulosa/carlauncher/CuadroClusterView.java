@@ -47,6 +47,14 @@ public class CuadroClusterView extends View {
     private boolean activo;
     private long ultimo;
     private float distancia;
+    /* v176: vida del coche — muelle de la suspensión, balanceo y freno. */
+    private float bote;
+    private float velocidadBote;
+    private float balanceo;
+    private float velocidadBalanceo;
+    private float freno;
+    private float velocidadAnterior;
+    private final java.util.Random azar = new java.util.Random();
 
     private float velocidadKmh;
     private String unidad = "km/h";
@@ -98,6 +106,7 @@ public class CuadroClusterView extends View {
                     /* La calzada corre siempre; más deprisa cuanto más rápido vas. */
                     float ritmo = 0.35f + Math.min(2.0f, velocidadKmh / 90.0f);
                     distancia += ritmo * 0.55f * dt * 6.0f;
+                    actualizarFisica(dt);
                 }
                 ultimo = ahora;
                 postInvalidateOnAnimation();
@@ -349,25 +358,106 @@ public class CuadroClusterView extends View {
         return (float) Math.pow(Math.max(0.0f, Math.min(1.0f, t)), 2.1);
     }
 
+    /* v176: el coche va «vivo»: la carretera lo bota, se balancea y las luces
+       de freno se encienden al levantar el pie. Muelles reales, no un vaivén
+       sinusoidal, para que parezca que lleva suspensión. */
+    private void actualizarFisica(float dt) {
+        if (dt <= 0.0f) {
+            return;
+        }
+        float velocidad = Math.max(0.0f, Math.min(160.0f, velocidadKmh));
+        float intensidad = velocidad / 120.0f;
+
+        /* Deceleración: si baja la velocidad, se enciende el freno. */
+        float delta = this.velocidadAnterior - velocidad;
+        this.velocidadAnterior = velocidad;
+        float frenoObjetivo = 0.0f;
+        if (delta > 1.5f) {
+            frenoObjetivo = 1.0f;
+        } else if (velocidad < 1.0f) {
+            frenoObjetivo = 0.35f;
+        }
+        this.freno += (frenoObjetivo - this.freno) * Math.min(1.0f, dt * 9.0f);
+
+        /* Muelle vertical: la calzada empuja el coche y el muelle lo devuelve. */
+        float rigidez = 70.0f;
+        float amortiguacion = 9.0f;
+        float empuje = (float) (azar.nextGaussian() * 0.55f * intensidad);
+        this.velocidadBote += ((-rigidez * this.bote) - (amortiguacion * this.velocidadBote) + empuje) * dt;
+        this.bote += this.velocidadBote * dt;
+        if (this.bote > 1.0f) {
+            this.bote = 1.0f;
+            this.velocidadBote = 0.0f;
+        } else if (this.bote < -1.0f) {
+            this.bote = -1.0f;
+            this.velocidadBote = 0.0f;
+        }
+
+        /* Balanceo lateral más lento, como el de la carrocería en curva. */
+        float rigidezB = 40.0f;
+        float amortiguacionB = 7.0f;
+        float empujeB = (float) (azar.nextGaussian() * 0.32f * intensidad);
+        this.velocidadBalanceo += ((-rigidezB * this.balanceo) - (amortiguacionB * this.velocidadBalanceo) + empujeB) * dt;
+        this.balanceo += this.velocidadBalanceo * dt;
+        if (this.balanceo > 1.0f) {
+            this.balanceo = 1.0f;
+        } else if (this.balanceo < -1.0f) {
+            this.balanceo = -1.0f;
+        }
+    }
+
     private void dibujarCoche(Canvas canvas, float w, float h) {
         if (coche == null) {
             return;
         }
         float alto = h * 0.40f;
         float ancho = alto * coche.getWidth() / coche.getHeight();
-        float base = h * 0.885f;
-        float izq = (w - ancho) * 0.5f;
+        /* La suspensión solo mueve unos píxeles: lo justo para notarse. */
+        float desplazamiento = this.bote * h * 0.008f;
+        float base = h * 0.885f + desplazamiento;
+        float centro = (w * 0.5f) + (this.balanceo * w * 0.006f);
+        float izq = centro - (ancho * 0.5f);
         float arr = base - alto;
 
-        /* Sombra de contacto. */
+        /* Sombra de contacto: se estira cuando el coche sube (luz bajo el coche). */
+        float separacion = Math.max(0.0f, -desplazamiento) / (h * 0.008f);
         p.setStyle(Paint.Style.FILL);
         p.setShader(new LinearGradient(0, arr, 0, base, 0x00000000, 0xB3000000, Shader.TileMode.CLAMP));
-        caja.set(izq + (ancho * 0.10f), base - (alto * 0.14f), izq + ancho - (ancho * 0.10f), base + (alto * 0.02f));
+        caja.set(izq + (ancho * 0.10f),
+                base - (alto * 0.14f),
+                izq + ancho - (ancho * 0.10f),
+                base + (alto * 0.02f) + (separacion * h * 0.01f));
         canvas.drawOval(caja, p);
         p.setShader(null);
 
+        /* Luz roja del freno reflejada en el asfalto. */
+        if (this.freno > 0.02f) {
+            p.setShader(new LinearGradient(0, base - (alto * 0.30f), 0, base + (alto * 0.10f),
+                    Color.argb((int) (150 * this.freno), 255, 40, 40),
+                    Color.argb(0, 255, 40, 40), Shader.TileMode.CLAMP));
+            caja.set(izq + (ancho * 0.14f), base - (alto * 0.34f),
+                    izq + ancho - (ancho * 0.14f), base + (alto * 0.12f));
+            canvas.drawOval(caja, p);
+            p.setShader(null);
+        }
+
+        /* Rotación mínima del balanceo sobre el punto de apoyo. */
+        canvas.save();
+        canvas.rotate(this.balanceo * 0.55f, centro, base);
         caja.set(izq, arr, izq + ancho, base);
         canvas.drawBitmap(coche, null, caja, p);
+        canvas.restore();
+
+        /* Estela roja de las luces de freno encima del sprite. */
+        if (this.freno > 0.02f) {
+            float yLuces = arr + (alto * 0.30f);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeCap(Paint.Cap.ROUND);
+            p.setColor(Color.argb((int) (210 * this.freno), 255, 74, 74));
+            p.setStrokeWidth(Math.max(1.0f, alto * 0.018f));
+            canvas.drawLine(izq + (ancho * 0.22f), yLuces, izq + ancho - (ancho * 0.22f), yLuces, p);
+        }
+        p.setAlpha(255);
     }
 
     private void dibujarVelocidad(Canvas canvas, float w, float h) {
