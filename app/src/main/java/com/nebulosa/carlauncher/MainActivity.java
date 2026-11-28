@@ -71,6 +71,8 @@ public class MainActivity extends Activity {
     private CarreteraAnimadaView carreteraAnimada;
     /* v175: cuadro pequeño del coche incrustado en la pantalla de inicio. */
     private CuadroClusterView cuadroCluster;
+    /* v181: widget de mapa entre el velocímetro y el cuadro. */
+    private MapaWidgetView mapaWidget;
     private boolean gpsMinimizadoDescartado;
     private View panelVelocidadDigital;
     private TextView velocidadDigitalTxt;
@@ -393,6 +395,9 @@ public class MainActivity extends Activity {
 
     @Override // android.app.Activity
     protected void onDestroy() {
+        if (this.mapaWidget != null) {
+            this.mapaWidget.cerrar();
+        }
         if (this.barraTicker != null) {
             this.barraTicker.cerrar();
             this.barraTicker = null;
@@ -535,6 +540,9 @@ public class MainActivity extends Activity {
             this.velocidadGpsKmh = this.velocidadFiltradaKmh;
         }
         this.ultimaUbicacion = location;
+        if (this.mapaWidget != null) {
+            this.mapaWidget.setUbicacion(location);
+        }
         actualizarInterfaz();
         actualizarAvisosDesdeUbicacion(location);
         ubicacionConduccion3718(location);
@@ -599,6 +607,15 @@ public class MainActivity extends Activity {
         this.panelViaje = findViewById(R.id.panel_viaje);
         this.grafica = (GraficaView) findViewById(R.id.grafica);
         this.carreteraAnimada = (CarreteraAnimadaView) findViewById(R.id.carretera_animada);
+        this.mapaWidget = (MapaWidgetView) findViewById(R.id.mapa_widget);
+        if (this.mapaWidget != null) {
+            this.mapaWidget.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    abrirMapas();
+                }
+            });
+        }
         this.cuadroCluster = (CuadroClusterView) findViewById(R.id.cuadro_cluster);
         if (this.cuadroCluster != null) {
             this.cuadroCluster.setOyente(new CuadroClusterView.Oyente() {
@@ -3482,6 +3499,16 @@ public class MainActivity extends Activity {
         cluster.setLimite(this.limiteViaKmh);
         /* Marcha y modo como en el cuadro del coche: en marcha, HIGH; parado, ECO. */
         cluster.setMarcha("D", this.velocidadActualKmh > 0.7f ? "HIGH" : "ECO");
+        MapaWidgetView mapa = this.mapaWidget;
+        if (mapa != null) {
+            mapa.setAcento(Tema.colorAcento(this));
+            mapa.setLimite(this.limiteViaKmh);
+            mapa.setUbicacion(this.ultimaUbicacion);
+            NavegacionEscena3741 navMapa = this.navegacionEscena3741;
+            GpsConduccion3718 gpsMapa = navMapa == null ? null : navMapa.gps();
+            mapa.setRuta(gpsMapa == null ? null : gpsMapa.ruta(),
+                    gpsMapa == null ? "" : gpsMapa.destinoNombre());
+        }
 
         NavegacionEscena3741 nav = this.navegacionEscena3741;
         boolean visible = nav != null && nav.gps() != null && nav.gps().tieneDestino() && !this.gpsMinimizadoDescartado;

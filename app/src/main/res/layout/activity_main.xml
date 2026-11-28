@@ -27,31 +27,6 @@
                                 <TextView android:textSize="13sp" android:textStyle="bold" android:gravity="center" android:id="@+id/m_n" android:layout_width="26dp" android:layout_height="26dp" android:text="N" />
                                 <TextView android:textSize="13sp" android:textStyle="bold" android:gravity="center" android:id="@+id/m_d" android:layout_width="26dp" android:layout_height="26dp" android:text="D" />
                             </LinearLayout>
-                            <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp">
-                                <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1">
-                                    <TextView android:textSize="11sp" android:textColor="#ffb6c2d1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Autonomía" />
-                                    <TextView android:textSize="15sp" android:textStyle="bold" android:textColor="#ffeaf1f8" android:id="@+id/val_autonomia" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="-- km" />
-                                </LinearLayout>
-                                <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1">
-                                    <TextView android:textSize="11sp" android:textColor="#ffb6c2d1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Batería" />
-                                    <TextView android:textSize="15sp" android:textStyle="bold" android:textColor="#ffeaf1f8" android:id="@+id/val_voltaje" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="-- V" />
-                                </LinearLayout>
-                                <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1">
-                                    <TextView android:textSize="11sp" android:textColor="#ffb6c2d1" android:id="@+id/lbl_energia" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Batería EV" />
-                                    <TextView android:textSize="15sp" android:textStyle="bold" android:textColor="#ffeaf1f8" android:id="@+id/val_combustible" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="-- %" />
-                                </LinearLayout>
-                            </LinearLayout>
-                            <LinearLayout android:orientation="horizontal" android:id="@+id/fila_ruedas" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp">
-                                <TextView android:textSize="11sp" android:textColor="#ffb6c2d1" android:gravity="center" android:id="@+id/rueda_di" android:layout_width="0dp" android:layout_height="wrap_content" android:text="DI -- bar" android:layout_weight="1" />
-                                <TextView android:textSize="11sp" android:textColor="#ffb6c2d1" android:gravity="center" android:id="@+id/rueda_dd" android:layout_width="0dp" android:layout_height="wrap_content" android:text="DD -- bar" android:layout_weight="1" />
-                                <TextView android:textSize="11sp" android:textColor="#ffb6c2d1" android:gravity="center" android:id="@+id/rueda_ti" android:layout_width="0dp" android:layout_height="wrap_content" android:text="TI -- bar" android:layout_weight="1" />
-                                <TextView android:textSize="11sp" android:textColor="#ffb6c2d1" android:gravity="center" android:id="@+id/rueda_td" android:layout_width="0dp" android:layout_height="wrap_content" android:text="TD -- bar" android:layout_weight="1" />
-                            </LinearLayout>
-                            <LinearLayout android:orientation="horizontal" android:id="@+id/fila_quick" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp">
-                                <TextView android:textSize="12sp" android:textColor="#ffb6c2d1" android:gravity="center" android:id="@+id/q_dist" android:layout_width="0dp" android:layout_height="wrap_content" android:text="0,0 km" android:layout_weight="1" />
-                                <TextView android:textSize="12sp" android:textColor="#ffb6c2d1" android:gravity="center" android:id="@+id/q_max" android:layout_width="0dp" android:layout_height="wrap_content" android:text="Máx 0" android:layout_weight="1" />
-                                <TextView android:textSize="12sp" android:textColor="#ffb6c2d1" android:gravity="center" android:id="@+id/q_media" android:layout_width="0dp" android:layout_height="wrap_content" android:text="Media 0" android:layout_weight="1" />
-                            </LinearLayout>
                         </LinearLayout>
                     </LinearLayout>
                     <LinearLayout android:orientation="vertical" android:id="@+id/tarjeta_musica" android:background="@drawable/card_tech" android:padding="10dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp">
@@ -88,6 +63,20 @@
                             <Button android:id="@+id/btn_repostajes" android:visibility="gone" android:layout_width="0dp" android:layout_height="wrap_content" android:text="Repostajes" android:layout_weight="1" android:layout_marginStart="4dp" />
                         </LinearLayout>
                     </LinearLayout>
+                    <LinearLayout android:id="@+id/tarjeta_mapa" android:orientation="vertical" android:background="@drawable/card_tech" android:padding="3dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="bottom|center_horizontal" android:layout_marginBottom="6dp">
+                        <com.nebulosa.carlauncher.MapaWidgetView android:id="@+id/mapa_widget" android:layout_width="match_parent" android:layout_height="132dp" android:contentDescription="Mapa del coche y la ruta" />
+                    </LinearLayout>
+                    <LinearLayout android:orientation="horizontal" android:id="@+id/fila_ruedas" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp">
+                        <TextView android:textSize="11sp" android:textColor="#ffb6c2d1" android:gravity="center" android:id="@+id/rueda_di" android:layout_width="0dp" android:layout_height="wrap_content" android:text="DI -- bar" android:layout_weight="1" />
+                        <TextView android:textSize="11sp" android:textColor="#ffb6c2d1" android:gravity="center" android:id="@+id/rueda_dd" android:layout_width="0dp" android:layout_height="wrap_content" android:text="DD -- bar" android:layout_weight="1" />
+                        <TextView android:textSize="11sp" android:textColor="#ffb6c2d1" android:gravity="center" android:id="@+id/rueda_ti" android:layout_width="0dp" android:layout_height="wrap_content" android:text="TI -- bar" android:layout_weight="1" />
+                        <TextView android:textSize="11sp" android:textColor="#ffb6c2d1" android:gravity="center" android:id="@+id/rueda_td" android:layout_width="0dp" android:layout_height="wrap_content" android:text="TD -- bar" android:layout_weight="1" />
+                    </LinearLayout>
+                    <LinearLayout android:orientation="horizontal" android:id="@+id/fila_quick" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp">
+                        <TextView android:textSize="12sp" android:textColor="#ffb6c2d1" android:gravity="center" android:id="@+id/q_dist" android:layout_width="0dp" android:layout_height="wrap_content" android:text="0,0 km" android:layout_weight="1" />
+                        <TextView android:textSize="12sp" android:textColor="#ffb6c2d1" android:gravity="center" android:id="@+id/q_max" android:layout_width="0dp" android:layout_height="wrap_content" android:text="Máx 0" android:layout_weight="1" />
+                        <TextView android:textSize="12sp" android:textColor="#ffb6c2d1" android:gravity="center" android:id="@+id/q_media" android:layout_width="0dp" android:layout_height="wrap_content" android:text="Media 0" android:layout_weight="1" />
+                    </LinearLayout>
                 </LinearLayout>
             </ScrollView>
             <LinearLayout android:orientation="vertical" android:clipChildren="false" android:clipToPadding="false" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="6">
@@ -99,6 +88,20 @@
                     <LinearLayout android:id="@+id/panel_velocidad_digital" android:layout_gravity="bottom|center_horizontal" android:orientation="vertical" android:gravity="center" android:background="@drawable/card_tech" android:paddingStart="26dp" android:paddingEnd="26dp" android:paddingTop="8dp" android:paddingBottom="8dp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginBottom="56dp" android:layout_marginEnd="84dp">
                         <TextView android:id="@+id/velocidad_digital" android:textSize="48sp" android:textStyle="bold" android:textColor="#ff5ab4f0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0" />
                         <TextView android:id="@+id/velocidad_unidad" android:textSize="12sp" android:textColor="#ffb6c2d1" android:layout_gravity="center" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="-6dp" android:text="km/h" />
+                    </LinearLayout>
+                    <LinearLayout android:orientation="horizontal" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:layout_gravity="top|center_horizontal">
+                        <LinearLayout android:orientation="vertical" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="22dp">
+                            <TextView android:textSize="11sp" android:textColor="#ffb6c2d1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Autonomía" />
+                            <TextView android:textSize="15sp" android:textStyle="bold" android:textColor="#ffeaf1f8" android:id="@+id/val_autonomia" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="-- km" />
+                        </LinearLayout>
+                        <LinearLayout android:orientation="vertical" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="22dp">
+                            <TextView android:textSize="11sp" android:textColor="#ffb6c2d1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Batería" />
+                            <TextView android:textSize="15sp" android:textStyle="bold" android:textColor="#ffeaf1f8" android:id="@+id/val_voltaje" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="-- V" />
+                        </LinearLayout>
+                        <LinearLayout android:orientation="vertical" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="22dp">
+                            <TextView android:textSize="11sp" android:textColor="#ffb6c2d1" android:id="@+id/lbl_energia" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Batería EV" />
+                            <TextView android:textSize="15sp" android:textStyle="bold" android:textColor="#ffeaf1f8" android:id="@+id/val_combustible" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="-- %" />
+                        </LinearLayout>
                     </LinearLayout>
                 </FrameLayout>
                 <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp">
