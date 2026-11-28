@@ -29,8 +29,8 @@
                                     <TextView android:textSize="13sp" android:textStyle="bold" android:gravity="center" android:id="@+id/m_d" android:layout_width="26dp" android:layout_height="26dp" android:text="D" />
                                 </LinearLayout>
                             </LinearLayout>
-                            <LinearLayout android:id="@+id/tarjeta_mapa" android:orientation="vertical" android:background="@drawable/card_tech" android:padding="3dp" android:layout_width="0dp" android:layout_height="match_parent" android:layout_gravity="fill_vertical" android:layout_weight="1" android:layout_marginStart="10dp">
-                                <com.nebulosa.carlauncher.MapaWidgetView android:id="@+id/mapa_widget" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="Mapa del coche y la ruta" />
+                            <LinearLayout android:id="@+id/tarjeta_mapa" android:orientation="vertical" android:background="@drawable/card_tech" android:padding="3dp" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_gravity="fill_vertical" android:layout_weight="1" android:layout_marginStart="10dp">
+                                <com.nebulosa.carlauncher.MapaWidgetView android:id="@+id/mapa_widget" android:layout_width="match_parent" android:layout_height="200dp" android:contentDescription="Mapa del coche y la ruta" />
                             </LinearLayout>
                         </LinearLayout>
                     </LinearLayout>

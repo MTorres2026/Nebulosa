@@ -896,31 +896,39 @@ public class MainActivity extends Activity {
      * mínimo; en el cuadro del coche no se toca para no empujar el velocímetro.
      */
     private void ajustarAnchoMapa() {
-        if (this.anchoMapaAplicado) {
-            return;
-        }
         View tarjeta = findViewById(R.id.tarjeta_mapa);
         View columna = findViewById(R.id.columna_estado);
-        if (tarjeta == null || columna == null) {
+        View vista = findViewById(R.id.mapa_widget);
+        if (tarjeta == null || columna == null || vista == null) {
             return;
         }
-        int ancho = this.gaugeVel == null ? 0 : this.gaugeVel.getLayoutParams().width;
-        if (ancho <= 0) {
-            return;
+        /* Ancho: el del velocímetro, con un mínimo para el móvil. Una sola vez. */
+        if (!this.anchoMapaAplicado) {
+            int ancho = this.gaugeVel == null ? 0 : this.gaugeVel.getLayoutParams().width;
+            if (ancho > 0) {
+                this.anchoMapaAplicado = true;
+                int pantalla = getResources().getDisplayMetrics().widthPixels;
+                int minimo = Math.min(dp(330), Math.round(pantalla * 0.46f));
+                LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) tarjeta.getLayoutParams();
+                lp.width = Math.max(ancho, minimo);
+                lp.weight = 0.0f;
+                tarjeta.setLayoutParams(lp);
+                /* La columna del velocímetro se queda con lo que sobre. */
+                ViewGroup.LayoutParams lpc = columna.getLayoutParams();
+                lpc.width = 0;
+                if (lpc instanceof LinearLayout.LayoutParams) {
+                    ((LinearLayout.LayoutParams) lpc).weight = 1.0f;
+                    columna.setLayoutParams(lpc);
+                }
+            }
         }
-        this.anchoMapaAplicado = true;
-        int pantalla = getResources().getDisplayMetrics().widthPixels;
-        int minimo = Math.min(dp(330), Math.round(pantalla * 0.46f));
-        LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) tarjeta.getLayoutParams();
-        lp.width = Math.max(ancho, minimo);
-        lp.weight = 0.0f;
-        tarjeta.setLayoutParams(lp);
-        /* La columna del velocímetro se queda con lo que sobre. */
-        ViewGroup.LayoutParams lpc = columna.getLayoutParams();
-        lpc.width = 0;
-        if (lpc instanceof LinearLayout.LayoutParams) {
-            ((LinearLayout.LayoutParams) lpc).weight = 1.0f;
-            columna.setLayoutParams(lpc);
+        /* Alto: el del velocímetro y sus accesos, para que el mapa no quede
+           corto en el coche ni estire la fila en el móvil. */
+        int alto = columna.getHeight() - tarjeta.getPaddingTop() - tarjeta.getPaddingBottom();
+        ViewGroup.LayoutParams lpv = vista.getLayoutParams();
+        if (alto > dp(90) && Math.abs(lpv.height - alto) > dp(6)) {
+            lpv.height = alto;
+            vista.setLayoutParams(lpv);
         }
     }
 
