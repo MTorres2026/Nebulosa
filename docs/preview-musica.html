@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nebulosa · Música (vista previa)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #06090F; }
+  body {
+    display: flex; align-items: center; justify-content: center;
+    font-family: "Segoe UI", Roboto, system-ui, sans-serif;
+    color: #EAF6FF; overflow: hidden;
+  }
+  /* Lienzo del coche: 1568x708 escalado para que quepa entero en el navegador */
+  #stage {
+    position: relative; width: 1568px; height: 708px;
+    transform-origin: center center;
+    background:
+      radial-gradient(120% 90% at 15% 0%, #1B2C4A 0%, #0D1626 45%, #070B12 100%);
+    overflow: hidden;
+  }
+  #stage::after {
+    content: ""; position: absolute; inset: 0;
+    background: radial-gradient(70% 60% at 50% 120%, rgba(79,195,247,.12), transparent 70%);
+    pointer-events: none;
+  }
+
+  /* ---------- barra superior ---------- */
+  .top { position: absolute; left: 26px; right: 26px; top: 18px; height: 54px; display: flex; align-items: center; gap: 16px; }
+  .volver {
+    width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center;
+    background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12);
+    font-size: 26px; color: #CFE9FA;
+  }
+  .titulo-pantalla { font-size: 25px; font-weight: 700; letter-spacing: .3px; }
+  .titulo-pantalla small { display: block; font-size: 13px; font-weight: 500; color: #7FA0BB; letter-spacing: 0; margin-top: 2px; }
+  .top .hora { margin-left: auto; font-size: 30px; font-weight: 700; letter-spacing: 1px; }
+  .top .bateria { font-size: 15px; color: #9DBAD1; margin-left: 14px; }
+
+  /* ---------- rejilla principal ---------- */
+  .cuerpo { position: absolute; left: 26px; right: 26px; top: 88px; bottom: 108px; display: grid; grid-template-columns: 468px 1fr; gap: 22px; }
+
+  .cristal {
+    background: linear-gradient(180deg, rgba(255,255,255,.085), rgba(255,255,255,.045));
+    border: 1px solid rgba(255,255,255,.13);
+    border-radius: 26px;
+    backdrop-filter: blur(6px);
+    box-shadow: 0 18px 40px rgba(0,0,0,.35) inset, 0 10px 30px rgba(0,0,0,.25);
+  }
+  .cristal-acento { border-color: rgba(79,195,247,.42); box-shadow: 0 0 0 1px rgba(79,195,247,.12) inset, 0 18px 44px rgba(0,0,0,.4); }
+
+  /* ---------- reproductor (izquierda) ---------- */
+  .reproductor { padding: 22px; display: flex; flex-direction: column; gap: 16px; }
+  .cabecera-rep { display: flex; align-items: center; gap: 8px; font-size: 12px; letter-spacing: 1.4px; color: #63D2F2; text-transform: uppercase; font-weight: 700; }
+  .punto { width: 8px; height: 8px; border-radius: 50%; background: #4FC3F7; box-shadow: 0 0 12px #4FC3F7; }
+  .caratula {
+    width: 100%; aspect-ratio: 1/1; border-radius: 20px;
+    background:
+      radial-gradient(120% 120% at 20% 10%, #2B3E60 0%, #101B2E 55%, #080D16 100%);
+    border: 1px solid rgba(255,255,255,.12);
+    display: grid; place-items: center; position: relative; overflow: hidden;
+  }
+  .caratula .luna {
+    width: 118px; height: 118px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #BFE9FF, #2E6F91 60%, #102437 100%);
+    box-shadow: 0 0 60px rgba(79,195,247,.45);
+  }
+  .caratula .marco { position: absolute; inset: 14px; border: 1px solid rgba(255,255,255,.08); border-radius: 14px; }
+  .datos { display: flex; flex-direction: column; gap: 2px; }
+  .datos .t { font-size: 27px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .datos .a { font-size: 16px; color: #8FB3CC; }
+  .barra { height: 8px; border-radius: 999px; background: rgba(255,255,255,.12); overflow: hidden; }
+  .barra > i { display: block; height: 100%; width: 32%; border-radius: 999px; background: linear-gradient(90deg, #2E9CC4, #7FE3FF); }
+  .tiempos { display: flex; justify-content: space-between; font-size: 13px; color: #7FA0BB; margin-top: -6px; }
+  .controles { display: flex; align-items: center; justify-content: center; gap: 26px; margin-top: 4px; }
+  .ctrl { width: 62px; height: 62px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.13); font-size: 22px; color: #D8EEFB; }
+  .play { width: 84px; height: 84px; font-size: 30px; background: linear-gradient(180deg, #59C7F0, #2478A8); color: #06121C; border: none; box-shadow: 0 10px 26px rgba(79,195,247,.35); }
+  .fuente { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; color: #8FB3CC; }
+  .fuente b { color: #CDE9F9; font-weight: 600; }
+
+  /* ---------- biblioteca (derecha) ---------- */
+  .biblioteca { padding: 20px 22px; display: flex; flex-direction: column; gap: 16px; overflow: hidden; }
+  .buscador {
+    height: 54px; border-radius: 16px; display: flex; align-items: center; gap: 12px; padding: 0 18px;
+    background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12); color: #8FB3CC; font-size: 17px;
+  }
+  .buscador b { color: #DCEFFB; font-weight: 600; }
+  .fila-titulo { display: flex; align-items: baseline; gap: 10px; }
+  .fila-titulo h3 { font-size: 17px; font-weight: 700; }
+  .fila-titulo span { font-size: 13px; color: #7595AE; }
+  .reproductores { display: flex; gap: 12px; }
+  .rep-chip {
+    flex: 1; height: 62px; border-radius: 16px; display: flex; align-items: center; gap: 10px; padding: 0 14px;
+    background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.11); font-size: 15px; color: #CFE6F5;
+  }
+  .rep-chip.on { border-color: rgba(79,195,247,.55); background: rgba(79,195,247,.14); color: #EAF9FF; }
+  .logo { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-size: 15px; font-weight: 800; color: #06121C; }
+  .l-spotify { background: #1ED760; }
+  .l-yt { background: #FF4B4B; color: #fff; }
+  .l-bt { background: #7FE3FF; }
+  .l-radio { background: #FFC93C; }
+  .rejilla { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; flex: 1; overflow: hidden; }
+  .disco { display: flex; flex-direction: column; gap: 8px; }
+  .disco .cub {
+    aspect-ratio: 1/1; border-radius: 16px; border: 1px solid rgba(255,255,255,.1);
+    display: grid; place-items: center; font-size: 26px; color: rgba(255,255,255,.75);
+  }
+  .disco .n { font-size: 13px; color: #BFDCEE; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .disco .s { font-size: 11px; color: #6E8CA4; }
+
+  /* ---------- dock inferior ---------- */
+  .dock { position: absolute; left: 26px; right: 26px; bottom: 16px; height: 82px; display: flex; gap: 14px; }
+  .dock .item {
+    flex: 1; border-radius: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    background: rgba(255,255,255,.055); border: 1px solid rgba(255,255,255,.11);
+    font-size: 12px; color: #BFDCEE;
+  }
+  .dock .item i { font-size: 22px; font-style: normal; }
+  .dock .item.on { border-color: rgba(79,195,247,.6); background: rgba(79,195,247,.16); color: #EAF9FF; }
+
+  .nota {
+    position: absolute; right: 26px; bottom: 106px; font-size: 11px; color: #5E7A92; text-align: right; max-width: 420px; line-height: 1.45;
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="top">
+    <div class="volver">&#8592;</div>
+    <div class="titulo-pantalla">Música<small>Controla lo que suena y elige qué poner</small></div>
+    <div class="hora">21:19</div>
+    <div class="bateria">Bat. 30 %</div>
+  </div>
+
+  <div class="cuerpo">
+    <!-- IZQUIERDA: reproductor -->
+    <section class="cristal cristal-acento reproductor">
+      <div class="cabecera-rep"><span class="punto"></span> Reproduciendo ahora</div>
+      <div class="caratula"><div class="marco"></div><div class="luna"></div></div>
+      <div class="datos">
+        <div class="t">Stargazing</div>
+        <div class="a">Nebulosa Radio · Mix nocturno</div>
+      </div>
+      <div class="barra"><i></i></div>
+      <div class="tiempos"><span>1:12</span><span>3:45</span></div>
+      <div class="controles">
+        <div class="ctrl">&#9198;</div>
+        <div class="ctrl play">&#9208;</div>
+        <div class="ctrl">&#9197;</div>
+      </div>
+      <div class="fuente">Desde <b>Spotify</b></div>
+    </section>
+
+    <!-- DERECHA: biblioteca -->
+    <section class="cristal biblioteca">
+      <div class="buscador">&#128269; <span>Di o escribe una canción para <b>reproducirla</b> en el móvil</span></div>
+
+      <div class="fila-titulo"><h3>Reproductores</h3><span>elige de dónde suena</span></div>
+      <div class="reproductores">
+        <div class="rep-chip on"><span class="logo l-spotify">S</span> Spotify</div>
+        <div class="rep-chip"><span class="logo l-yt">&#9654;</span> YouTube Music</div>
+        <div class="rep-chip"><span class="logo l-bt">&#9835;</span> Bluetooth</div>
+        <div class="rep-chip"><span class="logo l-radio">&#9679;</span> Radio</div>
+      </div>
+
+      <div class="fila-titulo"><h3>Lo último que has escuchado</h3><span>de tu historial real</span></div>
+      <div class="rejilla">
+        <div class="disco"><div class="cub" style="background:linear-gradient(150deg,#26374F,#0E1725)">&#9835;</div><div class="n">Stargazing</div><div class="s">Nebulosa Radio</div></div>
+        <div class="disco"><div class="cub" style="background:linear-gradient(150deg,#3A2430,#150C13)">&#9835;</div><div class="n">Dracula's Theme</div><div class="s">Car Music</div></div>
+        <div class="disco"><div class="cub" style="background:linear-gradient(150deg,#1F3A33,#0A1512)">&#9835;</div><div class="n">Night Drive</div><div class="s">Mix propio</div></div>
+        <div class="disco"><div class="cub" style="background:linear-gradient(150deg,#2B2A48,#0F0E1B)">&#9835;</div><div class="n">Synth Wave</div><div class="s">Spotify</div></div>
+        <div class="disco"><div class="cub" style="background:linear-gradient(150deg,#3D3320,#15110A)">&#9835;</div><div class="n">Road Trip</div><div class="s">YouTube Music</div></div>
+        <div class="disco"><div class="cub" style="background:linear-gradient(150deg,#22384A,#0B1319)">&#9835;</div><div class="n">Deep Focus</div><div class="s">Spotify</div></div>
+        <div class="disco"><div class="cub" style="background:linear-gradient(150deg,#432634,#170D12)">&#9835;</div><div class="n">Rock Clásico</div><div class="s">Radio</div></div>
+        <div class="disco"><div class="cub" style="background:linear-gradient(150deg,#1D3340,#0A1216)">&#9835;</div><div class="n">Lluvia y ciudad</div><div class="s">Ambiente</div></div>
+        <div class="disco"><div class="cub" style="background:linear-gradient(150deg,#33402A,#11160D)">&#9835;</div><div class="n">Electro</div><div class="s">Mix propio</div></div>
+        <div class="disco"><div class="cub" style="background:linear-gradient(150deg,#2C2C2C,#101010)">&#9835;</div><div class="n">Clásica</div><div class="s">Radio</div></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="dock">
+    <div class="item"><i>&#9664;</i>Música</div>
+    <div class="item"><i>&#9835;</i>Listas</div>
+    <div class="item"><i>&#128225;</i>Radio</div>
+    <div class="item"><i>&#128266;</i>Volumen</div>
+    <div class="item on"><i>&#8592;</i>Inicio</div>
+  </div>
+
+  <div class="nota">Vista previa del diseño (no es el APK). Los datos de la izquierda son reales:<br>título, artista, carátula, tiempos y botones salen de la sesión de música del móvil.</div>
+</div>
+
+<script>
+  // Ajusta el lienzo de 1568x708 al tamaño de la ventana, sin recortes.
+  function encajar() {
+    var s = Math.min(window.innerWidth / 1568, window.innerHeight / 708) * 0.98;
+    document.getElementById('stage').style.transform = 'scale(' + s + ')';
+  }
+  window.addEventListener('resize', encajar);
+  encajar();
+</script>
+</body>
+</html>

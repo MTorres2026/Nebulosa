@@ -27,6 +27,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.os.UserHandle;
+import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.GestureDetector;
 import android.view.KeyEvent;
@@ -63,6 +64,8 @@ public class MainActivity extends Activity {
     private static final String PAQUETE_ABRP = "com.iternio.abrpapp";
     private static final String PAQUETE_MELD = "com.meld.app";
     private static final int REQ_UBICACION = 42;
+    /* v90: permiso «mostrar sobre otras apps» para el panel flotante. */
+    private static final int REQ_OVERLAY_NAV = 4720;
     private TextView bateriaTxt;
     private LauncherApps.Callback callbackSplit;
     private CarreteraAnimadaView carreteraAnimada;
@@ -103,6 +106,7 @@ public class MainActivity extends Activity {
     private View panelFavDer;
     private View panelViaje;
     private PantallaConduccionView pantallaConduccion379;
+    private com.nebulosa.carlauncher.ticker.BarraTicker barraTicker;
     private TextView qDist;
     private TextView qMax;
     private TextView qMedia;
@@ -386,6 +390,10 @@ public class MainActivity extends Activity {
 
     @Override // android.app.Activity
     protected void onDestroy() {
+        if (this.barraTicker != null) {
+            this.barraTicker.cerrar();
+            this.barraTicker = null;
+        }
         NavegacionEscena3741 navegacionEscena3741 = this.navegacionEscena3741;
         if (navegacionEscena3741 != null) {
             navegacionEscena3741.cerrar();
@@ -397,6 +405,22 @@ public class MainActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        /* v125: el botón «Inicio» pide volver sin dejar ruta ni voz en marcha. */
+        if (intent != null && intent.getBooleanExtra(InicioGlobal.EXTRA, false)) {
+            intent.removeExtra(InicioGlobal.EXTRA);
+            try {
+                if (this.navegacionEscena3741 != null) {
+                    this.navegacionEscena3741.cancelarDestino();
+                }
+            } catch (Throwable ignorado) {
+                // sin escena no hay nada que parar
+            }
+            try {
+                cambiarPagina(0);
+            } catch (Throwable ignorado) {
+                // nada
+            }
+        }
     }
 
     public void salirConduccion3718() {
@@ -550,6 +574,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle bundle) {
         super.onCreate(bundle);
         setContentView(R.layout.activity_main);
+        engancharTicker();
         this.fondo = (FondoNebulosaView) findViewById(R.id.fondo);
         ObdManager.get().iniciarContexto(this);
         this.gaugeVel = (GaugeView) findViewById(R.id.gauge_vel);
@@ -662,12 +687,8 @@ public class MainActivity extends Activity {
                 MainActivity.this.m63lambda$onCreate$8$comnebulosacarlauncherMainActivity(view);
             }
         });
-        findViewById(R.id.chip_ajustes).setOnClickListener(new View.OnClickListener() { // from class: com.nebulosa.carlauncher.MainActivity.13
-            @Override // android.view.View.OnClickListener
-            public final void onClick(View view) {
-                MainActivity.this.m64lambda$onCreate$9$comnebulosacarlauncherMainActivity(view);
-            }
-        });
+        /* v110: el chip «Ajustes» se quitó de la fila (el usuario quiere el del
+           dock); el acceso queda solo en el dock de abajo. */
         findViewById(R.id.pag_antes).setOnClickListener(new View.OnClickListener() { // from class: com.nebulosa.carlauncher.MainActivity.14
             @Override // android.view.View.OnClickListener
             public final void onClick(View view) {
@@ -847,10 +868,18 @@ public class MainActivity extends Activity {
         } else {
             iDp = dp(z ? 322 : 392);
         }
-        int iMax2 = Math.max(dp(132), Math.min(dp(250), height - iDp));
+        /* v105: tope más bajo para que velocidad y música quepan juntas sin scroll. */
+        int iMax2 = Math.max(dp(126), Math.min(dp(190), height - iDp));
         ViewGroup.LayoutParams layoutParams = this.gaugeVel.getLayoutParams();
-        if (Math.abs(layoutParams.height - iMax2) > dp(4)) {
+        /* v132: el velocímetro es cuadrado y la tarjeta se ajusta a él, así que el
+           ancho acompaña a la altura (antes el círculo nadaba en una tarjeta ancha). */
+        /* v137: el cluster con alas necesita todo el ancho de la tarjeta; el
+           resto de estilos van cuadrados para que la tarjeta no sobre. */
+        int ancho = this.gaugeVel.estilo() == GaugeView.ESTILO_ALAS
+                ? ViewGroup.LayoutParams.MATCH_PARENT : iMax2;
+        if (Math.abs(layoutParams.height - iMax2) > dp(4) || layoutParams.width != ancho) {
             layoutParams.height = iMax2;
+            layoutParams.width = ancho;
             this.gaugeVel.setLayoutParams(layoutParams);
         }
         CarreteraAnimadaView carreteraAnimadaView = this.carreteraAnimada;
@@ -895,6 +924,14 @@ public class MainActivity extends Activity {
     @Override // android.app.Activity
     protected void onActivityResult(int i, int i2, Intent intent) {
         super.onActivityResult(i, i2, intent);
+        if (i == REQ_OVERLAY_NAV) {
+            if (Build.VERSION.SDK_INT >= 23 && Settings.canDrawOverlays(this)) {
+                abrirGpsConPanel();
+            } else {
+                Toast.makeText(this, "Sin ese permiso no puedo poner el panel encima del GPS", 1).show();
+            }
+            return;
+        }
         /* P2 (B2): reenviar el resultado del dictado por voz a la escena de navegación. */
         if (i == NavegacionEscena3741.REQ_VOZ_DESTINO) {
             NavegacionEscena3741 navegacionEscena3741 = this.navegacionEscena3741;
@@ -1094,6 +1131,7 @@ public class MainActivity extends Activity {
             trasera = false;
         }
         carreteraAnimadaView.setModoTrasero(trasera);
+        carreteraAnimadaView.setFondo(Tema.fondo(this));
         carreteraAnimadaView.setVehiculoAnimado(iVehiculoAnimadoEfectivo, z);
         if (z) {
             str = trasera ? "Carroza trasera integrada en el camino al castillo (Drácula II)" : "Coche de caballos integrado en el fondo Drácula";
@@ -1257,7 +1295,83 @@ public class MainActivity extends Activity {
         this.fondo.setModoCarretera(false);
     }
 
+    /* v109: avisos del móvil (ticker). La barra se pinta encima de la pantalla de
+       inicio y el chip AVISOS de la cabecera lleva a los ajustes del ticker. */
+    private void engancharTicker() {
+        try {
+            com.nebulosa.carlauncher.ticker.TickerReceptor receptor =
+                    com.nebulosa.carlauncher.ticker.TickerReceptor.get(this);
+            this.barraTicker = com.nebulosa.carlauncher.ticker.BarraTicker.crear(this);
+            receptor.registrar(new com.nebulosa.carlauncher.ticker.TickerReceptor.Observador() {
+                @Override
+                public void aviso(com.nebulosa.carlauncher.ticker.core.Mensaje mensaje) {
+                    // la barra se pinta sola
+                }
+
+                @Override
+                public void estado(com.nebulosa.carlauncher.ticker.core.ClienteTicker.Estado estado, String detalle) {
+                    pintarChipTicker(estado);
+                }
+            });
+            receptor.iniciar();
+            pintarChipTicker(receptor.estado());
+            View chip = findViewById(R.id.chip_ticker);
+            if (chip != null) {
+                chip.setOnClickListener(new View.OnClickListener() {
+                    @Override // android.view.View.OnClickListener
+                    public void onClick(View view) {
+                        startActivity(new Intent(MainActivity.this,
+                                com.nebulosa.carlauncher.ticker.TickerAjustesActivity.class));
+                    }
+                });
+            }
+        } catch (Throwable t) {
+            // si el ticker falla, el resto del lanzador sigue funcionando
+        }
+    }
+
+    private void pintarChipTicker(com.nebulosa.carlauncher.ticker.core.ClienteTicker.Estado estado) {
+        View chip = findViewById(R.id.chip_ticker);
+        if (!(chip instanceof TextView)) {
+            return;
+        }
+        TextView texto = (TextView) chip;
+        int color;
+        String etiqueta;
+        switch (estado) {
+            case CONECTADO:
+                color = 0xFF57D98A;
+                etiqueta = "AVISOS ●";
+                break;
+            case CONECTANDO:
+            case BUSCANDO:
+                color = 0xFFFFC857;
+                etiqueta = "AVISOS …";
+                break;
+            case CODIGO_INCORRECTO:
+            case ERROR:
+                color = 0xFFFF6B6B;
+                etiqueta = "AVISOS !";
+                break;
+            default:
+                color = 0xFF4FC3F7;
+                etiqueta = "AVISOS";
+                break;
+        }
+        texto.setTextColor(color);
+        texto.setText(etiqueta);
+    }
+
     private void publicarAvisosCarretera() {
+        /* v107: la pantalla de mapa 3D corre en otra activity: aquí se dejan el
+           límite y el radar calculados para que los pinte en su HUD. */
+        try {
+            Tema.prefs(this).edit()
+                    .putInt("nav_limite_kmh", this.limiteViaKmh)
+                    .putFloat("nav_radar_m", this.distanciaRadarM)
+                    .apply();
+        } catch (Throwable unused) {
+        }
         CarreteraAnimadaView carreteraAnimadaView = this.carreteraAnimada;
         if (carreteraAnimadaView != null) {
             carreteraAnimadaView.setAvisosCarretera(this.limiteViaKmh, this.distanciaRadarM);
@@ -1421,10 +1535,8 @@ public class MainActivity extends Activity {
         this.pagina = iMax;
         this.scrollWidgets.setVisibility(iMax == 1 ? 0 : 8);
         this.panelViaje.setVisibility(this.pagina == 2 ? 0 : 8);
-        View view = this.panelFavDer;
-        if (view != null) {
-            view.setVisibility(this.pagina == 0 ? 0 : 8);
-        }
+        /* v133: los accesos directos están ahora en la columna izquierda y no
+           se ocultan al cambiar de página. */
         actualizarEscenaCarretera();
         this.pagTxt.setText(new String[]{"Escaparate ♞○○", "Widgets ○♞○", "Viaje ○○♞"}[this.pagina].replace((char) 9822, (char) 9679));
         if (this.pagina == 2) {
@@ -1433,11 +1545,135 @@ public class MainActivity extends Activity {
         ArranqueSeguro3719.actualizarSplit(this, this.pagina);
     }
 
+    private void ajustarFilaDatosTarjeta() {
+        try {
+            if (this.valAutonomia == null) {
+                return;
+            }
+            String autonomia = String.valueOf(this.valAutonomia.getText()).trim();
+            String voltaje = this.valVoltaje == null ? "" : String.valueOf(this.valVoltaje.getText()).trim();
+            String combustible = this.valCombustible == null ? "" : String.valueOf(this.valCombustible.getText()).trim();
+            boolean vacio = autonomia.startsWith("--") && voltaje.startsWith("--") && combustible.startsWith("--");
+            View columna = (View) this.valAutonomia.getParent();
+            View fila = columna == null ? null : (View) columna.getParent();
+            if (fila != null) {
+                fila.setVisibility(vacio ? View.GONE : View.VISIBLE);
+            }
+        } catch (Throwable ignorado) {
+            // si la estructura cambia, se queda como está
+        }
+    }
+
+    /* v138: las alas llevan SIEMPRE datos reales. Primero los del coche (OBD:
+       autonomía y nivel de energía a la izquierda; límite de la vía y radar a la
+       derecha) y, si el OBD no responde, los del propio dispositivo (batería del
+       móvil y satélites del GPS). Nunca «--» ni valores inventados. */
+    private void alimentarAlasGauge() {
+        try {
+            if (this.gaugeVel == null) {
+                return;
+            }
+            /* --- ala izquierda: energía --- */
+            String tituloIzq = "AUTONOMÍA";
+            String valorIzq = limpioDato(String.valueOf(this.valAutonomia.getText()));
+            String extraIzq = "";
+            String cantidad = limpioDato(String.valueOf(this.valCombustible.getText()));
+            if (!cantidad.isEmpty()) {
+                String etiquetaEnergia = this.lblEnergia == null ? "" : String.valueOf(this.lblEnergia.getText()).trim();
+                extraIzq = etiquetaEnergia.isEmpty() ? cantidad : etiquetaEnergia + " " + cantidad;
+            }
+            if (valorIzq.isEmpty() && extraIzq.isEmpty()) {
+                /* v139: sin OBD, la batería del móvil ya se ve arriba a la derecha;
+                   aquí va algo que no se repite: altitud del GPS o el viaje. */
+                String altitud = "";
+                if (this.ultimaUbicacion != null && this.ultimaUbicacion.hasAltitude()) {
+                    altitud = Math.round(this.ultimaUbicacion.getAltitude()) + " m";
+                }
+                if (!altitud.isEmpty()) {
+                    tituloIzq = "ALTITUD";
+                    valorIzq = altitud;
+                    extraIzq = "GPS";
+                } else {
+                    tituloIzq = "VIAJE";
+                    valorIzq = Tema.fmtDistancia(this, this.distanciaM);
+                    extraIzq = "";
+                }
+            }
+
+            /* --- ala derecha: vía o GPS --- */
+            String tituloDer = "LÍMITE";
+            String valorDer = this.limiteViaKmh > 0 ? String.valueOf(this.limiteViaKmh) : "";
+            String extraDer = "";
+            if (this.distanciaRadarM > 0.0f && this.distanciaRadarM < 2000.0f) {
+                extraDer = "Radar " + Math.round(this.distanciaRadarM / 10.0f) * 10 + " m";
+            }
+            if (valorDer.isEmpty() && extraDer.isEmpty()) {
+                tituloDer = "GPS";
+                int sat = this.satelitesUsados;
+                if (sat > 0) {
+                    valorDer = sat + " sat";
+                    extraDer = this.ultimaUbicacion != null ? "Fijado" : "";
+                } else if (sat == 0) {
+                    valorDer = "0 sat";
+                    extraDer = "Buscando";
+                } else {
+                    tituloDer = "";
+                }
+            }
+
+            if (Tema.usarMph(this) && "AUTONOMÍA".equals(tituloIzq)) {
+                tituloIzq = "AUTONOMÍA MI";
+            }
+            this.gaugeVel.setAlas(tituloIzq, valorIzq, extraIzq, tituloDer, valorDer, extraDer);
+        } catch (Throwable ignorado) {
+            // sin datos, el dibujo cae al cluster sin alas
+        }
+    }
+
+    /** Devuelve "" para los «--» y los vacíos. */
+    private String limpioDato(String texto) {
+        if (texto == null) {
+            return "";
+        }
+        String t = texto.trim();
+        if (t.length() == 0 || t.startsWith("--") || "null".equals(t)) {
+            return "";
+        }
+        return t;
+    }
+
+    /** Saca el número de un texto tipo «Bat. 59 %» → «59». */
+    private String soloNumero(String texto) {
+        if (texto == null) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < texto.length(); i++) {
+            char c = texto.charAt(i);
+            if (c >= '0' && c <= '9') {
+                sb.append(c);
+            }
+        }
+        return sb.length() == 0 ? "" : sb.toString();
+    }
+
     private void configurarGaugePrincipal() {
         boolean zUsarMph = Tema.usarMph(this);
         this.gaugeVel.setRango(0.0f, zUsarMph ? 160.0f : 260.0f, zUsarMph ? 124.0f : 200.0f);
         this.gaugeVel.setZonasVelocidad(true);
         this.gaugeVel.setEtiqueta("Velocidad", Tema.unidadVelocidad(this), 0);
+        /* v129: el estilo elegido en Ajustes (o aleatorio). */
+        this.gaugeVel.setEstilo(SelectorVelocimetro.estiloActual(this));
+        /* v137: el ancho depende del estilo (alas = todo el ancho). */
+        ViewGroup.LayoutParams lpGauge = this.gaugeVel.getLayoutParams();
+        if (lpGauge != null) {
+            int anchoGauge = this.gaugeVel.estilo() == GaugeView.ESTILO_ALAS
+                    ? ViewGroup.LayoutParams.MATCH_PARENT : lpGauge.height;
+            if (anchoGauge > 0 && lpGauge.width != anchoGauge) {
+                lpGauge.width = anchoGauge;
+                this.gaugeVel.setLayoutParams(lpGauge);
+            }
+        }
     }
 
     private void crearDock() {
@@ -1795,6 +2031,7 @@ public class MainActivity extends Activity {
                     CarreteraAnimadaView carreteraAnimadaView = new CarreteraAnimadaView(this);
                     carreteraAnimadaView.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(220)));
                     carreteraAnimadaView.setColores(iColorAcento, this.claro);
+                    carreteraAnimadaView.setFondo(Tema.fondo(this));
                     carreteraAnimadaView.setVehiculoAnimado(Tema.vehiculoAnimadoEfectivo(this), false);
                     carreteraAnimadaView.setVelocidadKmh(this.velocidadActualKmh, Tema.usarMph(this));
                     carreteraAnimadaView.setAvisosCarretera(this.limiteViaKmh, this.distanciaRadarM);
@@ -2099,6 +2336,10 @@ public class MainActivity extends Activity {
             this.valCombustible.setText(Math.round(obdManager.combustiblePct) + " %");
         }
         this.valVoltaje.setText(Float.isNaN(obdManager.voltaje) ? "-- V" : String.format(this.es, "%.1f V", Float.valueOf(obdManager.voltaje)));
+        /* v131: si no hay ningún dato, la fila de autonomía/batería no se enseña:
+           así la tarjeta no queda con hueco vacío debajo del velocímetro. */
+        ajustarFilaDatosTarjeta();
+        alimentarAlasGauge();
         String[] strArr = {"DI", "DD", "TI", "TD"};
         int i3 = 0;
         for (int i4 = 4; i3 < i4; i4 = 4) {
@@ -2443,6 +2684,11 @@ public class MainActivity extends Activity {
         pintarIconoMedia(this.mPause, android.R.drawable.ic_media_pause);
         pintarIconoMedia(this.mNext, android.R.drawable.ic_media_next);
         TextView textView = this.textos.get("w_musica");
+        /* v148: cada segundo se apunta lo que suena, para la pantalla de Música. */
+        if (ServicioMusica.haySesion) {
+            HistorialMusica.anotar(this, ServicioMusica.titulo, ServicioMusica.artista,
+                    ServicioMusica.paquete);
+        }
         if (ServicioMusica.activo && ServicioMusica.haySesion) {
             this.mPrev.setAlpha(ServicioMusica.puedeAnterior() ? 1.0f : 0.62f);
             this.mNext.setAlpha(ServicioMusica.puedeSiguiente() ? 1.0f : 0.62f);
@@ -2713,7 +2959,9 @@ public class MainActivity extends Activity {
         }
         gridLayout.removeAllViews();
         List<String> listCargar = Favoritos.cargar(this);
-        List<String> visibles = listCargar.size() > 4 ? listCargar.subList(0, 4) : listCargar;
+        /* v128: hasta 6 accesos directos (antes 4). */
+        List<String> visibles = listCargar.size() > 6 ? listCargar.subList(0, 6) : listCargar;
+        this.favoritosCompactos = visibles.size() > 4;
         if (this.favHint != null) {
             this.favHint.setVisibility(listCargar.isEmpty() ? 0 : 8);
         }
@@ -2738,11 +2986,11 @@ public class MainActivity extends Activity {
                         return MainActivity.this.m27lambda$cargarFavoritos$40$comnebulosacarlauncherMainActivity(str, string, view);
                     }
                 });
-                this.favGridDer.addView(linearLayoutCrearCeldaFavorita);
+                anadirCeldaFavorito(linearLayoutCrearCeldaFavorita);
             } catch (PackageManager.NameNotFoundException unused) {
             }
         }
-        if (visibles.size() < 4) {
+        if (visibles.size() < 6) {
             LinearLayout linearLayoutCrearCeldaFavorita2 = crearCeldaFavorita(getDrawable(android.R.drawable.ic_input_add), "Añadir", true, iColorAcento);
             linearLayoutCrearCeldaFavorita2.setContentDescription("Añadir aplicación favorita");
             linearLayoutCrearCeldaFavorita2.setOnClickListener(new View.OnClickListener() { // from class: com.nebulosa.carlauncher.MainActivity.55
@@ -2751,7 +2999,7 @@ public class MainActivity extends Activity {
                     MainActivity.this.m28lambda$cargarFavoritos$41$comnebulosacarlauncherMainActivity(view);
                 }
             });
-            this.favGridDer.addView(linearLayoutCrearCeldaFavorita2);
+            anadirCeldaFavorito(linearLayoutCrearCeldaFavorita2);
         }
     }
 
@@ -2771,18 +3019,54 @@ public class MainActivity extends Activity {
         startActivity(new Intent(this, (Class<?>) AppsActivity.class));
     }
 
+    /* v135: los accesos directos se rellenan de ARRIBA a ABAJO: tres iconos por
+       columna y, al llenarse, se empieza otra columna a la derecha. */
+    private void anadirCeldaFavorito(View celda) {
+        LinearLayout grid = this.favGridDer;
+        if (grid == null || celda == null) {
+            return;
+        }
+        grid.setOrientation(LinearLayout.HORIZONTAL);
+        int total = 0;
+        for (int i = 0; i < grid.getChildCount(); i++) {
+            View columna = grid.getChildAt(i);
+            if (columna instanceof ViewGroup) {
+                total += ((ViewGroup) columna).getChildCount();
+            }
+        }
+        int columnaNecesaria = total / 3;
+        LinearLayout columna;
+        if (columnaNecesaria >= grid.getChildCount()) {
+            columna = new LinearLayout(this);
+            columna.setOrientation(LinearLayout.VERTICAL);
+            columna.setGravity(1);
+            grid.addView(columna, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        } else {
+            columna = (LinearLayout) grid.getChildAt(columnaNecesaria);
+        }
+        columna.addView(celda);
+    }
+
+    private boolean favoritosCompactos;
+
     private LinearLayout crearCeldaFavorita(Drawable drawable, String str, boolean z, int i) {
         LinearLayout linearLayout = new LinearLayout(this);
         linearLayout.setOrientation(0);
         linearLayout.setGravity(17);
         linearLayout.setClickable(true);
         linearLayout.setFocusable(true);
-        linearLayout.setPadding(dp(4), dp(4), dp(4), dp(4));
-        LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(dp(48), dp(48));
-        layoutParams.setMargins(dp(2), 0, dp(2), 0);
+        /* v128: los accesos directos de arriba a la derecha ocupaban demasiado.
+           Celda 48→38 dp e icono 40→30 dp (se ven igual de bien y caben más). */
+        /* v128: con 5 o 6 accesos se aprieta un poco más para que quepan todos. */
+        int celda = this.favoritosCompactos ? dp(33) : dp(38);
+        int icono = this.favoritosCompactos ? dp(26) : dp(30);
+        linearLayout.setPadding(dp(2), dp(2), dp(2), dp(2));
+        LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(celda, celda);
+        layoutParams.setMargins(dp(3), 0, dp(3), 0);
         linearLayout.setLayoutParams(layoutParams);
         ImageView imageView = new ImageView(this);
-        imageView.setLayoutParams(new LinearLayout.LayoutParams(dp(40), dp(40)));
+        imageView.setLayoutParams(new LinearLayout.LayoutParams(icono, icono));
         imageView.setImageDrawable(drawable);
         if (z) {
             imageView.setColorFilter(i);
@@ -2806,31 +3090,42 @@ public class MainActivity extends Activity {
             return;
         }
         if (modo == 2) {
-            startActivity(new Intent(this, (Class<?>) NavegacionGeneralActivity.class));
+            abrirNavegacionDividida();
+            return;
+        }
+        if (modo == 3) {
+            abrirMapas();
+            return;
+        }
+        if (modo == 4) {
+            abrirMapas();
             return;
         }
         LinearLayout raiz = new LinearLayout(this);
         raiz.setOrientation(LinearLayout.VERTICAL);
         int pad = dp(18);
         raiz.setPadding(pad, pad, pad, pad);
-        android.widget.Button completo = new android.widget.Button(this);
-        completo.setText("GPS pantalla completa");
-        completo.setTextSize(18.0f);
-        android.widget.Button dividido = new android.widget.Button(this);
-        dividido.setText("Nebulosa dividido: mapa + instrucciones");
-        dividido.setTextSize(18.0f);
+
+        android.widget.Button propio = new android.widget.Button(this);
+        propio.setText("1 · Abrir GPS del coche (Magic Earth, Maps…)");
+        propio.setTextSize(18.0f);
+        android.widget.Button elegir = new android.widget.Button(this);
+        elegir.setText("Elegir la app de GPS del coche…");
+        elegir.setTextSize(15.0f);
         final android.widget.CheckBox recordar = new android.widget.CheckBox(this);
         recordar.setText("Recordar elección");
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        raiz.addView(completo, lp);
-        LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(-1, -2);
-        lp2.topMargin = dp(10);
-        raiz.addView(dividido, lp2);
-        LinearLayout.LayoutParams lp3 = new LinearLayout.LayoutParams(-1, -2);
-        lp3.topMargin = dp(12);
-        raiz.addView(recordar, lp3);
+        recordar.setTextSize(15.0f);
+
+        raiz.addView(propio, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams lpElegir = new LinearLayout.LayoutParams(-1, -2);
+        lpElegir.topMargin = dp(14);
+        raiz.addView(elegir, lpElegir);
+        LinearLayout.LayoutParams lpRecordar = new LinearLayout.LayoutParams(-1, -2);
+        lpRecordar.topMargin = dp(10);
+        raiz.addView(recordar, lpRecordar);
+
         final AlertDialog dlg = new AlertDialog.Builder(this).setTitle("Mapas").setView(raiz).create();
-        completo.setOnClickListener(new View.OnClickListener() {
+        propio.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
                 if (recordar.isChecked()) {
@@ -2840,17 +3135,132 @@ public class MainActivity extends Activity {
                 abrirMapas();
             }
         });
-        dividido.setOnClickListener(new View.OnClickListener() {
+        elegir.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
-                if (recordar.isChecked()) {
-                    Tema.prefs(MainActivity.this).edit().putInt("nav_mapas_modo", 2).apply();
-                }
                 dlg.dismiss();
-                startActivity(new Intent(MainActivity.this, (Class<?>) NavegacionGeneralActivity.class));
+                elegirAppGps();
             }
         });
         dlg.show();
+    }
+
+    /* v93: lista las apps instaladas que saben navegar (incluida la del propio
+       coche, p. ej. la de BYD) y la guarda como app de navegación de Nebulosa.
+       Después la abre con el panel flotando encima. */
+    private void elegirAppGps() {
+        java.util.LinkedHashMap<String, String> paquetes = new java.util.LinkedHashMap<>();
+        PackageManager pm = getPackageManager();
+        try {
+            Intent geo = new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q="));
+            List<ResolveInfo> lista = pm.queryIntentActivities(geo, 0);
+            if (lista != null) {
+                for (ResolveInfo info : lista) {
+                    if (info.activityInfo != null && info.activityInfo.packageName != null) {
+                        paquetes.put(info.activityInfo.packageName, etiquetaDe(pm, info));
+                    }
+                }
+            }
+        } catch (Throwable unused) {
+        }
+        try {
+            Intent mapas = new Intent(Intent.ACTION_MAIN);
+            mapas.addCategory(Intent.CATEGORY_APP_MAPS);
+            List<ResolveInfo> lista = pm.queryIntentActivities(mapas, 0);
+            if (lista != null) {
+                for (ResolveInfo info : lista) {
+                    if (info.activityInfo != null && info.activityInfo.packageName != null) {
+                        paquetes.put(info.activityInfo.packageName, etiquetaDe(pm, info));
+                    }
+                }
+            }
+        } catch (Throwable unused) {
+        }
+        for (String conocido : new String[]{"com.google.android.apps.maps", "com.Waze", "com.generalmagic.magicearth",
+                "com.autonavi.amapauto", "com.baidu.BaiduMap", "net.osmand.plus"}) {
+            try {
+                if (paquetes.containsKey(conocido)) {
+                    continue;
+                }
+                pm.getApplicationInfo(conocido, 0);
+                paquetes.put(conocido, pm.getApplicationLabel(pm.getApplicationInfo(conocido, 0)).toString());
+            } catch (Throwable unused) {
+            }
+        }
+        if (paquetes.isEmpty()) {
+            Toast.makeText(this, "No hay ninguna app de navegación instalada", 1).show();
+            return;
+        }
+        final String[] valores = paquetes.keySet().toArray(new String[0]);
+        String[] nombres = new String[valores.length];
+        for (int i = 0; i < valores.length; i++) {
+            String etiqueta = paquetes.get(valores[i]);
+            nombres[i] = etiqueta == null || etiqueta.trim().isEmpty() ? valores[i] : etiqueta + "\n" + valores[i];
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("App de GPS del coche")
+                .setItems(nombres, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialogInterface, int i) {
+                        Tema.prefs(MainActivity.this).edit().putString(Tema.K_APP_NAV, valores[i]).apply();
+                        Toast.makeText(MainActivity.this, "GPS de Nebulosa: " + valores[i], 0).show();
+                        abrirGpsConPanel();
+                    }
+                })
+                .setNegativeButton("Cancelar", null)
+                .show();
+    }
+
+    private static String etiquetaDe(PackageManager pm, ResolveInfo info) {
+        try {
+            CharSequence etiqueta = info.loadLabel(pm);
+            if (etiqueta != null && etiqueta.length() > 0) {
+                return etiqueta.toString();
+            }
+        } catch (Throwable unused) {
+        }
+        return info.activityInfo.packageName;
+    }
+
+    /* v102: el GPS real va SIEMPRE a pantalla completa con nuestro panel
+       flotante encima. Antes se le pedía a Android una pantalla dividida y en
+       muchos equipos el GPS acababa en una franja estrecha con su interfaz
+       cortada (reportado con Magic Earth). El panel flotante no reajusta la app
+       del coche: la deja entera y solo ocupa una columna a la izquierda. */
+    private void abrirGpsConPanel() {
+        try {
+            /* Sin cortinilla izquierda: abre el GPS externo (Magic Earth,
+               Google Maps, Waze…) a pantalla completa y ya está. */
+            abrirMapas();
+        } catch (Throwable t) {
+            Toast.makeText(this, "No se pudo abrir el GPS del coche", 1).show();
+        }
+    }
+
+    private void abrirGpsRealDividido() {
+        try {
+            if (SplitGps.abrirPanelDividido(this)) {
+                return;
+            }
+        } catch (Throwable unused) {
+        }
+        Toast.makeText(this, "Este equipo no admite pantalla dividida: abro el GPS completo", 1).show();
+        abrirMapas();
+    }
+
+    /* v87: si la vista dividida no se puede abrir (p. ej. el equipo no la
+       admite), no se queda en negro ni en silencio: se abre el GPS completo. */
+    private void abrirNavegacionDividida() {
+        try {
+            startActivity(new Intent(this, (Class<?>) NavegacionGeneralActivity.class));
+        } catch (Throwable t) {
+            Toast.makeText(this, "No se pudo abrir la vista dividida: abro el GPS a pantalla completa", 1).show();
+            try {
+                abrirMapas();
+            } catch (Throwable unused) {
+                Toast.makeText(this, "No se pudo abrir ninguna app de mapas", 1).show();
+            }
+        }
     }
 
     private void abrirMapas() {
@@ -2861,6 +3271,14 @@ public class MainActivity extends Activity {
     }
 
     private void abrirMusica() {
+        /* v148: el botón Música abre la pantalla propia de Nebulosa, que además
+           deja abrir la app externa si hace falta. */
+        try {
+            startActivity(new Intent(this, MusicaActivity.class));
+            return;
+        } catch (Throwable ignorado) {
+            // si algo falla, se sigue con el comportamiento de siempre
+        }
         String string = Tema.prefs(this).getString(Tema.K_APP_MUSICA, "");
         if ((string == null || string.isEmpty() || !lanzarPaquete(new String[]{string}, null)) && !lanzarPaquete(new String[]{PAQUETE_MELD, "com.spotify.music", "com.google.android.apps.youtube.music"}, null)) {
             Intent intent = new Intent("android.intent.action.MAIN");

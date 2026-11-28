@@ -1,0 +1,122 @@
+name: Compilar Ticker
+
+# Compila la app del móvil (Nebulosa Ticker), la firma con la misma clave que
+# Nebulosa y la deja como Release `ticker-vNN` con el APK adjunto.
+on:
+  push:
+    branches: [ arena/203e4db6-nebulosa ]
+    paths:
+      - 'ticker-phone/**'
+      - '.github/workflows/ticker.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  APK_NAME: NebulosaTicker.apk
+  RELEASE_TAG: ticker-v1
+
+jobs:
+  ticker:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Android SDK 34
+        run: |
+          set -o pipefail
+          {
+            set -x
+            echo "ANDROID_HOME=$ANDROID_HOME"
+            ls "$ANDROID_HOME/platforms" || true
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" || true
+            ls "$ANDROID_HOME/platforms" || true
+            ls "$ANDROID_HOME/build-tools" || true
+          } 2>&1 | tee /tmp/build.log
+
+      - name: Compilar APK (release sin firmar)
+        run: |
+          set -o pipefail
+          cd ticker-phone
+          if command -v gradle >/dev/null 2>&1; then
+            gradle --version
+            gradle :app:assembleRelease --no-daemon --stacktrace 2>&1 | tee -a /tmp/build.log
+          else
+            sh ./gradlew :app:assembleRelease --no-daemon --stacktrace 2>&1 | tee -a /tmp/build.log
+          fi
+
+      - name: Firmar con la clave estable de Nebulosa
+        run: |
+          set -e
+          git fetch -q --depth=1 origin refs/tags/nebulosa-signing:refs/tags/nebulosa-signing || true
+          mkdir -p firma out
+          if git cat-file -e nebulosa-signing:nebulosa-signing.jks 2>/dev/null; then
+            git show nebulosa-signing:nebulosa-signing.jks > firma/nebulosa.jks
+            echo "Usando keystore de la etiqueta nebulosa-signing"
+          else
+            keytool -genkeypair -keystore firma/nebulosa.jks -storetype PKCS12 \
+              -alias nebulosa -keyalg RSA -keysize 2048 -validity 10950 \
+              -storepass nebulosa2026 -keypass nebulosa2026 \
+              -dname "CN=Nebulosa, O=Nebulosa, C=ES"
+          fi
+          ENTRADA=$(ls ticker-phone/app/build/outputs/apk/release/*.apk | head -1)
+          echo "APK sin firmar: $ENTRADA"
+          BT="$ANDROID_HOME/build-tools/34.0.0"
+          "$BT/zipalign" -f -p 4 "$ENTRADA" out/alineado.apk
+          "$BT/apksigner" sign --ks firma/nebulosa.jks --ks-pass pass:nebulosa2026 \
+            --key-pass pass:nebulosa2026 --ks-key-alias nebulosa \
+            --out "out/$APK_NAME" out/alineado.apk
+          "$BT/apksigner" verify --print-certs "out/$APK_NAME" | head -5
+          ls -l out
+
+      - name: Publicar registro si falla
+        if: failure()
+        run: |
+          git config user.name "nebulosa-ci"
+          git config user.email "ci@nebulosa.local"
+          git checkout --orphan registro-ticker || true
+          git rm -rf --cached . >/dev/null 2>&1 || true
+          cp /tmp/build.log ./build.log 2>/dev/null || echo "sin log" > build.log
+          git add -f build.log
+          git commit -qm "registro de compilacion del ticker" || true
+          git tag -f "log-$RELEASE_TAG"
+          git push -f origin "refs/tags/log-$RELEASE_TAG" || true
+
+      - name: Subir APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nebulosa-ticker
+          path: out/${{ env.APK_NAME }}
+
+      - name: Publicar release
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view "$RELEASE_TAG" >/dev/null 2>&1 || gh release create "$RELEASE_TAG" \
+            --target "$GITHUB_SHA" \
+            --title "Nebulosa Ticker (app del móvil)" \
+            --notes "App del móvil: muestra las notificaciones como barra superior y las reenvía a Nebulosa por Wi-Fi (AES-256-GCM, puerto 48765). Compilada con la clave estable de Nebulosa.
+
+          Instalación: APK normal, requiere Android 8 o superior. Al abrirla, concede «Acceso a notificaciones» y «Mostrar sobre otras apps»."
+          gh release upload "$RELEASE_TAG" "out/$APK_NAME" --clobber
+
+      - name: Publicar APK en etiqueta
+        if: success()
+        run: |
+          git config user.name "nebulosa-ci"
+          git config user.email "ci@nebulosa.local"
+          cp "out/$APK_NAME" "./$APK_NAME"
+          git add -f "$APK_NAME"
+          git commit -qm "APK del ticker (artefacto de compilacion)"
+          git tag -f "apk-$RELEASE_TAG"
+          git push -f origin "refs/tags/apk-$RELEASE_TAG"

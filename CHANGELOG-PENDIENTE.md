@@ -1,239 +1,146 @@
-# Lote v86 (versionCode 86) — COMPILADO (8-nov-2026)
+name: Compilar APK
 
-## v86 · Favoritas arriba, Mapas completo/dividido, maniobras grandes y ECO/HIGH
-- **Barra superior de favoritas:** fila horizontal arriba a la derecha-centro,
-  máximo 4 apps + “+”, iconos 40 dp, sin título ni pista. Mantiene almacenamiento
-  `Favoritos`, pulsación larga para quitar y “+” para añadir.
-- **Botón general “Mapas”:** al pulsar pregunta “GPS pantalla completa” o
-  “Nebulosa dividido: mapa + instrucciones”. Opción “Recordar elección”; mantener
-  pulsado el botón Mapas borra la preferencia. No toca el botón EV/ABRP.
-- **Navegación general dividida:** nueva `NavegacionGeneralActivity` reutiliza
-  `NavegacionEscena3741`: panel izquierdo con maniobra grande, distancia,
-  instrucciones y progreso; mapa a la derecha. Botones “Abrir GPS completo” y
-  “Salir”. GPS propio en la actividad, voz y búsqueda de destino heredadas.
-- **Maniobras grandes tipo iGO/Here WeGo:** `ManiobraGrande3746` dibuja rotondas
-  con salida, bifurcaciones/desvíos, giros, cambio de sentido, llegada y recto.
-  Usa códigos OSRM y `maniobraExit`; fallback genérico si faltan datos.
-- **Anillo de velocidad:** `GaugeView` colorea el primer tercio como **ECO** y
-  etiqueta la zona roja como **HIGH**, compatible km/h/mph y temas.
-- APK: `Nebulosa-v86-gps23.apk`, versionCode 86 / 3.7.43-gps23, firma v2+v3 con
-  el mismo certificado de v85. Imágenes fuente 25/25 sin cambios.
+# Compila el APK a petición (Actions → Compilar APK → Run workflow) y lo deja
+# como artefacto descargable y en la etiqueta `apk-vNN`.
+on:
+  push:
+    branches: [ arena/203e4db6-nebulosa ]
+    # Un commit que solo toca documentación no compila nada.
+    paths-ignore:
+      - '**.md'
+  workflow_dispatch:
 
-# Lote v86 — COMPILADO (8-nov-2026) · histórico de peticiones
+permissions:
+  contents: write
 
-## Anillo de velocidad: ECO / HIGH (IMPLEMENTADO en v86)
-- En `GaugeView` / `gauge_vel`: colorear el **primer tercio** del anillo y
-  etiquetarlo **“ECO”**; en la **zona roja** existente etiquetar **“HIGH”**.
-- ECO = primer tercio del rango (km/h o mph). HIGH = desde `zonaRoja` actual.
-- No tapar valor central/unidad; compatible claro/Drácula/noche. No compilar ahora.
-- Nota: `/home/user/Nebulosa-PENDIENTE-v86-anillo-velocidad-eco-high.md`.
+env:
+  APK_NAME: Nebulosa-v173-ruta-amarilla.apk
+  RELEASE_TAG: v173
 
-## Botón GENERAL “Mapas”/GPS + vista de cruces/maniobras grandes (IMPLEMENTADO en v86)
-- **No es el botón EV/ABRP.** Es el primer botón del dock: “Mapas”, que llama
-  a `abrirMapas()` y abre la app GPS/mapas a pantalla completa.
-- Confirmado: al pulsar “Mapas” debe **dejar elegir** entre “GPS pantalla
-  completa” y “Nebulosa dividido” (mapa derecha + panel izquierdo). Opcional:
-  recordar elección / ajuste. Dentro de dividido, botón “Abrir GPS completo”.
-- Maniobras tipo **iGO/Here WeGo**: dibujo grande y anticipado de rotondas con
-  salida correcta, bifurcaciones/desvíos con carretera principal y rama,
-  carriles si hay datos, incorporaciones/salidas, giros, cambio de sentido.
-  Reutilizar códigos OSRM de `GpsConduccion3718`; aprovechar intersections/
-  bearings/lanes si existen; fallback genérico si faltan datos.
-- No compilar ahora. Nota completa:
-  `/home/user/Nebulosa-PENDIENTE-v86-navegador-split.md`.
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
 
-## Barra superior de apps favoritas (IMPLEMENTADO en v86)
-- El usuario pidió mover los accesos directos de apps favoritas desde la
-  tarjeta cuadrada derecha (`panel_fav_der` / `fav_grid_der`) a una **fila
-  horizontal alargada arriba**, centrada pero tirando hacia la derecha.
-- Diseño acordado: **máximo 5 huecos = 4 apps + botón “+”**, iconos 40–44 dp,
-  altura 56–64 dp, sin título ni pista, fondo redondeado suave. Mantener
-  pulsado para editar/quitar; “+” abre añadir favorita. No cambiar datos de
-  `Favoritos`. Evitar solape con la pastilla de giro/navegación activa.
-- **No hacer ahora ni compilar.** Esperar a acumular más cambios.
-- Nota completa: `/home/user/Nebulosa-PENDIENTE-v86-favoritas.md`.
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
 
-# Lote v85 (versionCode 85) — COMPILADO y entregado (7-nov-2026)
+      # Firma ESTABLE: el keystore se guarda una vez en la etiqueta git
+      # `nebulosa-signing` y se reutiliza en cada compilación, así los APK se
+      # instalan encima del anterior sin desinstalar (la caché de Actions no
+      # funciona en este repo: devuelve 400). Sustitúyelo por tu keystore
+      # cuando quieras firmar con el tuyo.
+      - name: Preparar firma estable
+        run: |
+          set -e
+          git config user.name "nebulosa-ci"
+          git config user.email "ci@nebulosa.local"
+          git fetch -q --depth=1 origin refs/tags/nebulosa-signing:refs/tags/nebulosa-signing || true
+          mkdir -p app/keystore
+          if git cat-file -e nebulosa-signing:nebulosa-signing.jks 2>/dev/null; then
+            git show nebulosa-signing:nebulosa-signing.jks > app/keystore/nebulosa.jks
+            echo "Usando keystore existente de la etiqueta nebulosa-signing"
+          else
+            keytool -genkeypair -keystore app/keystore/nebulosa.jks -storetype PKCS12 \
+              -alias nebulosa -keyalg RSA -keysize 2048 -validity 10950 \
+              -storepass nebulosa2026 -keypass nebulosa2026 \
+              -dname "CN=Nebulosa, O=Nebulosa, C=ES"
+            cp app/keystore/nebulosa.jks nebulosa-signing.jks
+            git add -f nebulosa-signing.jks
+            git commit -qm "keystore de firma estable de Nebulosa" || true
+            git tag -f nebulosa-signing
+            git push -f origin refs/tags/nebulosa-signing
+            echo "Keystore generado y guardado en la etiqueta nebulosa-signing"
+          fi
+          printf 'storeFile=keystore/nebulosa.jks\nstorePassword=nebulosa2026\nkeyAlias=nebulosa\nkeyPassword=nebulosa2026\n' > keystore.properties
+          cat keystore.properties
 
-## v85 · Planificador EV: calibración real, incertidumbre y plan B
-- **Calibración con viaje real.** Nuevo botón «Calibrar consumo con un viaje
-  real». Pide consumo medio (kWh/100 km), velocidad media y temperatura, y
-  convierte ese dato en consumo de referencia a 100 km/h usando el modelo de
-  velocidad/temperatura. No toma una media mixta como si fuera autopista.
-- **Consumo observado visible.** Se muestra el dato reciente del usuario
-  (18 kWh/100 km, mixto) y el acumulado (20,8 kWh/100 km) como contexto; la
-  referencia solo cambia cuando se calibra con un viaje representativo.
-- **Banda de incertidumbre ±15%.** El resumen muestra energía central y rango.
-  Nuevo ajuste «Plan conservador» (ON por defecto): calcula las paradas con
-  +15% de energía, sin ocultar la estimación central.
-- **Plan B por parada.** Cada parada muestra hasta 2 cargadores alternativos
-  cercanos (nombre, potencia y distancia a la parada). Se recuerda que OSM no
-  confirma estado en vivo: verificar en app del operador/Electromaps.
-- **Sin regresiones.** Se restauró la base v84 tras detectar otra reversión del
-  workspace; v84 (P3 + centrado), P2, Drácula II, P1 y los 25 recursos de
-  imagen originales quedan verificados. Firma v2+v3, versionCode 85.
-- APK: `Nebulosa-v85-gps22.apk`.
+      # Gradle: se usa el que trae el runner y, si no lo hay, se descarga.
+      # (La acción setup-gradle dependía del servicio de caché de Actions, que
+      # en este repositorio devuelve 400 y hacía fallar el paso sin compilar.)
+      - name: Gradle 8.7
+        run: |
+          set -o pipefail
+          {
+            set -x
+            if command -v gradle >/dev/null 2>&1; then
+              echo "gradle del runner:"
+              gradle --version
+            else
+              curl -sSL --retry 3 -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.7-bin.zip
+              file /tmp/gradle.zip || true
+              unzip -q -o /tmp/gradle.zip -d "$HOME/gradle-dist"
+              echo "$HOME/gradle-dist/gradle-8.7/bin" >> "$GITHUB_PATH"
+              "$HOME/gradle-dist/gradle-8.7/bin/gradle" --version
+            fi
+          } 2>&1 | tee /tmp/build.log
 
-# Lote v84 (versionCode 84) — COMPILADO y entregado (7-nov-2026)
+      - name: Compilar APK firmado
+        run: |
+          set -o pipefail
+          gradle :app:assembleRelease --no-daemon --stacktrace 2>&1 | tee /tmp/build.log
 
-## v84 · P3 — Eficiencia (C1, C2, C3) + coche centrado en su carril
-- **Coche centrado en su carril (petición del usuario).** En
-  `PantallaConduccionView.onDraw` el coche ya no va a un 0.60 fijo del ancho
-  (que lo pegaba al borde derecho de la calzada); ahora se sitúa en
-  `roadX(0.75, t, ancho)`, el centro del carril derecho a la altura del coche.
-  Sigue centrado también en las curvas.
-- **C1 · Bucle de dibujo limitado.** `doFrame` ya no repinta a 60 fps siempre:
-  ~30 fps en marcha, ~2 fps parado (y ~10 fps si hubo un toque reciente, para
-  que la transición de botones se vea fluida). Los eventos (setDatos, toques,
-  temporizadores de la navegación) siguen repintando al instante vía
-  `invalidate()`. Nuevo campo `ultimoDibujo3743`. Menos CPU con el coche parado.
-- **C2 · Textos del HUD cacheados.** La velocidad y el límite solo se
-  reformatean en `setDatos` cuando cambia el valor, no en cada fotograma
-  (`txtVelocidadHud`, `txtLimiteHud`). Se eliminan llamadas `dp()` huérfanas y
-  el cálculo de temperatura del HUD que nunca se dibujaba (resto del
-  descompilador).
-- **C3 · GPS por contexto.** Nuevo `ajustarRitmoGps()`: el GPS va a 250 ms solo
-  cuando la pantalla de conducción está visible y el coche se mueve; en la
-  pantalla principal o parado baja a 1000 ms / 5 m. El listener solo se
-  re-registra cuando cambia el contexto (campo `gpsRapidoActivo`).
-- **C4 omitido** (recomprimir imágenes: arriesga los sprites ya aprobados).
-- **No se toca** el ocultado de botones por debajo de 15 km/h (intencional).
-- Sin regresiones: P2 (B1/B2/B4), Drácula II, B5, P4, P1 y las 25 imágenes
-  idénticas byte a byte a v83 (CRC). Firma v2+v3, versionCode 84.
-- APK: `Nebulosa-v84-gps22.apk`.
+      # Si la compilación falla, el registro se guarda en la etiqueta git
+      # `log-vNN`: es la única forma de leerlo desde el entorno de trabajo
+      # (la descarga de logs de Actions está bloqueada).
+      - name: Publicar registro si falla
+        if: failure()
+        run: |
+          git config user.name "nebulosa-ci"
+          git config user.email "ci@nebulosa.local"
+          git checkout --orphan registro-build || true
+          git rm -rf --cached . >/dev/null 2>&1 || true
+          cp /tmp/build.log ./build.log 2>/dev/null || echo "sin log" > build.log
+          echo "== espacio en disco ==" >> build.log
+          df -h >> build.log 2>&1 || true
+          git add -f build.log
+          git commit -qm "registro de compilacion fallida" || true
+          git tag -f "log-$RELEASE_TAG"
+          git push -f origin "refs/tags/log-$RELEASE_TAG" || true
 
-# Lote v83 (versionCode 83) — COMPILADO y entregado (7-nov-2026)
+      - name: Preparar artefacto
+        run: |
+          mkdir -p out
+          cp app/build/outputs/apk/release/app-release.apk "out/${{ env.APK_NAME }}"
+          ls -l out
 
-## v83 · P2 — Seguridad y usabilidad en marcha (B1, B2, B4)
-- **B1 · Bloqueo por movimiento.** Nuevo punto único `enMarcha()` en
-  `NavegacionEscena3741` (umbral ~5 km/h con histéresis: entra ≥6, sale ≤4).
-  `buscarDestino()` en marcha abre un diálogo simplificado SIN teclado ni
-  EditText: Casa y Trabajo grandes (64 dp, 18 sp), hasta 4 recientes grandes y
-  botón de micrófono. Con el coche parado, el diálogo completo de siempre.
-  `MainActivity.actualizarInterfaz` mantiene la velocidad de la escena al día.
-- **B2 · Dictado por voz.** `RecognizerIntent.ACTION_RECOGNIZE_SPEECH` en
-  español (es-ES). Se comprueba con `resolveActivity` que exista reconocedor;
-  si no lo hay, se oculta el micrófono y se muestra «Detén el coche para
-  escribir». El resultado se reenvía vía `MainActivity.onActivityResult`
-  (código 7416) → busca el lugar y muestra resultados en botones grandes.
-- **B4 · Tráfico decorativo.** Nuevo interruptor en Ajustes «Tráfico decorativo
-  en la pantalla de conducción», **ON por defecto** (decisión del usuario).
-  Si se desactiva, `trafico()` no se dibuja; el resto de la escena no cambia.
-  Clave nueva `trafico_decorativo_v1`.
-- **B3 omitido** (el usuario rechazó el rediseño de botones). **B5 ya estaba.**
-- **No se toca** el ocultado de botones por debajo de 15 km/h (intencional).
-- Sin regresiones: Drácula II, B5, P4, P1 y los 7 sprites limpios verificados
-  en el DEX/recursos. Firma v2+v3, versionCode 83.
-- APK: `Nebulosa-v83-gps22.apk`.
+      - name: Subir APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: nebulosa-apk
+          path: out/${{ env.APK_NAME }}
+          if-no-files-found: error
 
-## v82 · (incluido en v83) Corrección: restaurado el contenido de v80 que se había perdido
-- Al compilar v81 se detectó que el fuente de trabajo había retrocedido a una
-  base anterior a v80: faltaban **Drácula II (fondo 11)**, **B5 (borrado manual
-  de recientes)** y **P4 (User-Agent único)**. El usuario lo reportó
-  («no implementaste Drácula 2»).
-- Restaurado desde `Nebulosa-fuente-v80.zip` (fuente authoritative de v80):
-  - `Tema`: FONDO_DRACULA_II=11, FONDOS/NOMBRES_FONDO con «Drácula II»,
-    esDracula/esDraculaCamino, USER_AGENT, mapeo del fondo 11.
-  - `MainActivity`: wiring Drácula II (setModoTrasero, geometría trasera
-    560×554, gravity 81, bottomMargin −20) + escena integrada.
-  - `CarreteraAnimadaView`: modo trasero + sprite carroza_trasera_transparente.
-  - `NavegacionEscena3741`: B5 (✕ por fila, Borrar todo, Deshacer 4 s).
-  - `AjustesActivity`: esDracula + Acerca de v80.
-  - `GpsConduccion3718`, `MapaRutaView`, `MiniMapaRuta3741`, `RutaEvApi`,
-    `DestinosNavegacion3742`, `Principal3718`: USER_AGENT (P4).
-  - Recurso `fondo_dracula_ii_camino_seal.jpg`.
-- P1 (A1–A8) y los 7 sprites limpios se reaplicaron/conservaron intactos.
-- Verificado en el DEX: esDraculaCamino/setModoTrasero, borrarReciente,
-  USER_AGENT, EstadoBateriaEv, tipo_vehiculo_v1, escanearPidsSoportados,
-  neumaticosDisponibles, modoTrasero. 16 jpgs (fondo Drácula II presente),
-  7 sprites limpios (CRC coincide), firma v2+v3, versionCode 82.
-- APK: `Nebulosa-v82-gps22.apk`. Instala encima de v80/v81 sin perder datos.
+      # Release de GitHub con el APK adjunto: es el enlace de descarga directo
+      # (https://github.com/<repo>/releases/download/vNN/<apk>) equivalente a
+      # las releases v85/v86. La subida de adjuntos solo puede hacerse desde el
+      # propio runner, no desde el entorno de trabajo.
+      - name: Publicar release con el APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          NOTAS="Arreglos de la pantalla de Musica: la tarjeta del reproductor se salia por abajo (no se veian barra, tiempos ni botones) y el boton + Elegir no aparecia cuando no habia ninguna sesion de musica. Ademas la barra de progreso del sistema se cambiaba de tamaño y salia como una barra vertical suelta; ahora se dibuja a mano."
+          NOTAS="$NOTAS
+          versionCode 173 · versionName 3.7.90-musica-arreglos · minSdk 24 · target 34. Firma estable: se instala encima de la v150 sin desinstalar."
+          gh release view "$RELEASE_TAG" >/dev/null 2>&1 || gh release create "$RELEASE_TAG" \
+            --target "$GITHUB_SHA" \
+            --title "Nebulosa $RELEASE_TAG · 3.7.90-musica-arreglos" \
+            --notes "$NOTAS"
+          gh release upload "$RELEASE_TAG" "out/${{ env.APK_NAME }}" --clobber
 
-## v81 · (incluido en v82) arreglo de sprites + P1 datos EV reales
-APK previo: `Nebulosa-v81-gps22.apk` (le faltaba el contenido v80; usar v82).
-
-## P1 — Datos reales de vehículo eléctrico (A1–A8)
-
-### A1 · Batería y autonomía reales en pantalla principal
-- Prioridad: SOC real por OBD (PID 015B válido, no demo) → estimación por ancla
-  manual persistida (prefijo "~") → "--" si no hay ningún dato.
-- El ancla manual del planificador EV («Batería actual») ahora se persiste en
-  claves nuevas (`ev_soc_ancla_pct`, `ev_soc_ancla_m_total`, `ev_soc_ancla_ts`);
-  la estimación descuenta los km recorridos desde el ancla con la capacidad y
-  el consumo de referencia configurados. Antes el ancla era solo memoria RAM.
-- Autonomía = SOC × capacidad / consumo; respeta km/mi. Etiquetas «Batería» /
-  «Autonomía». En combustión la etiqueta pasa a «Combustible» (antes decía
-  «Batería EV» incluso para litros, corregido).
-- Nueva clase `EstadoBateriaEv.java`; nunca usa datos de demo.
-
-### A2 · Tipo de vehículo en Ajustes
-- Nuevo ajuste «Tipo de vehículo»: Eléctrico (por defecto) / Combustión
-  (clave nueva `tipo_vehiculo_v1`).
-- En eléctrico: fuera widgets RPM y Refrigerante, fuera gauges térmicos de la
-  pantalla OBD, fuera carga/mariposa/MAP/MAF/admisión del widget Voltaje (se
-  sustituyen por batería/autonomía/capacidad/consumo), fuera PIDs térmicos y de
-  combustible en la rotación OBD, y oculto el ajuste de Depósito (litros).
-- En combustión: comportamiento anterior intacto.
-
-### A3 · Diagnóstico de PIDs soportados
-- Al conectar: escaneo de máscaras 0100/0120/0140/0160; solo se piden PIDs
-  soportados (si el adaptador no responde al escaneo, comportamiento anterior).
-- Resultado guardado en `obd_pids_soportados_v1` y visible en OBD →
-  «Diagnóstico de PIDs soportados» (✓/✗ por PID).
-- Lista de extensión configurable (`obd_pids_extra_v1`, CSV de códigos 01XX):
-  se piden en rotación y se muestra la respuesta cruda, sin decodificar.
-- NO se inventa ningún PID propietario de BYD.
-
-### A4 · Neumáticos solo con datos reales
-- La fila de presiones y el botón «Neumáticos» de la pantalla de conducción se
-  ocultan si no hay presión real por OBD (conectado y no demo). El resto de
-  botones ocupa el hueco; la escena no cambia en nada más.
-
-### A5 · Marchas simuladas eliminadas
-- Fuera el indicador P/R/N/D que encendía D por velocidad: no hay dato real.
-
-### A6 · Repostajes → Cargas (EV)
-- En eléctrico la pantalla es «Cargas»: kWh, €/kWh, tipo (Casa AC / Público AC /
-  Rápida DC) y odómetro; resumen con coste del mes, total y kWh/100 km entre
-  cargas con odómetro.
-- Formato nuevo aditivo con prefijo `E;`; los registros antiguos de litros se
-  conservan intactos y se muestran como «Histórico de combustible». En modo
-  combustión la pantalla funciona exactamente como antes.
-
-### A7 · Consumo del viaje
-- Panel Viaje: «Consumo: X Wh/km · Últ. 5 km: Y Wh/km» (n/d sin batería).
-- Los viajes guardados añaden SOC inicio/fin (campos 7–8, aditivos; -1 = n/d) y
-  el Historial muestra «· X Wh/km» en los viajes nuevos. Viajes antiguos intactos.
-
-### A8 · Demo siempre visible
-- Chip «⚠ OBD · DEMO» en color de aviso; aviso también en la pantalla OBD.
-  Los datos de demo nunca alimentan batería/autonomía ni neumáticos.
-
-### Verificación offline (criterios de aceptación del encargo)
-- EV sin OBD: sin widgets/gauges térmicos, presiones ocultas, batería "-- %",
-  autonomía "--" (nada de "-- bar" ni datos inventados).
-- Ancla + capacidad + consumo → número de autonomía en km (o mi).
-- Preferencias nuevas cargan con valores por defecto seguros; ninguna clave
-  existente cambia de nombre ni de formato.
-
-## Sprites (incluido en v81, aprobado por el usuario)
-
-### Sprite de la carroza oblicua — eliminar halo blanco de recorte
-- Afecta a `carroza_oblicua_parada.webp` y a los 6 fotogramas
-  `carroza_oblicua_galope_0..5.webp` (tema Drácula original).
-- Problema: el recorte original arrastraba un borde blanco (matte) alrededor de
-  patas, cascos, cola y contorno; se veía como un filo blanco sobre el fondo.
-- Solución: descontaminación de borde en `herramientas/limpiar_borde_carroza.py`
-  (varias pasadas hasta dejar el contorno limpio):
-  1. Deshace la mezcla con blanco en píxeles semitransparentes.
-  2. Oscurece hebras/bordes neutros claros cercanos al fondo (cola, patas,
-     contorno) para eliminar el filo blanco sin borrar riendas/tirantes.
-  3. Elimina la última línea opaca clara del contorno (retoque mínimo de alpha
-     en el borde, sin cambiar la silueta global ni las dimensiones).
-- No toca `carroza_trasera_transparente.webp` (Drácula II, aprobado).
-- Originales respaldados en `nebulosa_src/sprites_oblicuos_originales/`.
-- Verificación offline: píxeles brillantes (>150) en el anillo de borde:
-  parada 2731 → 12; galope_0 3721 → 8. WebP sin pérdida.
-- Vistas previas en `conceptos/carroza_borde_antes_despues.png`,
-  `conceptos/carroza_limpia_detalle_patas.png` y `conceptos/carroza_limpia_sola.png`.
-- Estado: **aplicado al fuente, pendiente de compilar** con el próximo lote.
+      # Además se publica como etiqueta git: así el APK se puede traer por git
+      # (mismo canal que el código) sin tocar ramas.
+      - name: Publicar APK en la etiqueta apk-vNN
+        run: |
+          git config user.name "nebulosa-ci"
+          git config user.email "ci@nebulosa.local"
+          cp "out/${{ env.APK_NAME }}" "./$APK_NAME"
+          git add -f "$APK_NAME"
+          git commit -qm "APK v173 (artefacto de compilacion)"
+          git tag -f "apk-$RELEASE_TAG"
+          git push -f origin "refs/tags/apk-$RELEASE_TAG"

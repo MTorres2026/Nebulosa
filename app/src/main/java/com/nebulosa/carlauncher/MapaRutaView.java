@@ -8,6 +8,8 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Rect;
 import android.util.AttributeSet;
+import android.location.Location;
+import java.util.ArrayList;
 import android.view.GestureDetector;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
@@ -46,6 +48,24 @@ public class MapaRutaView extends View {
     private final Paint pincelTexto;
     private RutaEvPlanner.Resultado plan;
     private int zoom;
+    /* v87: modo navegación. Reutiliza este mismo mapa (el del planificador EV,
+       que ya funcionaba) para la pantalla de navegación general dividida. */
+    private boolean nav;
+    private ArrayList<double[]> rutaNav;
+    private double destLatNav;
+    private double destLonNav;
+    private boolean seguirCoche;
+    /* v88: rumbo para dibujar la flecha del coche. */
+    private float rumbo;
+    private double ultLat;
+    private double ultLon;
+    private boolean hayUlt;
+    /* v89: cámara de navegación tipo Waze. Mapa girado al rumbo, coche fijo
+       abajo y zoom de calle, en vez de la vista general que se veía antes. */
+    private static final int ZOOM_NAV = 17;
+    private boolean rotarMapa;
+    private boolean rotandoMapa;
+    private boolean zoomManual;
 
     private static double mundoX(double d, int i) {
         return ((d + 180.0d) / 360.0d) * 256.0d * ((double) (1 << i));
@@ -76,6 +96,12 @@ public class MapaRutaView extends View {
         this.miLon = Double.NaN;
         this.zoom = 6;
         this.pendienteEncaje = true;
+        this.destLatNav = Double.NaN;
+        this.destLonNav = Double.NaN;
+        this.seguirCoche = true;
+        this.rotarMapa = true;
+        this.rotandoMapa = false;
+        this.zoomManual = false;
         this.factorEscala = 1.0d;
         this.pincel = new Paint(1);
         this.pincelTexto = new Paint(1);
@@ -95,6 +121,8 @@ public class MapaRutaView extends View {
 
             @Override // android.view.GestureDetector.SimpleOnGestureListener, android.view.GestureDetector.OnGestureListener
             public boolean onScroll(MotionEvent motionEvent, MotionEvent motionEvent2, float f, float f2) {
+                /* v88: solo un arrastre de verdad suelta el seguimiento. */
+                MapaRutaView.this.seguirCoche = false;
                 MapaRutaView.access$018(MapaRutaView.this, f);
                 MapaRutaView.access$118(MapaRutaView.this, f2);
                 MapaRutaView.this.limitarCentro();
@@ -111,6 +139,7 @@ public class MapaRutaView extends View {
         this.escala = new ScaleGestureDetector(context, new ScaleGestureDetector.SimpleOnScaleGestureListener() { // from class: com.nebulosa.carlauncher.MapaRutaView.3
             @Override // android.view.ScaleGestureDetector.SimpleOnScaleGestureListener, android.view.ScaleGestureDetector.OnScaleGestureListener
             public boolean onScale(ScaleGestureDetector scaleGestureDetector) {
+                MapaRutaView.this.seguirCoche = false;
                 MapaRutaView.access$434(MapaRutaView.this, scaleGestureDetector.getScaleFactor());
                 if (MapaRutaView.this.factorEscala > 1.25d) {
                     MapaRutaView.this.zoomAlrededor(1, scaleGestureDetector.getFocusX(), scaleGestureDetector.getFocusY());
@@ -142,6 +171,142 @@ public class MapaRutaView extends View {
     public void setUbicacion(double d, double d2) {
         this.miLat = d;
         this.miLon = d2;
+        invalidate();
+    }
+
+    public void setAcento(int i) {
+        this.acento = i;
+        invalidate();
+    }
+
+    /* v87: alimenta el mapa con la ruta de navegación activa
+       (GpsConduccion3718) en lugar del plan del planificador EV. */
+    public void setRutaNavegacion(ArrayList<double[]> arrayList, Location location, double d, double d2) {
+        boolean destinoNuevo = this.nav && (Double.compare(this.destLatNav, d) != 0 || Double.compare(this.destLonNav, d2) != 0);
+        boolean rutaNueva = this.nav && (this.rutaNav == null || this.rutaNav.size() < 2) && arrayList != null && arrayList.size() > 1;
+        this.nav = true;
+        this.rutaNav = arrayList;
+        this.destLatNav = d;
+        this.destLonNav = d2;
+        if (destinoNuevo || rutaNueva) {
+            /* v88: al aparecer una ruta el mapa se pega al coche (antes se
+               quedaba con la ruta completa y no se veía ni el coche ni la flecha). */
+            this.seguirCoche = true;
+            this.zoomManual = false;
+        }
+        if (location != null) {
+            this.miLat = location.getLatitude();
+            this.miLon = location.getLongitude();
+            if (location.hasBearing()) {
+                this.rumbo = location.getBearing();
+            } else if (this.hayUlt) {
+                this.rumbo = (float) rumboEntre(this.ultLat, this.ultLon, this.miLat, this.miLon);
+            }
+            this.ultLat = this.miLat;
+            this.ultLon = this.miLon;
+            this.hayUlt = true;
+        }
+        if (getWidth() > 0 && getHeight() > 0) {
+            if (this.seguirCoche && !Double.isNaN(this.miLat) && !Double.isNaN(this.miLon)) {
+                /* v89: sin zoom manual la cámara se queda SIEMPRE en zoom de
+                   calle (17). Antes bastaba con un `max(zoom, 16)` que se
+                   quedaba corto y se veía el mapa como una vista general. */
+                if (!this.zoomManual) {
+                    this.zoom = ZOOM_NAV;
+                }
+                this.centroX = mundoX(this.miLon, this.zoom);
+                /* El coche queda abajo (72 % de la altura): cámara de
+                   navegación, con la carretera por delante. */
+                this.centroY = mundoY(this.miLat, this.zoom) - (((double) getHeight()) * 0.22d);
+                this.iniciado = true;
+                limitarCentro();
+            } else if (this.pendienteEncaje) {
+                encajarNavegacion();
+            }
+        }
+        invalidate();
+    }
+
+    private static double rumboEntre(double d, double d2, double d3, double d4) {
+        double dAtan2 = Math.toDegrees(Math.atan2(Math.sin(Math.toRadians(d4 - d2)) * Math.cos(Math.toRadians(d3)),
+                (Math.cos(Math.toRadians(d)) * Math.sin(Math.toRadians(d3))) - ((Math.sin(Math.toRadians(d)) * Math.cos(Math.toRadians(d3))) * Math.cos(Math.toRadians(d4 - d2)))));
+        return (dAtan2 + 360.0d) % 360.0d;
+    }
+
+    /* v88: «Vamos»: pega el mapa al coche a zoom de navegación. */
+    public void iniciarNavegacion() {
+        this.nav = true;
+        this.seguirCoche = true;
+        this.zoomManual = false;
+        this.zoom = ZOOM_NAV;
+        centrarEnCoche();
+    }
+
+    /* v89: si el usuario ha girado/arrastrado el mapa, «seguir» se puede
+       recuperar sin perder el zoom que haya elegido. */
+    public void seguirConZoom(int i) {
+        this.seguirCoche = true;
+        this.zoomManual = true;
+        this.zoom = Math.max(4, Math.min(18, i));
+        centrarEnCoche();
+    }
+
+    public boolean siguiendo() {
+        return this.seguirCoche;
+    }
+
+    /* v87: vuelve a seguir al coche tras mover el mapa con el dedo. */
+    public void centrarEnCoche() {
+        this.seguirCoche = true;
+        this.pendienteEncaje = true;
+        if (!Double.isNaN(this.miLat) && !Double.isNaN(this.miLon)) {
+            this.zoom = this.zoomManual ? this.zoom : ZOOM_NAV;
+            this.centroX = mundoX(this.miLon, this.zoom);
+            this.centroY = mundoY(this.miLat, this.zoom) - (((double) getHeight()) * 0.22d);
+            this.iniciado = true;
+            limitarCentro();
+        } else {
+            encajarNavegacion();
+        }
+        invalidate();
+    }
+
+    private void encajarNavegacion() {
+        if (this.rutaNav == null || this.rutaNav.size() < 2 || getWidth() <= 0 || getHeight() <= 0) {
+            return;
+        }
+        double dMin = 90.0d;
+        double dMax = -90.0d;
+        double dMin2 = 180.0d;
+        double dMax2 = -180.0d;
+        for (int i = 0; i < this.rutaNav.size(); i++) {
+            double[] dArr = this.rutaNav.get(i);
+            dMin = Math.min(dMin, dArr[0]);
+            dMax = Math.max(dMax, dArr[0]);
+            dMin2 = Math.min(dMin2, dArr[1]);
+            dMax2 = Math.max(dMax2, dArr[1]);
+        }
+        if (!Double.isNaN(this.miLat) && !Double.isNaN(this.miLon)) {
+            dMin = Math.min(dMin, this.miLat);
+            dMax = Math.max(dMax, this.miLat);
+            dMin2 = Math.min(dMin2, this.miLon);
+            dMax2 = Math.max(dMax2, this.miLon);
+        }
+        int i2 = 3;
+        for (int i3 = 17; i3 >= 3; i3--) {
+            double dAbs = Math.abs(mundoX(dMax2, i3) - mundoX(dMin2, i3));
+            double dAbs2 = Math.abs(mundoY(dMin, i3) - mundoY(dMax, i3));
+            if (dAbs <= ((double) getWidth()) * 0.86d && dAbs2 <= ((double) getHeight()) * 0.84d) {
+                i2 = i3;
+                break;
+            }
+        }
+        this.zoom = i2;
+        this.centroX = (mundoX(dMin2, i2) + mundoX(dMax2, i2)) / 2.0d;
+        this.centroY = (mundoY(dMin, i2) + mundoY(dMax, i2)) / 2.0d;
+        this.iniciado = true;
+        this.pendienteEncaje = false;
+        limitarCentro();
         invalidate();
     }
 
@@ -217,12 +382,19 @@ public class MapaRutaView extends View {
             this.iniciado = true;
         }
         if (this.pendienteEncaje) {
-            encajar();
+            if (this.nav) {
+                encajarNavegacion();
+            } else {
+                encajar();
+            }
         }
     }
 
     @Override // android.view.View
     public boolean onTouchEvent(MotionEvent motionEvent) {
+        /* v88: aquí NO se suelta el seguimiento (un toque normal también genera
+           ACTION_MOVE y dejaba el mapa en vista general para siempre). Lo hacen
+           onScroll y onScale, que solo saltan con arrastre o pinch reales. */
         return this.escala.onTouchEvent(motionEvent) || this.gestos.onTouchEvent(motionEvent) || super.onTouchEvent(motionEvent);
     }
 
@@ -233,9 +405,33 @@ public class MapaRutaView extends View {
         this.pincel.setColor(-2299666);
         canvas.drawRect(0.0f, 0.0f, getWidth(), getHeight(), this.pincel);
         if (this.iniciado) {
+            /* v89: cámara de navegación como Waze/Maps: el mapa gira al rumbo
+               del coche y la flecha se queda quieta abajo, apuntando arriba.
+               Fuera de la navegación (o si el usuario arrastra) va norte arriba. */
+            boolean girado = this.nav && this.seguirCoche && this.rotarMapa
+                    && !Double.isNaN(this.miLat) && !Double.isNaN(this.miLon)
+                    && Math.abs(this.rumbo) > 3.0f;
+            this.rotandoMapa = girado;
+            if (girado) {
+                float[] ancla = pantalla(this.miLat, this.miLon);
+                canvas.save();
+                canvas.rotate(-this.rumbo, ancla[0], ancla[1]);
+            }
             dibujarTeselas(canvas);
             RutaEvPlanner.Resultado resultado = this.plan;
-            if (resultado != null && resultado.ruta != null && !this.plan.ruta.isEmpty()) {
+            if (this.nav) {
+                if (this.rutaNav != null && this.rutaNav.size() > 1) {
+                    dibujarRutaNavegacion(canvas);
+                    if (!Double.isNaN(this.destLatNav) && !Double.isNaN(this.destLonNav)) {
+                        dibujarExtremo(canvas, this.destLatNav, this.destLonNav, -1096636, "B");
+                    }
+                } else {
+                    this.pincelTexto.setColor(-13418155);
+                    this.pincelTexto.setTextSize(dp(17.0f));
+                    this.pincelTexto.setTextAlign(Paint.Align.CENTER);
+                    canvas.drawText("Busca un destino para ver la ruta", getWidth() / 2.0f, getHeight() / 2.0f, this.pincelTexto);
+                }
+            } else if (resultado != null && resultado.ruta != null && !this.plan.ruta.isEmpty()) {
                 dibujarRuta(canvas);
                 dibujarCargadores(canvas);
                 dibujarExtremo(canvas, this.plan.origenLat, this.plan.origenLon, -14498466, "A");
@@ -252,40 +448,52 @@ public class MapaRutaView extends View {
                 this.pincelTexto.setTextAlign(Paint.Align.CENTER);
                 canvas.drawText("Calcula una ruta para verla aquí", getWidth() / 2.0f, getHeight() / 2.0f, this.pincelTexto);
             }
+            if (girado) {
+                canvas.restore();
+                dibujarNorte(canvas);
+            }
+            this.rotandoMapa = girado;
             if (!Double.isNaN(this.miLat) && !Double.isNaN(this.miLon)) {
-                float[] fArrPantalla = pantalla(this.miLat, this.miLon);
-                this.pincel.setStyle(Paint.Style.FILL);
-                this.pincel.setColor(-1);
-                canvas.drawCircle(fArrPantalla[0], fArrPantalla[1], dp(10.0f), this.pincel);
-                this.pincel.setColor(-14326805);
-                canvas.drawCircle(fArrPantalla[0], fArrPantalla[1], dp(7.0f), this.pincel);
+                if (this.nav) {
+                    dibujarFlechaCoche(canvas);
+                } else {
+                    float[] fArrPantalla = pantalla(this.miLat, this.miLon);
+                    this.pincel.setStyle(Paint.Style.FILL);
+                    this.pincel.setColor(-1);
+                    canvas.drawCircle(fArrPantalla[0], fArrPantalla[1], dp(10.0f), this.pincel);
+                    this.pincel.setColor(-14326805);
+                    canvas.drawCircle(fArrPantalla[0], fArrPantalla[1], dp(7.0f), this.pincel);
+                }
             }
             dibujarAtribucion(canvas);
         }
     }
 
     private void dibujarTeselas(Canvas canvas) {
-        Bitmap bitmapTesela;
-        double width = this.centroX - (((double) getWidth()) / 2.0d);
-        double height = this.centroY - (((double) getHeight()) / 2.0d);
+        double ancho = getWidth();
+        double alto = getHeight();
+        double baseX = this.centroX - (ancho / 2.0d);
+        double baseY = this.centroY - (alto / 2.0d);
+        /* v89: con el mapa girado las esquinas visibles caen fuera del
+           rectángulo recto: hay que pedir teselas de más o quedarían huecos. */
+        double margen = this.rotandoMapa ? (Math.hypot(ancho, alto) - Math.min(ancho, alto)) / 2.0d : 0.0d;
         double d = 256.0d;
-        int iFloor = (int) Math.floor(width / 256.0d);
-        int iFloor2 = (int) Math.floor((((double) getWidth()) + width) / 256.0d);
-        int iFloor3 = (int) Math.floor(height / 256.0d);
-        int iFloor4 = (int) Math.floor((((double) getHeight()) + height) / 256.0d);
         int i = 1 << this.zoom;
-        while (iFloor <= iFloor2) {
-            int i2 = iFloor3;
-            while (i2 <= iFloor4) {
-                if (i2 >= 0 && i2 < i && (bitmapTesela = tesela(this.zoom, ((iFloor % i) + i) % i, i2)) != null) {
-                    canvas.drawBitmap(bitmapTesela, (float) ((((double) iFloor) * d) - width), (float) ((((double) i2) * d) - height), this.pincel);
+        int iFloor = (int) Math.floor((baseX - margen) / d);
+        int iFloor2 = (int) Math.floor((baseX + ancho + margen) / d);
+        int iFloor3 = (int) Math.floor((baseY - margen) / d);
+        int iFloor4 = (int) Math.floor((baseY + alto + margen) / d);
+        for (int ix = iFloor; ix <= iFloor2; ix++) {
+            int tx = ((ix % i) + i) % i;
+            for (int iy = iFloor3; iy <= iFloor4; iy++) {
+                if (iy < 0 || iy >= i) {
+                    continue;
                 }
-                i2++;
-                width = width;
-                d = 256.0d;
+                Bitmap bitmapTesela = tesela(this.zoom, tx, iy);
+                if (bitmapTesela != null) {
+                    canvas.drawBitmap(bitmapTesela, (float) ((ix * d) - baseX), (float) ((iy * d) - baseY), this.pincel);
+                }
             }
-            iFloor++;
-            d = 256.0d;
         }
     }
 
@@ -315,6 +523,97 @@ public class MapaRutaView extends View {
         this.pincel.setColor(this.acento);
         this.pincel.setStrokeWidth(dp(4.5f));
         canvas.drawPath(path, this.pincel);
+    }
+
+    /* v88: flecha del coche orientada al rumbo, como en un navegador.
+       v89: más grande y, si el mapa va girado, siempre apuntando hacia arriba. */
+    private void dibujarFlechaCoche(Canvas canvas) {
+        float[] fArrPantalla = pantalla(this.miLat, this.miLon);
+        int iSave = canvas.save();
+        canvas.translate(fArrPantalla[0], fArrPantalla[1]);
+        this.pincel.setStyle(Paint.Style.FILL);
+        this.pincel.setColor(805306368);
+        canvas.drawCircle(0.0f, dp(4.0f), dp(29.0f), this.pincel);
+        this.pincel.setColor(872415231);
+        canvas.drawCircle(0.0f, 0.0f, dp(32.0f), this.pincel);
+        canvas.rotate(this.rotandoMapa ? 0.0f : this.rumbo);
+        Path path = new Path();
+        float f = dp(27.0f);
+        float f2 = dp(18.0f);
+        path.moveTo(0.0f, -f);
+        path.lineTo(f2, f * 0.72f);
+        path.lineTo(0.0f, f * 0.34f);
+        path.lineTo(-f2, f * 0.72f);
+        path.close();
+        this.pincel.setStyle(Paint.Style.STROKE);
+        this.pincel.setStrokeWidth(dp(4.0f));
+        this.pincel.setStrokeJoin(Paint.Join.ROUND);
+        this.pincel.setColor(-1);
+        canvas.drawPath(path, this.pincel);
+        this.pincel.setStyle(Paint.Style.FILL);
+        this.pincel.setColor(-1);
+        canvas.drawPath(path, this.pincel);
+        canvas.restoreToCount(iSave);
+    }
+
+    /* v89: brújula del mapa girado (norte arriba del todo = rumbo 0). */
+    private void dibujarNorte(Canvas canvas) {
+        float cx = getWidth() - dp(26.0f);
+        float cy = dp(26.0f);
+        float radio = dp(15.0f);
+        this.pincel.setStyle(Paint.Style.FILL);
+        this.pincel.setColor(0xCC0B1016);
+        canvas.drawCircle(cx, cy, radio, this.pincel);
+        this.pincel.setStyle(Paint.Style.STROKE);
+        this.pincel.setStrokeWidth(dp(1.5f));
+        this.pincel.setColor(0x66FFFFFF);
+        canvas.drawCircle(cx, cy, radio, this.pincel);
+        int iSave = canvas.save();
+        canvas.rotate(-this.rumbo, cx, cy);
+        Path path = new Path();
+        path.moveTo(cx, cy - dp(9.0f));
+        path.lineTo(cx + dp(5.0f), cy + dp(2.0f));
+        path.lineTo(cx, cy - dp(1.0f));
+        path.lineTo(cx - dp(5.0f), cy + dp(2.0f));
+        path.close();
+        this.pincel.setStyle(Paint.Style.FILL);
+        this.pincel.setColor(this.acento);
+        canvas.drawPath(path, this.pincel);
+        this.pincelTexto.setFakeBoldText(true);
+        this.pincelTexto.setTextSize(dp(8.0f));
+        this.pincelTexto.setTextAlign(Paint.Align.CENTER);
+        this.pincelTexto.setColor(-1);
+        canvas.drawText("N", cx, cy + dp(11.0f), this.pincelTexto);
+        canvas.restoreToCount(iSave);
+    }
+
+    private void dibujarRutaNavegacion(Canvas canvas) {
+        Path path = new Path();
+        int iMax = Math.max(1, this.rutaNav.size() / 1800);
+        boolean z = true;
+        for (int i = 0; i < this.rutaNav.size(); i += iMax) {
+            double[] dArr = this.rutaNav.get(i);
+            float[] fArrPantalla = pantalla(dArr[0], dArr[1]);
+            if (z) {
+                path.moveTo(fArrPantalla[0], fArrPantalla[1]);
+                z = false;
+            } else {
+                path.lineTo(fArrPantalla[0], fArrPantalla[1]);
+            }
+        }
+        double[] dArr2 = this.rutaNav.get(this.rutaNav.size() - 1);
+        float[] fArrPantalla2 = pantalla(dArr2[0], dArr2[1]);
+        path.lineTo(fArrPantalla2[0], fArrPantalla2[1]);
+        this.pincel.setStyle(Paint.Style.STROKE);
+        this.pincel.setStrokeJoin(Paint.Join.ROUND);
+        this.pincel.setStrokeCap(Paint.Cap.ROUND);
+        this.pincel.setColor(-419430401);
+        this.pincel.setStrokeWidth(dp(8.0f));
+        canvas.drawPath(path, this.pincel);
+        this.pincel.setColor(this.acento);
+        this.pincel.setStrokeWidth(dp(4.5f));
+        canvas.drawPath(path, this.pincel);
+        this.pincel.setStyle(Paint.Style.FILL);
     }
 
     private void dibujarCargadores(Canvas canvas) {
@@ -436,6 +735,7 @@ public class MapaRutaView extends View {
         double d2 = f2;
         double dPow = Math.pow(2.0d, iMax - this.zoom);
         this.zoom = iMax;
+        this.zoomManual = true;
         this.centroX = (((width + d) * dPow) - d) + (((double) getWidth()) / 2.0d);
         this.centroY = (((height + d2) * dPow) - d2) + (((double) getHeight()) / 2.0d);
         limitarCentro();
