@@ -132,6 +132,11 @@ public class AjustesActivity extends Activity {
 
     void m14lambda$crearFondos$2$comnebulosacarlauncherAjustesActivity(int i, View view) {
         Tema.prefs(this).edit().putInt(Tema.K_FONDO, i).apply();
+        /* v184: el fondo de Drácula ya no pinta nada; si venía elegido, se pasa
+           al azul marino con el logotipo de BYD sin tocar el resto de ajustes. */
+        if (Tema.esDracula(i)) {
+            Tema.prefs(this).edit().putInt(Tema.K_FONDO, Tema.FONDO_MARINO).apply();
+        }
         recreate();
     }
 

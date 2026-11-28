@@ -41,6 +41,8 @@ public class CuadroClusterView extends View {
     private final RectF caja = new RectF();
 
     private Bitmap escena;
+    /* v184: logotipo de BYD en la esquina del cuadro, tenue. */
+    private Bitmap logo;
     private Bitmap coche;
 
     private final Runnable bucle;
@@ -124,6 +126,7 @@ public class CuadroClusterView extends View {
         setBackgroundColor(Color.TRANSPARENT);
         this.coche = cargar(R.drawable.coche_blanco_noche);
         this.escena = cargar(R.drawable.cuadro_escena_noche);
+        this.logo = cargar(R.drawable.logo_byd);
         this.t.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
         setContentDescription("Cuadro del coche: carretera, velocidad y navegación");
         setClickable(true);
@@ -302,6 +305,7 @@ public class CuadroClusterView extends View {
         this.curvaSuave += (this.curvaObjetivo - this.curvaSuave) * 0.06f;
 
         dibujarEscena(canvas, w, h);
+        dibujarLogo(canvas, w, h);
         dibujarCalzada(canvas, w, h);
         dibujarCoche(canvas, w, h);
         dibujarVelocidad(canvas, w, h);
@@ -328,6 +332,21 @@ public class CuadroClusterView extends View {
                 new float[]{0.0f, 0.26f, 0.60f, 1.0f}, Shader.TileMode.CLAMP));
         canvas.drawRect(0, 0, w, h, p);
         p.setShader(null);
+    }
+
+    /** v184: logotipo de BYD discretamente en la esquina inferior izquierda. */
+    private void dibujarLogo(Canvas canvas, float w, float h) {
+        if (this.logo == null) {
+            return;
+        }
+        float ancho = w * 0.16f;
+        float alto = ancho * this.logo.getHeight() / this.logo.getWidth();
+        float izq = w * 0.045f;
+        float arr = h - (h * 0.055f) - alto;
+        p.setAlpha(105);
+        caja.set(izq, arr, izq + ancho, arr + alto);
+        canvas.drawBitmap(this.logo, null, caja, p);
+        p.setAlpha(255);
     }
 
     /** Líneas discontinuas del carril, con perspectiva y curvatura de la ruta. */

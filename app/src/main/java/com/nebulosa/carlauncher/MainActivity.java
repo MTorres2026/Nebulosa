@@ -72,7 +72,9 @@ public class MainActivity extends Activity {
     /* v175: cuadro pequeño del coche incrustado en la pantalla de inicio. */
     private CuadroClusterView cuadroCluster;
     /* v181: widget de mapa entre el velocímetro y el cuadro. */
-    private MapaWidgetView mapaWidget;
+    /* v184: batería y consumos en el hueco del velocímetro (y como widget). */
+    private WidgetEnergia widgetEnergiaCaja;
+    private WidgetEnergia widgetEnergia;
     private boolean gpsMinimizadoDescartado;
     private View panelVelocidadDigital;
     private TextView velocidadDigitalTxt;
@@ -177,11 +179,6 @@ public class MainActivity extends Activity {
     private long ultimaMuestraSocMs = 0;
     /* P1 (A4): estado de compacidad y de neumáticos reales. */
     private boolean compacto3742 = false;
-    /** v182: ensancha la columna del mapa una sola vez, sin pelear con el layout. */
-    private boolean anchoMapaAplicado;
-    /** v182: capa a pantalla completa donde vive el mapa cuando se amplía. */
-    private View marcoMapaGrande;
-    private int panelVelocidadDigitalAntes = View.VISIBLE;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable tick = new Runnable() { // from class: com.nebulosa.carlauncher.MainActivity.2
         @Override // java.lang.Runnable
@@ -400,9 +397,6 @@ public class MainActivity extends Activity {
 
     @Override // android.app.Activity
     protected void onDestroy() {
-        if (this.mapaWidget != null) {
-            this.mapaWidget.cerrar();
-        }
         if (this.barraTicker != null) {
             this.barraTicker.cerrar();
             this.barraTicker = null;
@@ -545,9 +539,6 @@ public class MainActivity extends Activity {
             this.velocidadGpsKmh = this.velocidadFiltradaKmh;
         }
         this.ultimaUbicacion = location;
-        if (this.mapaWidget != null) {
-            this.mapaWidget.setUbicacion(location);
-        }
         actualizarInterfaz();
         actualizarAvisosDesdeUbicacion(location);
         ubicacionConduccion3718(location);
@@ -592,6 +583,7 @@ public class MainActivity extends Activity {
         setContentView(R.layout.activity_main);
         engancharTicker();
         this.fondo = (FondoNebulosaView) findViewById(R.id.fondo);
+        migrarFondoMarino();
         ObdManager.get().iniciarContexto(this);
         this.gaugeVel = (GaugeView) findViewById(R.id.gauge_vel);
         this.widgetsGrid = (GridLayout) findViewById(R.id.widgets_grid);
@@ -612,17 +604,13 @@ public class MainActivity extends Activity {
         this.panelViaje = findViewById(R.id.panel_viaje);
         this.grafica = (GraficaView) findViewById(R.id.grafica);
         this.carreteraAnimada = (CarreteraAnimadaView) findViewById(R.id.carretera_animada);
-        this.mapaWidget = (MapaWidgetView) findViewById(R.id.mapa_widget);
-        if (this.mapaWidget != null) {
-            this.mapaWidget.setOyente(new MapaWidgetView.Oyente() {
+        /* v184: fuera el mapa de la pantalla de inicio; en su hueco, energía. */
+        this.widgetEnergiaCaja = (WidgetEnergia) findViewById(R.id.widget_energia);
+        if (this.widgetEnergiaCaja != null) {
+            this.widgetEnergiaCaja.setOnClickListener(new View.OnClickListener() {
                 @Override
-                public void alTocar(MapaWidgetView vista) {
-                    alternarMapaGrande();
-                }
-
-                @Override
-                public void alMantener(MapaWidgetView vista) {
-                    alternarMapaGrande();
+                public void onClick(View v) {
+                    startActivity(new Intent(MainActivity.this, (Class<?>) RepostajesActivity.class));
                 }
             });
         }
@@ -890,85 +878,6 @@ public class MainActivity extends Activity {
         return true;
     }
 
-    /**
-     * v182: el mapa va al lado del velocímetro y mide lo mismo de ancho que él.
-     * En el móvil (poca altura) la columna de datos queda estrecha y se le da un
-     * mínimo; en el cuadro del coche no se toca para no empujar el velocímetro.
-     */
-    private void ajustarAnchoMapa() {
-        View tarjeta = findViewById(R.id.tarjeta_mapa);
-        View columna = findViewById(R.id.columna_estado);
-        View vista = findViewById(R.id.mapa_widget);
-        if (tarjeta == null || columna == null || vista == null) {
-            return;
-        }
-        /* Ancho: el del velocímetro, con un mínimo para el móvil. Una sola vez. */
-        if (!this.anchoMapaAplicado) {
-            int ancho = this.gaugeVel == null ? 0 : this.gaugeVel.getLayoutParams().width;
-            if (ancho > 0) {
-                this.anchoMapaAplicado = true;
-                int pantalla = getResources().getDisplayMetrics().widthPixels;
-                int minimo = Math.min(dp(330), Math.round(pantalla * 0.46f));
-                LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) tarjeta.getLayoutParams();
-                lp.width = Math.max(ancho, minimo);
-                lp.weight = 0.0f;
-                tarjeta.setLayoutParams(lp);
-                /* La columna del velocímetro se queda con lo que sobre. */
-                ViewGroup.LayoutParams lpc = columna.getLayoutParams();
-                lpc.width = 0;
-                if (lpc instanceof LinearLayout.LayoutParams) {
-                    ((LinearLayout.LayoutParams) lpc).weight = 1.0f;
-                    columna.setLayoutParams(lpc);
-                }
-            }
-        }
-        /* Alto: el del velocímetro y sus accesos, para que el mapa no quede
-           corto en el coche ni estire la fila en el móvil. */
-        int alto = columna.getHeight() - tarjeta.getPaddingTop() - tarjeta.getPaddingBottom();
-        ViewGroup.LayoutParams lpv = vista.getLayoutParams();
-        if (alto > dp(90) && Math.abs(lpv.height - alto) > dp(6)) {
-            lpv.height = alto;
-            vista.setLayoutParams(lpv);
-        }
-    }
-
-    /** v182: el mapa se amplía a pantalla completa sobre la propia pantalla de inicio. */
-    private void alternarMapaGrande() {
-        if (this.mapaWidget == null) {
-            return;
-        }
-        ViewGroup caja = (ViewGroup) findViewById(R.id.tarjeta_mapa);
-        View raiz = findViewById(R.id.raiz);
-        if (caja == null || !(raiz instanceof ViewGroup)) {
-            return;
-        }
-        if (this.marcoMapaGrande != null) {
-            /* Volver: el mapa regresa a su hueco, al lado del velocímetro. */
-            this.mapaWidget.setModo(MapaWidgetView.MODO_WIDGET);
-            ((ViewGroup) this.marcoMapaGrande).removeView(this.mapaWidget);
-            caja.addView(this.mapaWidget, new LinearLayout.LayoutParams(-1, -1));
-            ((ViewGroup) raiz).removeView(this.marcoMapaGrande);
-            this.marcoMapaGrande = null;
-            if (this.panelVelocidadDigital != null) {
-                this.panelVelocidadDigital.setVisibility(this.panelVelocidadDigitalAntes);
-            }
-            return;
-        }
-        if (this.panelVelocidadDigital != null) {
-            this.panelVelocidadDigitalAntes = this.panelVelocidadDigital.getVisibility();
-        }
-        this.mapaWidget.setModo(MapaWidgetView.MODO_GRANDE);
-        caja.removeView(this.mapaWidget);
-        FrameLayout marco = new FrameLayout(this);
-        marco.setBackgroundColor(0xF2060A12);
-        marco.addView(this.mapaWidget, new FrameLayout.LayoutParams(-1, -1));
-        ((ViewGroup) raiz).addView(marco, new FrameLayout.LayoutParams(-1, -1));
-        this.marcoMapaGrande = marco;
-        if (this.panelVelocidadDigital != null) {
-            this.panelVelocidadDigital.setVisibility(View.GONE);
-        }
-    }
-
     void m56lambda$onCreate$17$comnebulosacarlauncherMainActivity(View view) {
         int iDp;
         int iMax;
@@ -1011,7 +920,6 @@ public class MainActivity extends Activity {
             layoutParams.width = ancho;
             this.gaugeVel.setLayoutParams(layoutParams);
         }
-        ajustarAnchoMapa();
         CarreteraAnimadaView carreteraAnimadaView = this.carreteraAnimada;
         if (carreteraAnimadaView == null || !(carreteraAnimadaView.getParent() instanceof View)) {
             return;
@@ -1090,6 +998,15 @@ public class MainActivity extends Activity {
         } catch (Exception unused) {
         }
         return super.dispatchTouchEvent(motionEvent);
+    }
+
+    /* v184: Drácula ha dejado de tener sentido en la pantalla nueva: quien lo
+       tuviera elegido pasa al azul marino con el logotipo de BYD, una sola vez. */
+    private void migrarFondoMarino() {
+        int fondoActual = Tema.fondo(this);
+        if (Tema.esDracula(fondoActual)) {
+            Tema.prefs(this).edit().putInt(Tema.K_FONDO, Tema.FONDO_MARINO).apply();
+        }
     }
 
     @Override // android.app.Activity
@@ -1216,6 +1133,9 @@ public class MainActivity extends Activity {
             carreteraAnimadaView.setColores(iColorAcento, this.claro);
         }
         configurarEscenaAnimada();
+        if (this.widgetEnergia != null) {
+            this.widgetEnergia.setColores(iColorAcento, this.cTexto, this.cSec);
+        }
         recolorear(findViewById(R.id.col_principal), iColorAcento);
         this.mPlay.setBackgroundTintList(ColorStateList.valueOf(iColorAcento));
         this.mPause.setBackgroundTintList(ColorStateList.valueOf(iColorAcento));
@@ -2017,6 +1937,7 @@ public class MainActivity extends Activity {
         this.widgetsGrid.removeAllViews();
         this.carreterasWidget.clear();
         this.textos.clear();
+        this.widgetEnergia = null;
         this.gaugeRpm = null;
         this.gaugeTemp = null;
         int iColorAcento = Tema.colorAcento(this);
@@ -2129,6 +2050,14 @@ public class MainActivity extends Activity {
                     break;
                 case "gps":
                     this.textos.put("w_gps", anadirTexto(linearLayoutCrearTarjeta, "Sin señal GPS", 14.0f, false));
+                    break;
+                case "energia":
+                    /* v184: utilidad real en el hueco del GPS. */
+                    WidgetEnergia energia = new WidgetEnergia(this);
+                    energia.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(150)));
+                    energia.setColores(iColorAcento, this.cTexto, this.cSec);
+                    this.widgetEnergia = energia;
+                    linearLayoutCrearTarjeta.addView(energia);
                     break;
                 case "rpm":
                     GaugeView gaugeView = new GaugeView(this);
@@ -2547,6 +2476,7 @@ public class MainActivity extends Activity {
             this.viajeStats.setText(strConstruirResumenViaje.replace("\n", "   ·   "));
             this.grafica.setDatos(this.muestras, Tema.colorAcento(this), this.claro);
         }
+        pintarEnergia();
         if (this.textos.containsKey("w_gps")) {
             Location location = this.ultimaUbicacion;
             if (location == null) {
@@ -2582,6 +2512,66 @@ public class MainActivity extends Activity {
                 textView4.setTextColor(z4 ? -495247 : Tema.colorAcento(this));
             }
         }
+    }
+
+    /** v184: vuelca batería, autonomía y costes de carga en la caja y el widget. */
+    private void pintarEnergia() {
+        if (this.widgetEnergia == null && this.widgetEnergiaCaja == null) {
+            return;
+        }
+        float metrosTotales = Tema.prefs(this).getFloat(Tema.K_DIST_TOTAL, 0.0f)
+                + (this.distanciaM - this.distanciaGuardadaM);
+        EstadoBateriaEv bat = EstadoBateriaEv.obtener(this, metrosTotales);
+        float autonomia = EstadoBateriaEv.autonomiaKm(this, bat.pct);
+        float ref = Tema.consumoEvWhKm(this);
+        float obs = Tema.prefs(this).getFloat(Tema.K_EV_CALIB_OBS,
+                Tema.prefs(this).getFloat(Tema.K_EV_CONSUMO_OBS, Float.NaN));
+        double[] costes = costesDeCarga();
+        boolean mph = Tema.usarMph(this);
+        if (this.widgetEnergia != null) {
+            this.widgetEnergia.setDatos(bat.pct, bat.estimada, autonomia, ref, obs,
+                    costes[0], costes[1], costes[2] > 0.5d, mph);
+        }
+        if (this.widgetEnergiaCaja != null) {
+            this.widgetEnergiaCaja.setDatos(bat.pct, bat.estimada, autonomia, ref, obs,
+                    costes[0], costes[1], costes[2] > 0.5d, mph);
+        }
+    }
+
+    /** Coste de la última carga y del mes: {última, mes, número de registros}. */
+    private double[] costesDeCarga() {
+        double ultima = 0.0d;
+        double mes = 0.0d;
+        double cuantas = 0.0d;
+        String regs = Tema.prefs(this).getString(Tema.K_REPOSTAJES, "");
+        if (regs == null || regs.isEmpty()) {
+            return new double[]{0.0d, 0.0d, 0.0d};
+        }
+        Calendar calendario = Calendar.getInstance();
+        int mesActual = calendario.get(Calendar.MONTH);
+        int anyoActual = calendario.get(Calendar.YEAR);
+        for (String linea : regs.split("\n")) {
+            if (!linea.startsWith("E;")) {
+                continue;
+            }
+            String[] partes = linea.split(";");
+            if (partes.length < 6) {
+                continue;
+            }
+            try {
+                long millis = Long.parseLong(partes[1]);
+                double coste = Double.parseDouble(partes[2]) * Double.parseDouble(partes[3]);
+                cuantas += 1.0d;
+                ultima = coste;
+                calendario.setTimeInMillis(millis);
+                if (calendario.get(Calendar.MONTH) == mesActual && calendario.get(Calendar.YEAR) == anyoActual) {
+                    mes += coste;
+                }
+            } catch (NumberFormatException ignorado) {
+                // registro corrupto: se salta
+            }
+        }
+        return new double[]{ultima, mes, cuantas};
     }
 
     private String construirResumenViaje(float f) {
@@ -3589,16 +3579,8 @@ public class MainActivity extends Activity {
         cluster.setLimite(this.limiteViaKmh);
         /* Marcha y modo como en el cuadro del coche: en marcha, HIGH; parado, ECO. */
         cluster.setMarcha("D", this.velocidadActualKmh > 0.7f ? "HIGH" : "ECO");
-        MapaWidgetView mapa = this.mapaWidget;
-        if (mapa != null) {
-            mapa.setAcento(Tema.colorAcento(this));
-            mapa.setLimite(this.limiteViaKmh);
-            mapa.setUbicacion(this.ultimaUbicacion);
-            NavegacionEscena3741 navMapa = this.navegacionEscena3741;
-            GpsConduccion3718 gpsMapa = navMapa == null ? null : navMapa.gps();
-            mapa.setRuta(gpsMapa == null ? null : gpsMapa.ruta(),
-                    gpsMapa == null ? "" : gpsMapa.destinoNombre());
-        }
+        /* v184: la caja de energía se refresca junto al cuadro. */
+        pintarEnergia();
 
         NavegacionEscena3741 nav = this.navegacionEscena3741;
         boolean visible = nav != null && nav.gps() != null && nav.gps().tieneDestino() && !this.gpsMinimizadoDescartado;
