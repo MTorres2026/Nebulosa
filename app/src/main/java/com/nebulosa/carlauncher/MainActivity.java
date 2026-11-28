@@ -1082,7 +1082,25 @@ public class MainActivity extends Activity {
         Tema.prefs(this).edit().putFloat(Tema.K_DIST_TOTAL, f3).apply();
     }
 
+    /**
+     * v189: la escena del coche (CuadroClusterView) solo se pinta con el fondo
+     * propio de la app. Con Drácula o cualquier fondo antiguo se oculta entera:
+     * así el fondo se ve limpio y no se mezclan las dos escenas.
+     */
+    private void aplicarEscenaDelFondo() {
+        boolean conEscena = Tema.fondoConEscenaCoche(Tema.fondo(this));
+        View cuadro = this.cuadroCluster;
+        if (cuadro != null) {
+            cuadro.setVisibility(conEscena ? View.VISIBLE : View.INVISIBLE);
+        }
+        View tarjeta = findViewById(R.id.tarjeta_cuadro);
+        if (tarjeta != null) {
+            tarjeta.setBackgroundResource(conEscena ? R.drawable.card_tech : 0);
+        }
+    }
+
     private void aplicarTema() {
+        aplicarEscenaDelFondo();
         this.fondo.setPreset(Tema.fondo(this));
         boolean zEsClaro = Tema.esClaro(this);
         this.claro = zEsClaro;

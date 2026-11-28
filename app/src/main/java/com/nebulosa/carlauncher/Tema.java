@@ -126,6 +126,15 @@ public final class Tema {
         return FONDO_MARINO_PALETA;
     }
 
+    /**
+     * v189: el fondo propio de la app es el marino con el logotipo de BYD y la
+     * escena del coche. El resto de fondos (Drácula, playas, bosques…) son otra
+     * cosa: van solos, sin la escena encima, para que nada se mezcle.
+     */
+    public static boolean fondoConEscenaCoche(int i) {
+        return i == FONDO_MARINO || i == FONDO_TECH;
+    }
+
     public static boolean esClaroFondo(int i) {
         return i == 5;
     }
