@@ -1110,9 +1110,9 @@ public class MainActivity extends Activity {
             textViewVelocidadUnidadTema.setTextColor(this.cSec);
         }
         this.panelViaje.setBackgroundResource(i);
-        View tarjetaDatos = findViewById(R.id.tarjeta_datos);
-        if (tarjetaDatos != null) {
-            tarjetaDatos.setBackgroundResource(i);
+        View filaDatos = findViewById(R.id.fila_ruedas);
+        if (filaDatos != null && filaDatos.getParent() instanceof View) {
+            ((View) filaDatos.getParent()).setBackgroundResource(R.drawable.card_tech_tenue);
         }
         CarreteraAnimadaView carreteraAnimadaView = this.carreteraAnimada;
         if (carreteraAnimadaView != null) {
