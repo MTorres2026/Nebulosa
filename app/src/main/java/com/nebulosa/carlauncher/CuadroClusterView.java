@@ -53,7 +53,8 @@ public class CuadroClusterView extends View {
     private float balanceo;
     private float velocidadBalanceo;
     private float freno;
-    private float tiempo;
+    /* Reloj de la animación (segundos), para las ondas del balanceo. */
+    private float relojAnim;
     private float velocidadAnterior;
     private final java.util.Random azar = new java.util.Random();
 
@@ -406,7 +407,7 @@ public class CuadroClusterView extends View {
         /* Muelle vertical: la calzada empuja el coche y el muelle lo devuelve. */
         float rigidez = 55.0f;
         float amortiguacion = 7.0f;
-        float bache = (float) (Math.sin(tiempo * 9.0d) * 0.30d) * (0.15f + intensidad);
+        float bache = (float) (Math.sin(relojAnim * 9.0d) * 0.30d) * (0.15f + intensidad);
         float empuje = (float) (azar.nextGaussian() * 1.10f * (0.25f + intensidad)) + bache;
         this.velocidadBote += ((-rigidez * this.bote) - (amortiguacion * this.velocidadBote) + empuje) * dt;
         this.bote += this.velocidadBote * dt;
@@ -420,8 +421,8 @@ public class CuadroClusterView extends View {
 
         /* Balanceo lateral: la carrocería nunca va recta del todo. Dos ondas
            lentas desfasadas (siempre presentes) más los baches del asfalto. */
-        tiempo += dt;
-        float onda = (float) (Math.sin(tiempo * 1.35d) * 0.55d) + (float) (Math.sin(tiempo * 0.47d + 1.7d) * 0.35d);
+        relojAnim += dt;
+        float onda = (float) (Math.sin(relojAnim * 1.35d) * 0.55d) + (float) (Math.sin(relojAnim * 0.47d + 1.7d) * 0.35d);
         float rigidezB = 30.0f;
         float amortiguacionB = 5.0f;
         float empujeB = (float) (azar.nextGaussian() * 0.9f * (0.2f + intensidad));
