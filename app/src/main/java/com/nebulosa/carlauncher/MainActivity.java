@@ -69,6 +69,9 @@ public class MainActivity extends Activity {
     private TextView bateriaTxt;
     private LauncherApps.Callback callbackSplit;
     private CarreteraAnimadaView carreteraAnimada;
+    /* v174: pantalla de inicio «Carretera nocturna» (coche blanco + GPS). */
+    private ClusterNocheView clusterNoche;
+    private boolean gpsMinimizadoDescartado;
     private View panelVelocidadDigital;
     private TextView velocidadDigitalTxt;
     private TextView velocidadUnidadTxt;
@@ -597,6 +600,21 @@ public class MainActivity extends Activity {
         this.panelViaje = findViewById(R.id.panel_viaje);
         this.grafica = (GraficaView) findViewById(R.id.grafica);
         this.carreteraAnimada = (CarreteraAnimadaView) findViewById(R.id.carretera_animada);
+        this.clusterNoche = (ClusterNocheView) findViewById(R.id.cluster_noche);
+        if (this.clusterNoche != null) {
+            this.clusterNoche.setOyente(new ClusterNocheView.Oyente() {
+                @Override
+                public void alTocarGps() {
+                    abrirNavegacionDesdeCluster();
+                }
+
+                @Override
+                public void alCerrarGps() {
+                    gpsMinimizadoDescartado = true;
+                    actualizarEscenaCarretera();
+                }
+            });
+        }
         this.panelVelocidadDigital = findViewById(R.id.panel_velocidad_digital);
         this.velocidadDigitalTxt = (TextView) findViewById(R.id.velocidad_digital);
         this.velocidadUnidadTxt = (TextView) findViewById(R.id.velocidad_unidad);
@@ -1222,6 +1240,24 @@ public class MainActivity extends Activity {
         if (ocultarCocheFondosNormales3717() || (fondoNebulosaView = this.fondo) == null || this.carreteraAnimada == null) {
             return;
         }
+        /* v174: con el fondo «Carretera nocturna» la escena la pinta
+           ClusterNocheView (coche blanco + ficha del GPS); la vista antigua se
+           queda oculta para no dibujar dos coches a la vez. */
+        boolean noche = Tema.fondo(this) == Tema.FONDO_NOCHE_CARRETERA;
+        if (this.clusterNoche != null) {
+            this.clusterNoche.setVisibility((z && noche) ? 0 : 8);
+            if (!noche) {
+                this.clusterNoche.setAlpha(1.0f);
+            }
+        }
+        if (noche) {
+            this.carreteraAnimada.setVisibility(8);
+            this.carreteraAnimada.setAlpha(0.0f);
+            sincronizarPanelVelocidad(false, 0.0f);
+            this.escenaCarreteraActiva = z;
+            publicarFichaGps();
+            return;
+        }
         if (this.escenaCarreteraActiva == z) {
             if (z) {
                 fondoNebulosaView.setModoCarretera(false);
@@ -1535,6 +1571,11 @@ public class MainActivity extends Activity {
         this.pagina = iMax;
         this.scrollWidgets.setVisibility(iMax == 1 ? 0 : 8);
         this.panelViaje.setVisibility(this.pagina == 2 ? 0 : 8);
+        /* v174: el cuadro nocturno es la portada de la primera página. */
+        if (this.clusterNoche != null) {
+            boolean portada = iMax == 0 && Tema.fondo(this) == Tema.FONDO_NOCHE_CARRETERA;
+            this.clusterNoche.setVisibility(portada && !ocultarCocheFondosNormales3717() ? 0 : 8);
+        }
         /* v133: los accesos directos están ahora en la columna izquierda y no
            se ocultan al cambiar de página. */
         actualizarEscenaCarretera();
@@ -2336,6 +2377,8 @@ public class MainActivity extends Activity {
             this.valCombustible.setText(Math.round(obdManager.combustiblePct) + " %");
         }
         this.valVoltaje.setText(Float.isNaN(obdManager.voltaje) ? "-- V" : String.format(this.es, "%.1f V", Float.valueOf(obdManager.voltaje)));
+        /* v174: el cuadro nocturno se refresca con cada vuelta de datos. */
+        publicarFichaGps();
         /* v131: si no hay ningún dato, la fila de autonomía/batería no se enseña:
            así la tarjeta no queda con hueco vacío debajo del velocímetro. */
         ajustarFilaDatosTarjeta();
@@ -3391,5 +3434,146 @@ public class MainActivity extends Activity {
 
     private int dp(int i) {
         return Math.round(i * getResources().getDisplayMetrics().density);
+    }
+
+    /* --------------------------------------------------------- v174 cluster */
+
+    /** Rellena el cuadro nocturno con los datos que ya tiene la pantalla. */
+    private void publicarFichaGps() {
+        ClusterNocheView cluster = this.clusterNoche;
+        if (cluster == null) {
+            return;
+        }
+        cluster.setVelocidad(Tema.convertirVelocidad(this, this.velocidadActualKmh));
+        cluster.setUnidad(Tema.unidadVelocidad(this));
+        cluster.setTema(this.claro);
+        String autonomia = this.valAutonomia == null ? "" : String.valueOf(this.valAutonomia.getText()).trim();
+        if (autonomia.startsWith("--")) {
+            autonomia = "";
+        }
+        float pct = Float.NaN;
+        if (this.valCombustible != null) {
+            String crudo = String.valueOf(this.valCombustible.getText()).replace("~", "").replace("%", "").trim();
+            try {
+                pct = Float.parseFloat(crudo);
+            } catch (NumberFormatException ignorado) {
+                pct = Float.NaN;
+            }
+        }
+        cluster.setBateria(pct, autonomia);
+        cluster.setMarcha("D", this.velocidadActualKmh > 0.7f ? "HIGH" : "ECO");
+        cluster.setLimite(this.limiteViaKmh);
+
+        NavegacionEscena3741 nav = this.navegacionEscena3741;
+        boolean visible = nav != null && nav.gps() != null && nav.gps().tieneDestino() && !this.gpsMinimizadoDescartado;
+        if (!visible) {
+            cluster.setGps(false, null, null, null, null, null, null, null, Float.NaN, 0, false);
+            return;
+        }
+        GpsConduccion3718 gps = nav.gps();
+        String flecha = flechaManiobra(gps == null ? 0 : gps.maniobraCodigo());
+        String distancia = gps == null ? "" : distanciaCorta(gps.maniobraDistM());
+        String via = gps == null ? "" : viaCorta(gps.maniobraTexto());
+        String calle = gps == null ? "" : gps.destinoNombre();
+        String tiempo = "";
+        String restante = "";
+        String llegada = "";
+        float batLlegada = Float.NaN;
+        int progreso = 0;
+        boolean calculando = false;
+        if (gps != null) {
+            double eta = gps.etaS();
+            if (eta > 0.0d && eta < 86400.0d) {
+                tiempo = (Math.round(eta / 60.0d)) + " min";
+                llegada = ClusterNocheView.horaCorta(System.currentTimeMillis() + ((long) (eta * 1000.0d)));
+            }
+            double restanteM = gps.restanteM();
+            if (restanteM > 0.0d) {
+                restante = Math.round(restanteM / 1000.0d) + " km";
+            }
+            if (gps.totalM() > 0.0d) {
+                progreso = (int) Math.round(100.0d * (1.0d - (restanteM / gps.totalM())));
+            }
+            calculando = gps.ruta().isEmpty();
+            /* Batería estimada al llegar: consumo de referencia sobre los km que quedan. */
+            if (!Float.isNaN(pct) && restanteM > 0.0d && Tema.esEv(this)) {
+                float consumo = Tema.prefs(this).getFloat(Tema.K_EV_CONSUMO, 18.0f);
+                if (consumo <= 0.0f) {
+                    consumo = 18.0f;
+                }
+                float capacidad = Tema.prefs(this).getFloat(Tema.K_EV_CAPACIDAD, 87.0f);
+                if (capacidad <= 1.0f) {
+                    capacidad = 87.0f;
+                }
+                float gastado = (float) ((restanteM / 1000.0d) * consumo / capacidad * 100.0d);
+                batLlegada = Math.max(0.0f, pct - gastado);
+            }
+            cluster.setCurva(nav.curvatura());
+        }
+        cluster.setGps(true, flecha, distancia, via, calle, tiempo, restante, llegada,
+                batLlegada, progreso, calculando);
+    }
+
+    /** Abre (o vuelve a) la navegación desde la ficha del GPS del cuadro. */
+    private void abrirNavegacionDesdeCluster() {
+        this.gpsMinimizadoDescartado = false;
+        try {
+            startActivity(new Intent(this, NavegacionGeneralActivity.class));
+        } catch (Throwable th) {
+            Toast.makeText(this, "No se ha podido abrir el navegador", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /** Flecha de la maniobra según el código del GPS. */
+    private static String flechaManiobra(int codigo) {
+        switch (codigo) {
+            case GpsConduccion3718.IZQUIERDA:
+                return "\u2190";
+            case GpsConduccion3718.SUAVE_IZQ:
+                return "\u2196";
+            case GpsConduccion3718.DERECHA:
+                return "\u2192";
+            case GpsConduccion3718.SUAVE_DER:
+                return "\u2197";
+            case GpsConduccion3718.ROTONDA:
+                return "\u21bb";
+            case GpsConduccion3718.CAMBIO_SENTIDO:
+                return "\u21ba";
+            case GpsConduccion3718.INCORPORACION:
+                return "\u2197";
+            case GpsConduccion3718.SALIDA:
+                return "\u2197";
+            case GpsConduccion3718.BIFURCACION:
+                return "\u2197";
+            default:
+                return "\u2191";
+        }
+    }
+
+    private static String distanciaCorta(double metros) {
+        if (metros < 0.0d) {
+            return "";
+        }
+        if (metros >= 1000.0d) {
+            return String.format(Locale.US, "%.0f km", Double.valueOf(metros / 1000.0d));
+        }
+        return Math.round(metros / 10.0d) * 10 + " m";
+    }
+
+    /** Texto de la maniobra recortado a lo que es la vía (quita «Gira a la…»). */
+    private static String viaCorta(String instruccion) {
+        if (instruccion == null) {
+            return "";
+        }
+        String limpio = instruccion.trim();
+        int idx = limpio.indexOf(" a ");
+        if (idx > 0 && idx < limpio.length() - 3) {
+            return limpio.substring(idx + 3).trim();
+        }
+        idx = limpio.indexOf(" en ");
+        if (idx > 0 && idx < limpio.length() - 4) {
+            return limpio.substring(idx + 4).trim();
+        }
+        return "";
     }
 }

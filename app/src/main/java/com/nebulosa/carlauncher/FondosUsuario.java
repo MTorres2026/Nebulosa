@@ -71,7 +71,7 @@ public final class FondosUsuario {
     }
 
     public static int fondoActual(Context context) {
-        int i = Tema.prefs(context).getInt(Tema.K_FONDO, Tema.FONDO_EV_NOCTURNO);
+        int i = Tema.prefs(context).getInt(Tema.K_FONDO, Tema.fondoPorDefecto());
         return existe(context, i) ? i : Math.max(0, Math.min(Tema.FONDOS.length - 1, i));
     }
 
