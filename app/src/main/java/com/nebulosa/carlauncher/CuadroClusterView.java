@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
+import android.graphics.RadialGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
@@ -55,6 +56,9 @@ public class CuadroClusterView extends View {
     private float balanceo;
     private float velocidadBalanceo;
     private float freno;
+    /* v191: el freno se enciende por desaceleración sostenida, no por un pico
+       de un fotograma; y al arrancar desde parado también (pie en el freno). */
+    private float deceleracion;
     /* Reloj de la animación (segundos), para las ondas del balanceo. */
     private float relojAnim;
     private float velocidadAnterior;
@@ -396,16 +400,27 @@ public class CuadroClusterView extends View {
         float velocidad = Math.max(0.0f, Math.min(160.0f, velocidadKmh));
         float intensidad = velocidad / 120.0f;
 
-        /* Deceleración: si baja la velocidad, se enciende el freno. */
+        /* Luces de freno. Antes se encendían con un salto de 1,5 km/h entre
+           fotogramas (a 25 fps eso son 37 km/h/s): en una frenada normal el
+           coche nunca las encendía. Ahora se mide la desaceleración de verdad,
+           en km/h por segundo, y se promedia para que un GPS ruidoso no las
+           haga parpadear. */
         float delta = this.velocidadAnterior - velocidad;
+        boolean acabaDeParar = velocidad < 0.8f && this.velocidadAnterior >= 0.8f;
         this.velocidadAnterior = velocidad;
+        float kmhPorSeg = dt > 0.0f ? delta / dt : 0.0f;
+        this.deceleracion += (kmhPorSeg - this.deceleracion) * Math.min(1.0f, dt * 6.0f);
         float frenoObjetivo = 0.0f;
-        if (delta > 1.5f) {
+        if (this.deceleracion > 2.5f || delta > 1.2f) {
+            /* Frenada clara (o un pisotón): luz fija, como en el coche real. */
             frenoObjetivo = 1.0f;
-        } else if (velocidad < 1.0f) {
-            frenoObjetivo = 0.35f;
+        } else if (this.deceleracion > 0.8f) {
+            /* Soltar el pie: se encienden con menos fuerza. */
+            frenoObjetivo = 0.55f;
+        } else if (acabaDeParar) {
+            frenoObjetivo = 0.45f;
         }
-        this.freno += (frenoObjetivo - this.freno) * Math.min(1.0f, dt * 9.0f);
+        this.freno += (frenoObjetivo - this.freno) * Math.min(1.0f, dt * 10.0f);
 
         /* Muelle vertical: la calzada empuja el coche y el muelle lo devuelve. */
         float rigidez = 55.0f;
@@ -481,14 +496,48 @@ public class CuadroClusterView extends View {
         canvas.drawBitmap(coche, null, caja, p);
         canvas.restore();
 
-        /* Estela roja de las luces de freno encima del sprite. */
+        /* Luces de freno encima del sprite. La tira del BYD está en el sprite a
+           y ≈ 33–37 % de su alto y va de x ≈ 5 % a 95 %; el tercer punto rojo
+           (los pilotos de las esquinas) queda a media altura. Se ilumina la
+           tira entera y se encienden los dos extremos, que es lo que se ve de
+           noche cuando frenas. */
         if (this.freno > 0.02f) {
-            float yLuces = arr + (alto * 0.30f);
+            float alfa = Math.min(255.0f, 255.0f * this.freno);
+            float yTira = arr + (alto * 0.335f);
+            float xIzq = izq + (ancho * 0.055f);
+            float xDer = izq + ancho - (ancho * 0.055f);
+
+            /* Halo: la tira se "quema" hacia arriba y hacia abajo. */
+            caja.set(xIzq, yTira - (alto * 0.030f), xDer, yTira + (alto * 0.030f));
+            p.setStyle(Paint.Style.FILL);
+            p.setShader(new LinearGradient(0, caja.top, 0, caja.bottom,
+                    Color.argb(0, 255, 60, 60),
+                    Color.argb((int) (alfa * 0.55f), 255, 70, 70),
+                    Shader.TileMode.CLAMP));
+            canvas.drawRect(caja, p);
+            p.setShader(null);
+
+            /* La tira en sí, brillante. */
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeCap(Paint.Cap.ROUND);
-            p.setColor(Color.argb((int) (210 * this.freno), 255, 74, 74));
-            p.setStrokeWidth(Math.max(1.0f, alto * 0.018f));
-            canvas.drawLine(izq + (ancho * 0.22f), yLuces, izq + ancho - (ancho * 0.22f), yLuces, p);
+            p.setColor(Color.argb((int) alfa, 255, 80, 80));
+            p.setStrokeWidth(Math.max(1.6f, alto * 0.020f));
+            canvas.drawLine(xIzq, yTira, xDer, yTira, p);
+
+            /* Los dos pilotos de las esquinas, con destello. */
+            p.setStyle(Paint.Style.FILL);
+            for (int lado = 0; lado <= 1; lado++) {
+                float cx = lado == 0 ? izq + (ancho * 0.085f) : izq + ancho - (ancho * 0.085f);
+                float cy = arr + (alto * 0.335f);
+                float r = Math.max(1.5f, alto * (0.022f + (0.012f * this.freno)));
+                p.setShader(new RadialGradient(cx, cy, r * 2.6f,
+                        Color.argb((int) (alfa * 0.9f), 255, 70, 70),
+                        Color.argb(0, 255, 70, 70), Shader.TileMode.CLAMP));
+                canvas.drawCircle(cx, cy, r * 2.6f, p);
+                p.setShader(null);
+                p.setColor(Color.argb((int) alfa, 255, 120, 120));
+                canvas.drawCircle(cx, cy, r, p);
+            }
         }
         p.setAlpha(255);
     }
