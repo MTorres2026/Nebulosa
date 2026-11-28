@@ -66,6 +66,9 @@ public class MainActivity extends Activity {
     private TextView bateriaTxt;
     private LauncherApps.Callback callbackSplit;
     private CarreteraAnimadaView carreteraAnimada;
+    private View panelVelocidadDigital;
+    private TextView velocidadDigitalTxt;
+    private TextView velocidadUnidadTxt;
     private boolean conduccionBloqueada379;
     private long conduccionParadaDesde379;
     private boolean demoConduccion379;
@@ -367,6 +370,12 @@ public class MainActivity extends Activity {
             carreteraAnimadaView2.setAlpha(0.0f);
             carreteraAnimadaView2.setVisibility(8);
         }
+        View view = this.panelVelocidadDigital;
+        if (view != null) {
+            view.animate().cancel();
+            view.setAlpha(0.0f);
+            view.setVisibility(8);
+        }
         FondoNebulosaView fondoNebulosaView = this.fondo;
         if (fondoNebulosaView != null) {
             fondoNebulosaView.setModoCarretera(false);
@@ -563,6 +572,13 @@ public class MainActivity extends Activity {
         this.panelViaje = findViewById(R.id.panel_viaje);
         this.grafica = (GraficaView) findViewById(R.id.grafica);
         this.carreteraAnimada = (CarreteraAnimadaView) findViewById(R.id.carretera_animada);
+        this.panelVelocidadDigital = findViewById(R.id.panel_velocidad_digital);
+        this.velocidadDigitalTxt = (TextView) findViewById(R.id.velocidad_digital);
+        this.velocidadUnidadTxt = (TextView) findViewById(R.id.velocidad_unidad);
+        View viewPanelVelocidadDigital = this.panelVelocidadDigital;
+        if (viewPanelVelocidadDigital != null) {
+            viewPanelVelocidadDigital.setVisibility(8);
+        }
         crearPantallaConduccion379();
         NavegacionEscena3741 navegacionEscena3741 = new NavegacionEscena3741(this);
         this.navegacionEscena3741 = navegacionEscena3741;
@@ -991,6 +1007,18 @@ public class MainActivity extends Activity {
         int i = this.claro ? R.drawable.card_clara : R.drawable.card;
         findViewById(R.id.tarjeta_estado).setBackgroundResource(i);
         findViewById(R.id.tarjeta_musica).setBackgroundResource(i);
+        View viewPanelVelocidadDigitalTema = this.panelVelocidadDigital;
+        if (viewPanelVelocidadDigitalTema != null) {
+            viewPanelVelocidadDigitalTema.setBackgroundResource(i);
+        }
+        TextView textViewVelocidadDigitalTema = this.velocidadDigitalTxt;
+        if (textViewVelocidadDigitalTema != null) {
+            textViewVelocidadDigitalTema.setTextColor(iColorAcento);
+        }
+        TextView textViewVelocidadUnidadTema = this.velocidadUnidadTxt;
+        if (textViewVelocidadUnidadTema != null) {
+            textViewVelocidadUnidadTema.setTextColor(this.cSec);
+        }
         this.panelViaje.setBackgroundResource(i);
         View view = this.panelFavDer;
         if (view != null) {
@@ -1142,6 +1170,15 @@ public class MainActivity extends Activity {
         mostrarEscenaCarretera(true);
     }
 
+    private void sincronizarPanelVelocidad(boolean z, float f) {
+        View view = this.panelVelocidadDigital;
+        if (view == null) {
+            return;
+        }
+        view.setVisibility(z ? 0 : 8);
+        view.setAlpha(f);
+    }
+
     private void mostrarEscenaCarretera(boolean z) {
         FondoNebulosaView fondoNebulosaView;
         if (ocultarCocheFondosNormales3717() || (fondoNebulosaView = this.fondo) == null || this.carreteraAnimada == null) {
@@ -1152,10 +1189,12 @@ public class MainActivity extends Activity {
                 fondoNebulosaView.setModoCarretera(false);
                 this.carreteraAnimada.setAlpha(1.0f);
                 this.carreteraAnimada.setVisibility(0);
+                sincronizarPanelVelocidad(true, 1.0f);
                 return;
             } else {
                 fondoNebulosaView.setModoCarretera(false);
                 this.carreteraAnimada.setVisibility(8);
+                sincronizarPanelVelocidad(false, 0.0f);
                 return;
             }
         }
@@ -1178,6 +1217,11 @@ public class MainActivity extends Activity {
             this.carreteraAnimada.setAlpha(0.0f);
             this.carreteraAnimada.setVisibility(0);
             this.carreteraAnimada.animate().alpha(1.0f).setDuration(260L).start();
+            sincronizarPanelVelocidad(true, 0.0f);
+            View view = this.panelVelocidadDigital;
+            if (view != null) {
+                view.animate().alpha(1.0f).setDuration(260L).start();
+            }
             return;
         }
         if (this.carreteraAnimada.getVisibility() == 0) {
@@ -1187,8 +1231,21 @@ public class MainActivity extends Activity {
                     MainActivity.this.m46x6dc1eead();
                 }
             }).start();
+            View view2 = this.panelVelocidadDigital;
+            if (view2 != null) {
+                view2.animate().alpha(0.0f).setDuration(200L).withEndAction(new Runnable() { // from class: com.nebulosa.carlauncher.MainActivity.25
+                    @Override // java.lang.Runnable
+                    public final void run() {
+                        View view3 = MainActivity.this.panelVelocidadDigital;
+                        if (view3 != null) {
+                            view3.setVisibility(8);
+                        }
+                    }
+                }).start();
+            }
         } else {
             this.fondo.setModoCarretera(false);
+            sincronizarPanelVelocidad(false, 0.0f);
         }
     }
 
@@ -1969,7 +2026,16 @@ public class MainActivity extends Activity {
                 this.fuenteVel.setText("GPS");
             }
         }
-        this.gaugeVel.setValor(Tema.convertirVelocidad(this, this.velocidadActualKmh));
+        float velocidadConvertida = Tema.convertirVelocidad(this, this.velocidadActualKmh);
+        this.gaugeVel.setValor(velocidadConvertida);
+        TextView textViewVelocidadDigital = this.velocidadDigitalTxt;
+        if (textViewVelocidadDigital != null) {
+            textViewVelocidadDigital.setText(String.valueOf(Math.round(velocidadConvertida)));
+        }
+        TextView textViewVelocidadUnidad = this.velocidadUnidadTxt;
+        if (textViewVelocidadUnidad != null) {
+            textViewVelocidadUnidad.setText(Tema.unidadVelocidad(this));
+        }
         boolean zUsarMph = Tema.usarMph(this);
         CarreteraAnimadaView carreteraAnimadaView = this.carreteraAnimada;
         if (carreteraAnimadaView != null) {

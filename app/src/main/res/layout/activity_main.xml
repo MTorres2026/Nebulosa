@@ -443,6 +443,38 @@
                         android:contentDescription="Coche animado en carretera"
                         android:layout_marginEnd="84dp"/>
                     <LinearLayout
+                        android:id="@+id/panel_velocidad_digital"
+                        android:layout_gravity="bottom|center_horizontal"
+                        android:orientation="vertical"
+                        android:gravity="center"
+                        android:background="@drawable/card_clara"
+                        android:paddingStart="26dp"
+                        android:paddingEnd="26dp"
+                        android:paddingTop="8dp"
+                        android:paddingBottom="8dp"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="56dp"
+                        android:layout_marginEnd="84dp">
+                        <TextView
+                            android:id="@+id/velocidad_digital"
+                            android:textSize="48sp"
+                            android:textStyle="bold"
+                            android:textColor="#ff5ab4f0"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="0"/>
+                        <TextView
+                            android:id="@+id/velocidad_unidad"
+                            android:textSize="12sp"
+                            android:textColor="#ffb6c2d1"
+                            android:layout_gravity="center"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="-6dp"
+                            android:text="km/h"/>
+                    </LinearLayout>
+                    <LinearLayout
                         android:layout_gravity="top|end"
                         android:orientation="horizontal"
                         android:id="@+id/panel_fav_der"
