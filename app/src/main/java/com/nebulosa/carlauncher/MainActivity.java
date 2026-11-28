@@ -177,6 +177,11 @@ public class MainActivity extends Activity {
     private long ultimaMuestraSocMs = 0;
     /* P1 (A4): estado de compacidad y de neumáticos reales. */
     private boolean compacto3742 = false;
+    /** v182: ensancha la columna del mapa una sola vez, sin pelear con el layout. */
+    private boolean anchoMapaAplicado;
+    /** v182: capa a pantalla completa donde vive el mapa cuando se amplía. */
+    private View marcoMapaGrande;
+    private int panelVelocidadDigitalAntes = View.VISIBLE;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable tick = new Runnable() { // from class: com.nebulosa.carlauncher.MainActivity.2
         @Override // java.lang.Runnable
@@ -609,10 +614,15 @@ public class MainActivity extends Activity {
         this.carreteraAnimada = (CarreteraAnimadaView) findViewById(R.id.carretera_animada);
         this.mapaWidget = (MapaWidgetView) findViewById(R.id.mapa_widget);
         if (this.mapaWidget != null) {
-            this.mapaWidget.setOnClickListener(new View.OnClickListener() {
+            this.mapaWidget.setOyente(new MapaWidgetView.Oyente() {
                 @Override
-                public void onClick(View v) {
-                    abrirMapas();
+                public void alTocar(MapaWidgetView vista) {
+                    alternarMapaGrande();
+                }
+
+                @Override
+                public void alMantener(MapaWidgetView vista) {
+                    alternarMapaGrande();
                 }
             });
         }
@@ -638,7 +648,7 @@ public class MainActivity extends Activity {
             });
         }
         this.panelVelocidadDigital = findViewById(R.id.panel_velocidad_digital);
-        this.velocidadDigitalTxt = (TextView) findViewById(R.id.velocidad_digital);
+        this.panelVelocidadDigitalTxt = (TextView) findViewById(R.id.velocidad_digital);
         this.velocidadUnidadTxt = (TextView) findViewById(R.id.velocidad_unidad);
         View viewPanelVelocidadDigital = this.panelVelocidadDigital;
         if (viewPanelVelocidadDigital != null) {
@@ -880,6 +890,77 @@ public class MainActivity extends Activity {
         return true;
     }
 
+    /**
+     * v182: el mapa va al lado del velocímetro y mide lo mismo de ancho que él.
+     * En el móvil (poca altura) la columna de datos queda estrecha y se le da un
+     * mínimo; en el cuadro del coche no se toca para no empujar el velocímetro.
+     */
+    private void ajustarAnchoMapa() {
+        if (this.anchoMapaAplicado) {
+            return;
+        }
+        View tarjeta = findViewById(R.id.tarjeta_mapa);
+        View columna = findViewById(R.id.columna_estado);
+        if (tarjeta == null || columna == null) {
+            return;
+        }
+        int ancho = this.gaugeVel == null ? 0 : this.gaugeVel.getLayoutParams().width;
+        if (ancho <= 0) {
+            return;
+        }
+        this.anchoMapaAplicado = true;
+        int pantalla = getResources().getDisplayMetrics().widthPixels;
+        int minimo = Math.min(dp(330), Math.round(pantalla * 0.46f));
+        LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) tarjeta.getLayoutParams();
+        lp.width = Math.max(ancho, minimo);
+        lp.weight = 0.0f;
+        tarjeta.setLayoutParams(lp);
+        /* La columna del velocímetro se queda con lo que sobre. */
+        ViewGroup.LayoutParams lpc = columna.getLayoutParams();
+        lpc.width = 0;
+        if (lpc instanceof LinearLayout.LayoutParams) {
+            ((LinearLayout.LayoutParams) lpc).weight = 1.0f;
+            columna.setLayoutParams(lpc);
+        }
+    }
+
+    /** v182: el mapa se amplía a pantalla completa sobre la propia pantalla de inicio. */
+    private void alternarMapaGrande() {
+        if (this.mapaWidget == null) {
+            return;
+        }
+        ViewGroup caja = (ViewGroup) findViewById(R.id.tarjeta_mapa);
+        View raiz = findViewById(R.id.raiz);
+        if (caja == null || !(raiz instanceof ViewGroup)) {
+            return;
+        }
+        if (this.marcoMapaGrande != null) {
+            /* Volver: el mapa regresa a su hueco, al lado del velocímetro. */
+            this.mapaWidget.setModo(MapaWidgetView.MODO_WIDGET);
+            ((ViewGroup) this.marcoMapaGrande).removeView(this.mapaWidget);
+            caja.addView(this.mapaWidget, new LinearLayout.LayoutParams(-1, -1));
+            ((ViewGroup) raiz).removeView(this.marcoMapaGrande);
+            this.marcoMapaGrande = null;
+            if (this.panelVelocidadDigital != null) {
+                this.panelVelocidadDigital.setVisibility(this.panelVelocidadDigitalAntes);
+            }
+            return;
+        }
+        if (this.panelVelocidadDigital != null) {
+            this.panelVelocidadDigitalAntes = this.panelVelocidadDigital.getVisibility();
+        }
+        this.mapaWidget.setModo(MapaWidgetView.MODO_GRANDE);
+        caja.removeView(this.mapaWidget);
+        FrameLayout marco = new FrameLayout(this);
+        marco.setBackgroundColor(0xF2060A12);
+        marco.addView(this.mapaWidget, new FrameLayout.LayoutParams(-1, -1));
+        ((ViewGroup) raiz).addView(marco, new FrameLayout.LayoutParams(-1, -1));
+        this.marcoMapaGrande = marco;
+        if (this.panelVelocidadDigital != null) {
+            this.panelVelocidadDigital.setVisibility(View.GONE);
+        }
+    }
+
     void m56lambda$onCreate$17$comnebulosacarlauncherMainActivity(View view) {
         int iDp;
         int iMax;
@@ -922,6 +1003,7 @@ public class MainActivity extends Activity {
             layoutParams.width = ancho;
             this.gaugeVel.setLayoutParams(layoutParams);
         }
+        ajustarAnchoMapa();
         CarreteraAnimadaView carreteraAnimadaView = this.carreteraAnimada;
         if (carreteraAnimadaView == null || !(carreteraAnimadaView.getParent() instanceof View)) {
             return;
@@ -1108,7 +1190,7 @@ public class MainActivity extends Activity {
         if (viewPanelVelocidadDigitalTema != null) {
             viewPanelVelocidadDigitalTema.setBackgroundResource(i);
         }
-        TextView textViewVelocidadDigitalTema = this.velocidadDigitalTxt;
+        TextView textViewVelocidadDigitalTema = this.panelVelocidadDigitalTxt;
         if (textViewVelocidadDigitalTema != null) {
             textViewVelocidadDigitalTema.setTextColor(iColorAcento);
         }
@@ -2327,7 +2409,7 @@ public class MainActivity extends Activity {
         }
         float velocidadConvertida = Tema.convertirVelocidad(this, this.velocidadActualKmh);
         this.gaugeVel.setValor(velocidadConvertida);
-        TextView textViewVelocidadDigital = this.velocidadDigitalTxt;
+        TextView textViewVelocidadDigital = this.panelVelocidadDigitalTxt;
         if (textViewVelocidadDigital != null) {
             textViewVelocidadDigital.setText(String.valueOf(Math.round(velocidadConvertida)));
         }

@@ -14,18 +14,23 @@
             <ScrollView android:id="@+id/scroll_izq" android:paddingBottom="6dp" android:scrollbars="none" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="4" android:layout_marginEnd="8dp">
                 <LinearLayout android:orientation="vertical" android:id="@+id/col_izq" android:layout_width="match_parent" android:layout_height="wrap_content">
                     <LinearLayout android:orientation="horizontal" android:layout_width="wrap_content" android:layout_height="wrap_content">
-                        <LinearLayout android:orientation="vertical" android:id="@+id/tarjeta_estado" android:background="@drawable/card_tech" android:padding="10dp" android:layout_width="match_parent" android:layout_height="wrap_content">
-                            <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content">
-                                <TextView android:textSize="12sp" android:textStyle="bold" android:textColor="#ff5ab4f0" android:layout_width="0dp" android:layout_height="wrap_content" android:text="ESTADO" android:layout_weight="1" />
-                                <TextView android:textSize="12sp" android:textColor="#ffb6c2d1" android:id="@+id/fuente_vel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="GPS" />
+                        <LinearLayout android:orientation="horizontal" android:id="@+id/tarjeta_estado" android:background="@drawable/card_tech" android:padding="10dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+                            <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:id="@+id/columna_estado">
+                                <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content">
+                                    <TextView android:textSize="12sp" android:textStyle="bold" android:textColor="#ff5ab4f0" android:layout_width="0dp" android:layout_height="wrap_content" android:text="ESTADO" android:layout_weight="1" />
+                                    <TextView android:textSize="12sp" android:textColor="#ffb6c2d1" android:id="@+id/fuente_vel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="GPS" />
+                                </LinearLayout>
+                                <LinearLayout android:id="@+id/panel_energia" android:orientation="horizontal" android:gravity="center_vertical" android:baselineAligned="false" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" />
+                                <com.nebulosa.carlauncher.GaugeView android:id="@+id/gauge_vel" android:layout_gravity="center_horizontal" android:layout_width="240dp" android:layout_height="240dp" />
+                                <LinearLayout android:layout_gravity="center" android:orientation="horizontal" android:layout_width="wrap_content" android:layout_height="wrap_content">
+                                    <TextView android:textSize="13sp" android:textStyle="bold" android:gravity="center" android:id="@+id/m_p" android:layout_width="26dp" android:layout_height="26dp" android:text="P" />
+                                    <TextView android:textSize="13sp" android:textStyle="bold" android:gravity="center" android:id="@+id/m_r" android:layout_width="26dp" android:layout_height="26dp" android:text="R" />
+                                    <TextView android:textSize="13sp" android:textStyle="bold" android:gravity="center" android:id="@+id/m_n" android:layout_width="26dp" android:layout_height="26dp" android:text="N" />
+                                    <TextView android:textSize="13sp" android:textStyle="bold" android:gravity="center" android:id="@+id/m_d" android:layout_width="26dp" android:layout_height="26dp" android:text="D" />
+                                </LinearLayout>
                             </LinearLayout>
-                            <LinearLayout android:id="@+id/panel_energia" android:orientation="horizontal" android:gravity="center_vertical" android:baselineAligned="false" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" />
-                            <com.nebulosa.carlauncher.GaugeView android:id="@+id/gauge_vel" android:layout_gravity="center_horizontal" android:layout_width="240dp" android:layout_height="240dp" />
-                            <LinearLayout android:layout_gravity="center" android:orientation="horizontal" android:layout_width="wrap_content" android:layout_height="wrap_content">
-                                <TextView android:textSize="13sp" android:textStyle="bold" android:gravity="center" android:id="@+id/m_p" android:layout_width="26dp" android:layout_height="26dp" android:text="P" />
-                                <TextView android:textSize="13sp" android:textStyle="bold" android:gravity="center" android:id="@+id/m_r" android:layout_width="26dp" android:layout_height="26dp" android:text="R" />
-                                <TextView android:textSize="13sp" android:textStyle="bold" android:gravity="center" android:id="@+id/m_n" android:layout_width="26dp" android:layout_height="26dp" android:text="N" />
-                                <TextView android:textSize="13sp" android:textStyle="bold" android:gravity="center" android:id="@+id/m_d" android:layout_width="26dp" android:layout_height="26dp" android:text="D" />
+                            <LinearLayout android:id="@+id/tarjeta_mapa" android:orientation="vertical" android:background="@drawable/card_tech" android:padding="3dp" android:layout_width="0dp" android:layout_height="match_parent" android:layout_gravity="fill_vertical" android:layout_weight="1" android:layout_marginStart="10dp">
+                                <com.nebulosa.carlauncher.MapaWidgetView android:id="@+id/mapa_widget" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="Mapa del coche y la ruta" />
                             </LinearLayout>
                         </LinearLayout>
                     </LinearLayout>
@@ -62,9 +67,6 @@
                             <Button android:id="@+id/btn_historial" android:layout_width="0dp" android:layout_height="wrap_content" android:text="Historial" android:layout_weight="1" android:layout_marginStart="4dp" android:layout_marginEnd="4dp" />
                             <Button android:id="@+id/btn_repostajes" android:visibility="gone" android:layout_width="0dp" android:layout_height="wrap_content" android:text="Repostajes" android:layout_weight="1" android:layout_marginStart="4dp" />
                         </LinearLayout>
-                    </LinearLayout>
-                    <LinearLayout android:id="@+id/tarjeta_mapa" android:orientation="vertical" android:background="@drawable/card_tech" android:padding="3dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="bottom|center_horizontal" android:layout_marginBottom="6dp">
-                        <com.nebulosa.carlauncher.MapaWidgetView android:id="@+id/mapa_widget" android:layout_width="match_parent" android:layout_height="132dp" android:contentDescription="Mapa del coche y la ruta" />
                     </LinearLayout>
                     <LinearLayout android:orientation="horizontal" android:id="@+id/fila_ruedas" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp">
                         <TextView android:textSize="11sp" android:textColor="#ffb6c2d1" android:gravity="center" android:id="@+id/rueda_di" android:layout_width="0dp" android:layout_height="wrap_content" android:text="DI -- bar" android:layout_weight="1" />

@@ -31,19 +31,30 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * v181 · Widget de mapa (estilo Google Maps) incrustado entre el velocímetro
- * redondo y el cuadro del coche.
+ * v181/v182 · Widget de mapa (estilo Google Maps) de la pantalla de inicio.
  *
- * Dibuja las teselas de OpenStreetMap centradas en el coche con la ruta encima,
- * un coche-flecha azul con halo, el límite de la vía y un botón ⌖ para volver a
- * centrar. Sin GPS (o sin red) enseña un mapa oscuro con el estado. Tocar el
- * widget abre Mapas.
+ * Se coloca al lado del velocímetro redondo y se alimenta con la ubicación real
+ * y con la ruta de la navegación. Un toque (o una pulsación larga) avisa al
+ * oyente para ampliarlo a pantalla completa y volver. Arrastrar mueve el mapa y
+ * el botón ⌖ lo vuelve a centrar en el coche.
  *
- * Es propio: no usa Google Maps (eso exigiría una clave de API y sus términos
- * prohíben pintarlo así), pero el resultado en pantalla es el mismo lenguaje
- * visual del mapa de siempre.
+ * Es un renderer propio sobre teselas de OpenStreetMap: el proyecto no tiene
+ * (ni puede tener sin clave de API) el SDK de Google Maps, pero en pantalla
+ * habla el mismo idioma visual.
  */
 public class MapaWidgetView extends View {
+
+    public static final int MODO_WIDGET = 0;
+    public static final int MODO_GRANDE = 1;
+
+    /** Avisos de toque: el widget no decide qué pantalla se abre. */
+    public interface Oyente {
+        /** Toque corto fuera de los botones. */
+        void alTocar(MapaWidgetView vista);
+
+        /** Pulsación larga: saltar de tamaño. */
+        void alMantener(MapaWidgetView vista);
+    }
 
     private static final String TESELA = "https://tile.openstreetmap.org/";
     private static final int ZOOM = 15;
@@ -63,7 +74,7 @@ public class MapaWidgetView extends View {
             new LinkedHashMap<String, Bitmap>(64, 0.75f, true) {
                 @Override
                 protected boolean removeEldestEntry(Map.Entry<String, Bitmap> eldest) {
-                    return size() > 90;
+                    return size() > 96;
                 }
             });
 
@@ -76,23 +87,50 @@ public class MapaWidgetView extends View {
     private int limiteKmh = -1;
     private String destino = "";
 
+    private int modo = MODO_WIDGET;
+    private Oyente oyente;
+
+    private float abajoX;
+    private float abajoY;
+    private boolean arrastrando;
+    private boolean largo;
+
+    private final Runnable mantener = new Runnable() {
+        @Override
+        public void run() {
+            if (!arrastrando && oyente != null) {
+                largo = true;
+                oyente.alMantener(MapaWidgetView.this);
+            }
+        }
+    };
+
     public MapaWidgetView(Context context) {
         this(context, null);
     }
 
     public MapaWidgetView(Context context, AttributeSet attrs) {
         super(context, attrs);
-        preparar();
-    }
-
-    private void preparar() {
         setBackgroundColor(Color.TRANSPARENT);
         this.t.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-        setContentDescription("Mapa: posición del coche y ruta");
+        setContentDescription("Mapa del coche y la ruta");
         setClickable(true);
     }
 
     /* ------------------------------------------------------------------ API */
+
+    public void setOyente(Oyente oyente) {
+        this.oyente = oyente;
+    }
+
+    public void setModo(int modo) {
+        this.modo = modo;
+        invalidate();
+    }
+
+    public int getModo() {
+        return this.modo;
+    }
 
     public void setAcento(int color) {
         this.acento = color;
@@ -115,40 +153,105 @@ public class MapaWidgetView extends View {
 
     public void setLimite(int limiteKmh) {
         this.limiteKmh = limiteKmh;
+        invalidate();
+    }
+
+    public void centrarEnCoche() {
+        this.siguiendo = true;
+        if (this.ubicacion != null) {
+            this.centroLat = this.ubicacion.getLatitude();
+            this.centroLon = this.ubicacion.getLongitude();
+        }
+        invalidate();
+    }
+
+    private float densidad() {
+        return getResources().getDisplayMetrics().density;
     }
 
     /* --------------------------------------------------------------- táctil */
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
-        if (e.getActionMasked() != MotionEvent.ACTION_UP) {
-            return true;
-        }
         float x = e.getX();
         float y = e.getY();
-        /* ⌖ abajo a la derecha: vuelve a centrar sin abrir nada. */
-        float r = Math.min(getWidth(), getHeight()) * 0.11f;
-        float cx = getWidth() - r - (getWidth() * 0.04f);
-        float cy = getHeight() - r - (getHeight() * 0.08f);
-        float dx = x - cx;
-        float dy = y - cy;
-        if ((dx * dx) + (dy * dy) <= r * r * 1.35f) {
-            this.siguiendo = true;
-            if (ubicacion != null) {
-                this.centroLat = ubicacion.getLatitude();
-                this.centroLon = ubicacion.getLongitude();
-            }
-            invalidate();
-            return true;
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                this.abajoX = x;
+                this.abajoY = y;
+                this.arrastrando = false;
+                this.largo = false;
+                hilo.removeCallbacks(mantener);
+                hilo.postDelayed(mantener, 620L);
+                return true;
+            case MotionEvent.ACTION_MOVE:
+                float dx = x - this.abajoX;
+                float dy = y - this.abajoY;
+                if (!this.arrastrando && (Math.abs(dx) > (8.0f * densidad()) || Math.abs(dy) > (8.0f * densidad()))) {
+                    this.arrastrando = true;
+                    hilo.removeCallbacks(mantener);
+                }
+                if (this.arrastrando && !Double.isNaN(this.centroLat)) {
+                    double escala = 256.0d * Math.pow(2.0d, ZOOM);
+                    this.centroLon -= (dx * 360.0d) / escala;
+                    this.centroLat = latDesdeMundo(mundoY(this.centroLat, escala) - dy, escala);
+                    this.siguiendo = false;
+                    this.abajoX = x;
+                    this.abajoY = y;
+                    invalidate();
+                }
+                return true;
+            case MotionEvent.ACTION_UP:
+                hilo.removeCallbacks(mantener);
+                if (this.arrastrando) {
+                    this.arrastrando = false;
+                    return true;
+                }
+                if (this.largo) {
+                    this.largo = false;
+                    return true;
+                }
+                if (enBotonRecentrar(x, y)) {
+                    centrarEnCoche();
+                    return true;
+                }
+                if (this.oyente != null) {
+                    this.oyente.alTocar(this);
+                }
+                return true;
+            case MotionEvent.ACTION_CANCEL:
+                hilo.removeCallbacks(mantener);
+                this.arrastrando = false;
+                this.largo = false;
+                return true;
+            default:
+                return super.onTouchEvent(e);
         }
-        performClick();
-        return true;
     }
 
     @Override
     public boolean performClick() {
         super.performClick();
         return true;
+    }
+
+    private float radioBoton() {
+        return Math.min(getWidth(), getHeight()) * 0.11f;
+    }
+
+    private float botonX() {
+        return getWidth() - radioBoton() - (getWidth() * 0.04f);
+    }
+
+    private float botonY() {
+        return getHeight() - radioBoton() - (getHeight() * 0.08f);
+    }
+
+    private boolean enBotonRecentrar(float x, float y) {
+        float r = radioBoton();
+        float dx = x - botonX();
+        float dy = y - botonY();
+        return ((dx * dx) + (dy * dy)) <= (r * r * 1.4f);
     }
 
     /* --------------------------------------------------------------- dibujo */
@@ -164,7 +267,6 @@ public class MapaWidgetView extends View {
         canvas.save();
         canvas.clipRect(caja);
 
-        /* Fondo de mapa: azul muy oscuro, como el mapa nocturno. */
         p.setStyle(Paint.Style.FILL);
         p.setShader(new LinearGradient(0, 0, 0, h, 0xFF101A26, 0xFF0A121B, Shader.TileMode.CLAMP));
         canvas.drawRect(caja, p);
@@ -189,7 +291,8 @@ public class MapaWidgetView extends View {
         canvas.drawText("Buscando GPS…", w * 0.5f, (h * 0.5f) - (h * 0.02f), t);
         t.setTextSize(Math.min(w, h) * 0.065f);
         t.setColor(SUAVE);
-        canvas.drawText("toca para abrir Mapas", w * 0.5f, (h * 0.5f) + (h * 0.09f), t);
+        canvas.drawText(this.modo == MODO_GRANDE ? "toca para volver" : "toca para ampliar", w * 0.5f,
+                (h * 0.5f) + (h * 0.09f), t);
     }
 
     /* ------------------------------------------------------------- teselas */
@@ -215,27 +318,30 @@ public class MapaWidgetView extends View {
                 Bitmap tesela = teselaEnCache(ZOOM, xt, y);
                 if (tesela != null) {
                     caja.set(px, py, px + 256.0f, py + 256.0f);
-                    /* Oscurecer un poco para casar con la pantalla nocturna. */
                     canvas.drawBitmap(tesela, null, caja, p);
                 } else {
-                    /* Mientras llega: brillo tenue de «cargando». */
                     p.setColor(0x18FFFFFF);
                     canvas.drawRect(px, py, px + 256.0f, py + 256.0f, p);
                 }
-                /* El velo va encima de cada tesela para no quemar la vista. */
+                /* Velo nocturno: el mapa no debe deslumbrar de noche. */
                 p.setColor(0x40040A12);
                 canvas.drawRect(px, py, px + 256.0f, py + 256.0f, p);
             }
         }
     }
 
-    private double mundoX(double lon, double escala) {
-        return (lon + 180.0d) / 360.0d * escala;
+    private static double mundoX(double lon, double escala) {
+        return ((lon + 180.0d) / 360.0d) * escala;
     }
 
-    private double mundoY(double lat, double escala) {
+    private static double mundoY(double lat, double escala) {
         double rad = Math.toRadians(lat);
         return (1.0d - (Math.log(Math.tan(rad) + (1.0d / Math.cos(rad))) / Math.PI)) / 2.0d * escala;
+    }
+
+    private static double latDesdeMundo(double yMundo, double escala) {
+        double n = Math.PI * (1.0d - ((2.0d * yMundo) / escala));
+        return Math.toDegrees(Math.atan(Math.sinh(n)));
     }
 
     private Bitmap teselaEnCache(final int z, final int x, final int y) {
@@ -281,7 +387,7 @@ public class MapaWidgetView extends View {
     /* ---------------------------------------------------------------- ruta */
 
     private void dibujarRuta(Canvas canvas, float w, float h) {
-        if (ruta == null || ruta.size() < 2) {
+        if (this.ruta == null || this.ruta.size() < 2) {
             return;
         }
         double escala = 256.0d * Math.pow(2.0d, ZOOM);
@@ -289,9 +395,9 @@ public class MapaWidgetView extends View {
         double cyMundo = mundoY(centroLat, escala);
         camino.reset();
         boolean primero = true;
-        int salto = Math.max(1, ruta.size() / 400);
-        for (int i = 0; i < ruta.size(); i += salto) {
-            double[] punto = ruta.get(i);
+        int salto = Math.max(1, this.ruta.size() / 400);
+        for (int i = 0; i < this.ruta.size(); i += salto) {
+            double[] punto = this.ruta.get(i);
             double px = mundoX(punto[1], escala) - cxMundo + (w / 2.0f);
             double py = mundoY(punto[0], escala) - cyMundo + (h / 2.0f);
             if (primero) {
@@ -301,7 +407,6 @@ public class MapaWidgetView extends View {
                 camino.lineTo((float) px, (float) py);
             }
         }
-        /* Halo oscuro + trazo de color, como el mapa de siempre. */
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeCap(Paint.Cap.ROUND);
         p.setStrokeJoin(Paint.Join.ROUND);
@@ -318,9 +423,8 @@ public class MapaWidgetView extends View {
     private void dibujarCoche(Canvas canvas, float w, float h) {
         float cx = w * 0.5f;
         float cy = h * 0.5f;
-        float rumbo = ubicacion != null && ubicacion.hasBearing() ? ubicacion.getBearing() : 0.0f;
+        float rumbo = this.ubicacion != null && this.ubicacion.hasBearing() ? this.ubicacion.getBearing() : 0.0f;
 
-        /* Halo de posición. */
         p.setStyle(Paint.Style.FILL);
         p.setColor(0x332E86FF);
         canvas.drawCircle(cx, cy, Math.min(w, h) * 0.16f, p);
@@ -329,7 +433,7 @@ public class MapaWidgetView extends View {
         canvas.rotate(rumbo, cx, cy);
         float r = Math.min(w, h) * 0.10f;
         camino.reset();
-        camino.moveTo(cx, cy - r);                       /* punta */
+        camino.moveTo(cx, cy - r);
         camino.lineTo(cx + (r * 0.62f), cy + (r * 0.72f));
         camino.lineTo(cx, cy + (r * 0.38f));
         camino.lineTo(cx - (r * 0.62f), cy + (r * 0.72f));
@@ -349,11 +453,11 @@ public class MapaWidgetView extends View {
     private void dibujarAdornos(Canvas canvas, float w, float h) {
         float texto = Math.min(w, h) * 0.062f;
 
-        /* Pastilla con el destino, arriba: solo si la ruta está activa y cabe. */
-        if (destino.length() > 0 && this.ruta != null && this.ruta.size() > 1 && h >= 140.0f) {
+        /* Pastilla con el destino, arriba: solo si hay ruta y cabe. */
+        if (this.destino.length() > 0 && this.ruta != null && this.ruta.size() > 1 && h >= (140.0f * densidad())) {
             t.setTextAlign(Paint.Align.LEFT);
             t.setTextSize(texto);
-            String corto = destino;
+            String corto = this.destino;
             float maxAncho = w * 0.62f;
             if (t.measureText(corto) > maxAncho) {
                 while (corto.length() > 1 && t.measureText(corto + "…") > maxAncho) {
@@ -375,7 +479,7 @@ public class MapaWidgetView extends View {
         }
 
         /* Chip del límite de velocidad. */
-        if (limiteKmh > 0) {
+        if (this.limiteKmh > 0) {
             float r = texto * 1.15f;
             float cx = w - r - (texto * 0.6f);
             float cy = r + (texto * 0.6f);
@@ -389,27 +493,41 @@ public class MapaWidgetView extends View {
             t.setTextAlign(Paint.Align.CENTER);
             t.setTextSize(r * 0.95f);
             t.setColor(0xFF101820);
-            canvas.drawText(String.valueOf(limiteKmh), cx, cy + (r * 0.32f), t);
+            canvas.drawText(String.valueOf(this.limiteKmh), cx, cy + (r * 0.32f), t);
         }
 
         /* Botón ⌖ de recentrar. */
-        float r = Math.min(w, h) * 0.11f;
-        float cx = w - r - (w * 0.04f);
-        float cy = h - r - (h * 0.08f);
+        float r = radioBoton();
+        float cx = botonX();
+        float cy = botonY();
         p.setStyle(Paint.Style.FILL);
         p.setColor(0xD90B1420);
         canvas.drawCircle(cx, cy, r, p);
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(Math.max(1.2f, r * 0.10f));
-        p.setColor(siguiendo ? this.acento : 0x66FFFFFF);
+        p.setColor(this.siguiendo ? this.acento : 0x66FFFFFF);
         canvas.drawCircle(cx, cy, r, p);
         p.setStrokeWidth(Math.max(1.6f, r * 0.13f));
-        p.setColor(siguiendo ? this.acento : SUAVE);
+        p.setColor(this.siguiendo ? this.acento : SUAVE);
         canvas.drawCircle(cx, cy, r * 0.42f, p);
         canvas.drawLine(cx - (r * 0.72f), cy, cx - (r * 0.30f), cy, p);
         canvas.drawLine(cx + (r * 0.30f), cy, cx + (r * 0.72f), cy, p);
         canvas.drawLine(cx, cy - (r * 0.72f), cx, cy - (r * 0.30f), p);
         canvas.drawLine(cx, cy + (r * 0.30f), cx, cy + (r * 0.72f), p);
+
+        /* Pista en pantalla completa: cómo salir. */
+        if (this.modo == MODO_GRANDE) {
+            String pista = "toca para volver";
+            t.setTextAlign(Paint.Align.LEFT);
+            t.setTextSize(texto);
+            float ancho = t.measureText(pista) + (texto * 1.4f);
+            caja.set(texto * 0.6f, h - (texto * 2.6f), (texto * 0.6f) + ancho, h - (texto * 0.6f));
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(0xCC0B1420);
+            canvas.drawRoundRect(caja, texto, texto, p);
+            t.setColor(SUAVE);
+            canvas.drawText(pista, caja.left + (texto * 0.7f), caja.bottom - (texto * 0.65f), t);
+        }
     }
 
     /** Suelta el hilo de descargas cuando la vista desaparece. */
