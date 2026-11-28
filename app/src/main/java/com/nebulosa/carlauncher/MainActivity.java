@@ -103,6 +103,9 @@ public class MainActivity extends Activity {
     private GestureDetector gestos;
     private GnssStatus.Callback gnssCallback;
     private GraficaView grafica;
+    /* v193: mínimo y máximo del viaje bajo la gráfica. */
+    private TextView viajeMin;
+    private TextView viajeMax;
     private LauncherApps launcherAppsSplit;
     private TextView lblEnergia;
     private LocationManager locationManager;
@@ -669,6 +672,8 @@ public class MainActivity extends Activity {
         }
         configurarEscenaAnimada();
         this.viajeStats = (TextView) findViewById(R.id.viaje_stats);
+        this.viajeMin = (TextView) findViewById(R.id.viaje_min);
+        this.viajeMax = (TextView) findViewById(R.id.viaje_max);
         this.pagTxt = (TextView) findViewById(R.id.pag_txt);
         this.marchas[0] = (TextView) findViewById(R.id.m_p);
         this.marchas[1] = (TextView) findViewById(R.id.m_r);
@@ -1635,6 +1640,21 @@ public class MainActivity extends Activity {
         this.pagina = iMax;
         this.scrollWidgets.setVisibility(iMax == 1 ? 0 : 8);
         this.panelViaje.setVisibility(this.pagina == 2 ? 0 : 8);
+        /* v193: al entrar en Widgets o en Viaje, se baja hasta su tarjeta: si
+           la columna estaba desplazada, antes no se veía y parecía que las
+           flechas no hacían nada. */
+        final View destino = iMax == 1 ? this.scrollWidgets : (iMax == 2 ? this.panelViaje : null);
+        if (destino != null) {
+            final ScrollView scroll = (ScrollView) findViewById(R.id.scroll_izq);
+            destino.post(new Runnable() {
+                @Override
+                public void run() {
+                    if (scroll != null) {
+                        scroll.smoothScrollTo(0, Math.max(0, destino.getTop() - dp(8)));
+                    }
+                }
+            });
+        }
         /* v133: los accesos directos están ahora en la columna izquierda y no
            se ocultan al cambiar de página. */
         actualizarEscenaCarretera();
@@ -1643,8 +1663,35 @@ public class MainActivity extends Activity {
         publicarFichaGps();
         if (this.pagina == 2) {
             this.grafica.setDatos(this.muestras, Tema.colorAcento(this), this.claro);
+            pintarRangoViaje();
         }
         ArranqueSeguro3719.actualizarSplit(this, this.pagina);
+    }
+
+    /** v193: mínimo y máximo de velocidad del viaje en curso, bajo la gráfica. */
+    private void pintarRangoViaje() {
+        if (this.viajeMin == null || this.viajeMax == null) {
+            return;
+        }
+        float min = Float.NaN;
+        float max = Float.NaN;
+        for (Float muestra : this.muestras) {
+            if (muestra == null || Float.isNaN(muestra)) {
+                continue;
+            }
+            float v = muestra;
+            if (Float.isNaN(min) || v < min) {
+                min = v;
+            }
+            if (Float.isNaN(max) || v > max) {
+                max = v;
+            }
+        }
+        String unidad = Tema.unidadVelocidad(this);
+        this.viajeMin.setText(Float.isNaN(min) ? "mín —"
+                : "mín " + Math.round(Tema.convertirVelocidad(this, min)) + " " + unidad);
+        this.viajeMax.setText(Float.isNaN(max) ? "máx —"
+                : "máx " + Math.round(Tema.convertirVelocidad(this, max)) + " " + unidad);
     }
 
     private void ajustarFilaDatosTarjeta() {
@@ -2505,6 +2552,7 @@ public class MainActivity extends Activity {
         if (this.pagina == 2) {
             this.viajeStats.setText(strConstruirResumenViaje.replace("\n", "   ·   "));
             this.grafica.setDatos(this.muestras, Tema.colorAcento(this), this.claro);
+            pintarRangoViaje();
         }
         pintarEnergia();
         if (this.textos.containsKey("w_gps")) {

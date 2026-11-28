@@ -58,10 +58,14 @@
                     <ScrollView android:id="@+id/scroll_widgets" android:visibility="gone" android:scrollbars="none" android:layout_width="match_parent" android:layout_height="wrap_content">
                         <GridLayout android:orientation="horizontal" android:id="@+id/widgets_grid" android:layout_width="match_parent" android:layout_height="wrap_content" android:columnCount="2" />
                     </ScrollView>
-                    <LinearLayout android:orientation="vertical" android:id="@+id/panel_viaje" android:background="@drawable/card_tech" android:padding="14dp" android:visibility="gone" android:layout_width="match_parent" android:layout_height="wrap_content">
+                    <LinearLayout android:orientation="vertical" android:id="@+id/panel_viaje" android:background="@drawable/card_tech" android:padding="14dp" android:visibility="gone" android:layout_width="match_parent" android:layout_height="280dp">
                         <TextView android:textSize="12sp" android:textStyle="bold" android:textColor="#ff5ab4f0" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="VIAJE EN CURSO" />
-                        <com.nebulosa.carlauncher.GraficaView android:id="@+id/grafica" android:layout_width="match_parent" android:layout_height="0dp" android:layout_marginTop="6dp" android:layout_weight="1" />
-                        <TextView android:textSize="14sp" android:textColor="#ffeaf1f8" android:id="@+id/viaje_stats" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="—" />
+                        <com.nebulosa.carlauncher.GraficaView android:id="@+id/grafica" android:layout_width="match_parent" android:layout_height="110dp" android:layout_marginTop="6dp" />
+                        <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content">
+                            <TextView android:id="@+id/viaje_min" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textSize="11sp" android:textColor="#ff9fb0c4" android:text="mín —" />
+                            <TextView android:id="@+id/viaje_max" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textSize="11sp" android:textColor="#ff9fb0c4" android:text="máx —" />
+                        </LinearLayout>
+                        <TextView android:textSize="12sp" android:textColor="#ffeaf1f8" android:id="@+id/viaje_stats" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="—" />
                         <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp">
                             <Button android:id="@+id/btn_guardar_viaje" android:layout_width="0dp" android:layout_height="wrap_content" android:text="Guardar viaje" android:layout_weight="1" android:layout_marginEnd="4dp" style="@style/Widget.Nebulosa.Button.Primary" />
                             <Button android:id="@+id/btn_historial" android:layout_width="0dp" android:layout_height="wrap_content" android:text="Historial" android:layout_weight="1" android:layout_marginStart="4dp" android:layout_marginEnd="4dp" />
