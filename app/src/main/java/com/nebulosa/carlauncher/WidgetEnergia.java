@@ -7,6 +7,7 @@ import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
+import android.util.AttributeSet;
 import android.view.View;
 
 /**
@@ -42,7 +43,13 @@ public class WidgetEnergia extends View {
     private int suave = 0xFF9FB0C4;
 
     public WidgetEnergia(Context context) {
-        super(context);
+        this(context, null);
+    }
+
+    /* v186: Android infla las vistas del XML con este constructor. Sin él la
+       pantalla de inicio se caía al arrancar con «Error al inflar». */
+    public WidgetEnergia(Context context, AttributeSet attrs) {
+        super(context, attrs);
         this.t.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
         setContentDescription("Batería, autonomía y consumos del coche");
     }
@@ -153,7 +160,7 @@ public class WidgetEnergia extends View {
 
         if (hayCoste) {
             y += r * 0.42f;
-            String coste = String.format(getResources().getConfiguration().locale,
+            String coste = String.format(java.util.Locale.getDefault(),
                     "Última carga %.2f €  ·  Mes %.2f €", costeUltima, costeMes);
             canvas.drawText(coste, x, y, t);
         }
