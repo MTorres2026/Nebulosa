@@ -15,10 +15,9 @@ public final class Tema {
     public static final int FONDO_DESIERTO = 4;
     public static final int FONDO_DRACULA = 7;
     public static final int FONDO_DRACULA_II = 11;
-    /* v174: «Carretera nocturna», pantalla de inicio por defecto (cluster del
-       coche blanco: asfalto de noche, coche centrado y carretera en curva con
-       sus propias líneas). Va al final para no mover el índice de los demás. */
-    public static final int FONDO_NOCHE_CARRETERA = 14;
+    /* v175: «Tech nocturno», fondo de fábrica de la pantalla de inicio (oscuro
+       con nebulosa y circuito). Va al final para no mover los demás índices. */
+    public static final int FONDO_TECH = 14;
     public static final int FONDO_EV_NOCTURNO = 13;
     public static final int FONDO_EXPOSITOR = 4;
     public static final int FONDO_FIORDO = 6;
@@ -101,18 +100,18 @@ public final class Tema {
     public static final String WIDGETS_DEFECTO = "reloj,viaje,rpm,temp,gps,musica,split,telegram";
     public static final int[] ACENTOS = {-13722650, -5796870, -13254034, -290244, -757066, -495247};
     public static final String[] NOMBRES_ACENTO = {"Azul", "Morado", "Verde", "Naranja", "Rosa", "Rojo"};
-    public static final int[][] FONDOS = {new int[]{-2697514, -6053486, -9803424, -6184808, -9803424}, new int[]{-6315115, -8091786, -10135737, -8159120, -10135737}, new int[]{-8959443, -9613250, -10664389, -9745609, -10664389}, new int[]{-13737062, -11967614, -12362632, -12689273, -12362632}, new int[]{-5141370, -7773109, -11321293, -8100521, -11321293}, new int[]{-6051657, -5988954, -5461836, -5856079, -5461836}, new int[]{-10192768, -12694194, -11443860, -11443608, -12694194}, new int[]{-12296850, -13021088, -14076095, -13153190, -14076095}, new int[]{-14933469, -13419973, -14737118, -14341590, -14737118}, new int[]{-15519666, -12231306, -11374713, -13020050, -11374713}, new int[]{-15315365, -12694196, -10718594, -12887455, -10718594}, new int[]{-14935012, -13816532, -12566464, -14211288, -12566464}, new int[]{-16513266, -16313824, -16048082, -12135716, -16048082}, new int[]{-15786962, -15393223, -15065705, -10325975, -15065705}, new int[]{-16119286, -15066598, -14408668, -13286049, -9868951}};
-    public static final String[] NOMBRES_FONDO = {"Primavera", "Verano", "Otoño", "Invierno", "Desierto", "Ciudad", "Fjord", "Drácula", "Alien", "La cosa", "Vampiros", "Drácula II", "Drácula III", "EV Nocturno", "Carretera nocturna"};
+    public static final int[][] FONDOS = {new int[]{-2697514, -6053486, -9803424, -6184808, -9803424}, new int[]{-6315115, -8091786, -10135737, -8159120, -10135737}, new int[]{-8959443, -9613250, -10664389, -9745609, -10664389}, new int[]{-13737062, -11967614, -12362632, -12689273, -12362632}, new int[]{-5141370, -7773109, -11321293, -8100521, -11321293}, new int[]{-6051657, -5988954, -5461836, -5856079, -5461836}, new int[]{-10192768, -12694194, -11443860, -11443608, -12694194}, new int[]{-12296850, -13021088, -14076095, -13153190, -14076095}, new int[]{-14933469, -13419973, -14737118, -14341590, -14737118}, new int[]{-15519666, -12231306, -11374713, -13020050, -11374713}, new int[]{-15315365, -12694196, -10718594, -12887455, -10718594}, new int[]{-14935012, -13816532, -12566464, -14211288, -12566464}, new int[]{-16513266, -16313824, -16048082, -12135716, -16048082}, new int[]{-15786962, -15393223, -15065705, -10325975, -15065705}, new int[]{-16250872, -15461355, -13487566, -12755181, -9868951}};
+    public static final String[] NOMBRES_FONDO = {"Primavera", "Verano", "Otoño", "Invierno", "Desierto", "Ciudad", "Fjord", "Drácula", "Alien", "La cosa", "Vampiros", "Drácula II", "Drácula III", "EV Nocturno", "Tech nocturno"};
     public static final String[][] WIDGETS = {new String[]{"reloj", "Reloj y fecha"}, new String[]{"viaje", "Viaje y 0-100"}, new String[]{"rpm", "RPM del motor (OBD)"}, new String[]{"temp", "Temperatura (OBD)"}, new String[]{"voltaje", "Voltaje y motor (OBD)"}, new String[]{"gps", "GPS: altitud y posición"}, new String[]{"brujula", "Brújula"}, new String[]{"carretera", "Coche en movimiento"}, new String[]{"musica", "Controles de música"}, new String[]{"atajos", "Atajos rápidos"}, new String[]{"limite", "Límite de velocidad"}, new String[]{"split", "Pantalla dividida (accesos Split)"}, new String[]{"telegram", "Llamadas Telegram"}};
 
     public static boolean esClaroFondo(int i) {
         return i == 5;
     }
 
-    /* v174: la pantalla de inicio nueva (coche blanco sobre asfalto nocturno)
-       sustituye a «EV Nocturno» como fondo de fábrica. */
+    /* v175: la pantalla de inicio nueva es oscura y técnica; ese es el fondo de
+       fábrica desde ahora. */
     public static int fondoPorDefecto() {
-        return FONDO_NOCHE_CARRETERA;
+        return FONDO_TECH;
     }
 
     /* Drácula II (fondo 11): mismo carruaje integrado pero vista trasera
@@ -278,7 +277,7 @@ public final class Tema {
         if (i == 13) {
             return R.drawable.fondo_ev_nocturno_seal;
         }
-        return i == 14 ? R.drawable.carretera_noche_cluster : R.drawable.fondo_primavera_seal;
+        return i == 14 ? R.drawable.fondo_tech_nocturno : R.drawable.fondo_primavera_seal;
     }
 
     public static String unidadVelocidad(Context context) {

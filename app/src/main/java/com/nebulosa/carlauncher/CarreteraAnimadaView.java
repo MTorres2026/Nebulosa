@@ -301,7 +301,7 @@ public class CarreteraAnimadaView extends View {
 
     /* v174: en la pantalla nueva el coche es el blanco del cluster. */
     private boolean esNocheCarretera() {
-        return this.fondo == Tema.FONDO_NOCHE_CARRETERA;
+        return this.fondo == Tema.FONDO_TECH;
     }
 
     private Bitmap cargarRecurso(int i) {

@@ -69,8 +69,8 @@ public class MainActivity extends Activity {
     private TextView bateriaTxt;
     private LauncherApps.Callback callbackSplit;
     private CarreteraAnimadaView carreteraAnimada;
-    /* v174: pantalla de inicio «Carretera nocturna» (coche blanco + GPS). */
-    private ClusterNocheView clusterNoche;
+    /* v175: cuadro pequeño del coche incrustado en la pantalla de inicio. */
+    private CuadroClusterView cuadroCluster;
     private boolean gpsMinimizadoDescartado;
     private View panelVelocidadDigital;
     private TextView velocidadDigitalTxt;
@@ -600,18 +600,18 @@ public class MainActivity extends Activity {
         this.panelViaje = findViewById(R.id.panel_viaje);
         this.grafica = (GraficaView) findViewById(R.id.grafica);
         this.carreteraAnimada = (CarreteraAnimadaView) findViewById(R.id.carretera_animada);
-        this.clusterNoche = (ClusterNocheView) findViewById(R.id.cluster_noche);
-        if (this.clusterNoche != null) {
-            this.clusterNoche.setOyente(new ClusterNocheView.Oyente() {
+        this.cuadroCluster = (CuadroClusterView) findViewById(R.id.cuadro_cluster);
+        if (this.cuadroCluster != null) {
+            this.cuadroCluster.setOyente(new CuadroClusterView.Oyente() {
                 @Override
-                public void alTocarGps() {
+                public void alTocar() {
                     abrirNavegacionDesdeCluster();
                 }
 
                 @Override
                 public void alCerrarGps() {
                     gpsMinimizadoDescartado = true;
-                    actualizarEscenaCarretera();
+                    publicarFichaGps();
                 }
             });
         }
@@ -1059,9 +1059,30 @@ public class MainActivity extends Activity {
         int iColorAcento = Tema.colorAcento(this);
         this.gaugeVel.setColorAcento(iColorAcento);
         this.gaugeVel.setColoresTexto(this.cTexto, this.cSec);
-        int i = this.claro ? R.drawable.card_clara : R.drawable.card;
+        /* v175: look tech — todas las tarjetas pasan al cristal ahumado con borde
+           cian, también con fondos claros (la pantalla de inicio es oscura). */
+        int i = R.drawable.card_tech;
         findViewById(R.id.tarjeta_estado).setBackgroundResource(i);
         findViewById(R.id.tarjeta_musica).setBackgroundResource(i);
+        View tarjetaViaje = findViewById(R.id.panel_viaje);
+        if (tarjetaViaje != null) {
+            tarjetaViaje.setBackgroundResource(i);
+        }
+        View tarjetaFavDer = findViewById(R.id.panel_fav_der);
+        if (tarjetaFavDer != null) {
+            tarjetaFavDer.setBackgroundResource(R.drawable.card_tech_tenue);
+        }
+        View chipTicker = findViewById(R.id.chip_ticker);
+        if (chipTicker != null) {
+            chipTicker.setBackgroundResource(R.drawable.pastilla_tech);
+        }
+        View chipObd = findViewById(R.id.obd_estado);
+        if (chipObd != null) {
+            chipObd.setBackgroundResource(R.drawable.pastilla_tech);
+        }
+        /* Texto claro fijo: el fondo es oscuro aunque el fondo elegido sea claro. */
+        this.cTexto = -658433;
+        this.cSec = -4607015;
         View viewPanelVelocidadDigitalTema = this.panelVelocidadDigital;
         if (viewPanelVelocidadDigitalTema != null) {
             viewPanelVelocidadDigitalTema.setBackgroundResource(i);
@@ -1238,24 +1259,6 @@ public class MainActivity extends Activity {
     private void mostrarEscenaCarretera(boolean z) {
         FondoNebulosaView fondoNebulosaView;
         if (ocultarCocheFondosNormales3717() || (fondoNebulosaView = this.fondo) == null || this.carreteraAnimada == null) {
-            return;
-        }
-        /* v174: con el fondo «Carretera nocturna» la escena la pinta
-           ClusterNocheView (coche blanco + ficha del GPS); la vista antigua se
-           queda oculta para no dibujar dos coches a la vez. */
-        boolean noche = Tema.fondo(this) == Tema.FONDO_NOCHE_CARRETERA;
-        if (this.clusterNoche != null) {
-            this.clusterNoche.setVisibility((z && noche) ? 0 : 8);
-            if (!noche) {
-                this.clusterNoche.setAlpha(1.0f);
-            }
-        }
-        if (noche) {
-            this.carreteraAnimada.setVisibility(8);
-            this.carreteraAnimada.setAlpha(0.0f);
-            sincronizarPanelVelocidad(false, 0.0f);
-            this.escenaCarreteraActiva = z;
-            publicarFichaGps();
             return;
         }
         if (this.escenaCarreteraActiva == z) {
@@ -1571,11 +1574,6 @@ public class MainActivity extends Activity {
         this.pagina = iMax;
         this.scrollWidgets.setVisibility(iMax == 1 ? 0 : 8);
         this.panelViaje.setVisibility(this.pagina == 2 ? 0 : 8);
-        /* v174: el cuadro nocturno es la portada de la primera página. */
-        if (this.clusterNoche != null) {
-            boolean portada = iMax == 0 && Tema.fondo(this) == Tema.FONDO_NOCHE_CARRETERA;
-            this.clusterNoche.setVisibility(portada && !ocultarCocheFondosNormales3717() ? 0 : 8);
-        }
         /* v133: los accesos directos están ahora en la columna izquierda y no
            se ocultan al cambiar de página. */
         actualizarEscenaCarretera();
@@ -3440,13 +3438,12 @@ public class MainActivity extends Activity {
 
     /** Rellena el cuadro nocturno con los datos que ya tiene la pantalla. */
     private void publicarFichaGps() {
-        ClusterNocheView cluster = this.clusterNoche;
+        CuadroClusterView cluster = this.cuadroCluster;
         if (cluster == null) {
             return;
         }
-        cluster.setVelocidad(Tema.convertirVelocidad(this, this.velocidadActualKmh));
-        cluster.setUnidad(Tema.unidadVelocidad(this));
-        cluster.setTema(this.claro);
+        cluster.setVelocidad(Tema.convertirVelocidad(this, this.velocidadActualKmh), Tema.unidadVelocidad(this));
+        cluster.setAcento(Tema.colorAcento(this));
         String autonomia = this.valAutonomia == null ? "" : String.valueOf(this.valAutonomia.getText()).trim();
         if (autonomia.startsWith("--")) {
             autonomia = "";
@@ -3461,7 +3458,6 @@ public class MainActivity extends Activity {
             }
         }
         cluster.setBateria(pct, autonomia);
-        cluster.setMarcha("D", this.velocidadActualKmh > 0.7f ? "HIGH" : "ECO");
         cluster.setLimite(this.limiteViaKmh);
 
         NavegacionEscena3741 nav = this.navegacionEscena3741;
@@ -3485,7 +3481,7 @@ public class MainActivity extends Activity {
             double eta = gps.etaS();
             if (eta > 0.0d && eta < 86400.0d) {
                 tiempo = (Math.round(eta / 60.0d)) + " min";
-                llegada = ClusterNocheView.horaCorta(System.currentTimeMillis() + ((long) (eta * 1000.0d)));
+                llegada = CuadroClusterView.horaCorta(System.currentTimeMillis() + ((long) (eta * 1000.0d)));
             }
             double restanteM = gps.restanteM();
             if (restanteM > 0.0d) {
