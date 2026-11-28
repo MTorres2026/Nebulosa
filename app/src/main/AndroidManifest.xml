@@ -58,6 +58,10 @@
             <category android:name="android.intent.category.APP_MUSIC"/>
         </intent>
         <package android:name="com.Waze"/>
+        <!-- v192: RadioVM, por si el paquete real es uno de estos. -->
+        <package android:name="radiovm.com.radiovm"/>
+        <package android:name="com.radiovm"/>
+        <package android:name="es.radiovm"/>
         <package android:name="com.generalmagic.magicearth"/>
         <package android:name="net.osmand.plus"/>
         <package android:name="net.osmand"/>

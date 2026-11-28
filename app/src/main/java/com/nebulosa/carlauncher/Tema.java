@@ -33,6 +33,8 @@ public final class Tema {
     public static final String K_ACENTO = "acento";
     public static final String K_APP_MUSICA = "app_musica";
     public static final String K_APP_NAV = "app_navegacion";
+    /* v192: app que abre el acceso directo RadioVM. */
+    public static final String K_APP_RADIO = "app_radio";
     public static final String K_AVISO = "aviso_sonoro";
     public static final String K_DEMO = "demo_obd";
     public static final String K_DEPOSITO = "deposito_litros";

@@ -65,6 +65,14 @@ import java.util.Objects;
 public class MainActivity extends Activity {
     private static final String PAQUETE_ABRP = "com.iternio.abrpapp";
     private static final String PAQUETE_MELD = "com.meld.app";
+    /* v192: accesos directos pedidos: RadioVM y Waze. Waze tiene paquete fijo;
+       para RadioVM se prueban los identificadores habituales de la app de radio
+       y, si el usuario eligió otra en Ajustes → Apps, manda esa. */
+    private static final String[] PAQUETES_RADIOVM = {
+            "radiovm.com.radiovm", "com.radiovm", "es.radiovm", "com.radiovm.app",
+            "fm.radiovm", "radiovm"
+    };
+    private static final String PAQUETE_WAZE = "com.Waze";
     private static final int REQ_UBICACION = 42;
     /* v90: permiso «mostrar sobre otras apps» para el panel flotante. */
     private static final int REQ_OVERLAY_NAV = 4720;
@@ -644,6 +652,7 @@ public class MainActivity extends Activity {
                 }
             });
         }
+        engancharAccesosDirectos();
         this.panelVelocidadDigital = findViewById(R.id.panel_velocidad_digital);
         this.velocidadDigitalTxt = (TextView) findViewById(R.id.velocidad_digital);
         this.velocidadUnidadTxt = (TextView) findViewById(R.id.velocidad_unidad);
@@ -3559,6 +3568,71 @@ public class MainActivity extends Activity {
             intent.addCategory("android.intent.category.APP_MUSIC");
             intent.addFlags(268435456);
             lanzar(intent, "No hay reproductor de música instalado");
+        }
+    }
+
+    /**
+     * v192: accesos directos RadioVM y Waze, justo a la derecha del botón 3D.
+     * Se busca la app instalada por sus paquetes habituales; si no aparece, se
+     * avisa y se abre Ajustes → Apps para elegirla a mano (RadioVM tiene varios
+     * identificadores según la versión).
+     */
+    private void engancharAccesosDirectos() {
+        View radio = findViewById(R.id.btn_radiovm);
+        if (radio != null) {
+            radio.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    abrirRadioVm();
+                }
+            });
+            radio.setOnLongClickListener(new View.OnLongClickListener() {
+                @Override
+                public boolean onLongClick(View v) {
+                    elegirAppPara(APPS_RADIOVM);
+                    return true;
+                }
+            });
+        }
+        View waze = findViewById(R.id.btn_waze);
+        if (waze != null) {
+            waze.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (!lanzarPaquete(new String[]{PAQUETE_WAZE}, null)) {
+                        /* Si Waze no responde con su paquete, se intenta por el
+                           enlace público de navegación. */
+                        if (!lanzarPaquete(new String[]{"com.google.android.apps.maps"}, null)) {
+                            Toast.makeText(MainActivity.this, "Waze no está instalado", Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                }
+            });
+        }
+    }
+
+    /** Apps que pueden ser «RadioVM» según la versión instalada. */
+    private static final String APPS_RADIOVM = "radiovm";
+
+    private void abrirRadioVm() {
+        String elegida = Tema.prefs(this).getString(Tema.K_APP_RADIO, "");
+        if (elegida != null && !elegida.isEmpty() && lanzarPaquete(new String[]{elegida}, null)) {
+            return;
+        }
+        if (lanzarPaquete(PAQUETES_RADIOVM, null)) {
+            return;
+        }
+        Toast.makeText(this, "No encuentro RadioVM: mantén pulsado el botón para elegir la app", Toast.LENGTH_LONG).show();
+    }
+
+    /** Deja elegir a mano qué app abre el botón (RadioVM cambia de paquete). */
+    private void elegirAppPara(String clave) {
+        Intent intent = new Intent(this, (Class<?>) AppsActivity.class);
+        intent.putExtra("elegir_para", clave);
+        try {
+            startActivity(intent);
+        } catch (Throwable ignorado) {
+            startActivity(new Intent(this, (Class<?>) AjustesActivity.class));
         }
     }
 
