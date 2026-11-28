@@ -108,7 +108,7 @@ public final class Tema {
     /* Drácula II (fondo 11): mismo carruaje integrado pero vista trasera
        sobre el camino al castillo (concepto aprobado, película de 1931). */
     public static boolean esDracula(int i) {
-        return i == 7 || i == 11 || i == 12 || i == 13;
+        return i == 7 || i == 11 || i == 12;
     }
 
     public static boolean esDraculaCamino(int i) {
