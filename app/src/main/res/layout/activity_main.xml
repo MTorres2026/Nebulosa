@@ -99,7 +99,7 @@
                         android:id="@+id/tarjeta_estado"
                         android:background="@drawable/card_tech"
                         android:padding="10dp"
-                        android:layout_width="wrap_content"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content">
                         <LinearLayout
                             android:orientation="horizontal"
@@ -315,27 +315,38 @@
                         android:background="@drawable/card_tech"
                         android:padding="8dp"
                         android:layout_width="match_parent"
-                        android:layout_height="wrap_content">
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp">
+                        <LinearLayout
+                            android:id="@+id/cuadro_cabecera"
+                            android:orientation="horizontal"
+                            android:gravity="center_vertical"
+                            android:paddingStart="4dp"
+                            android:paddingEnd="4dp"
+                            android:paddingBottom="4dp"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content">
+                            <TextView
+                                android:textSize="12sp"
+                                android:textStyle="bold"
+                                android:textColor="#ff5ab4f0"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:text="CUADRO"
+                                android:layout_weight="1"/>
+                            <TextView
+                                android:textSize="11sp"
+                                android:textColor="#ffb6c2d1"
+                                android:id="@+id/cuadro_hint"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="toca para navegar"/>
+                        </LinearLayout>
                         <com.nebulosa.carlauncher.CuadroClusterView
                             android:id="@+id/cuadro_cluster"
                             android:layout_width="match_parent"
-                            android:layout_height="186dp"
+                            android:layout_height="170dp"
                             android:contentDescription="Cuadro del coche: carretera, velocidad y navegación"/>
-                    </LinearLayout>
-                    <LinearLayout
-                        android:id="@+id/panel_fav_der"
-                        android:orientation="vertical"
-                        android:background="@drawable/card_tech"
-                        android:padding="5dp"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="8dp"
-                        android:layout_gravity="top">
-                        <LinearLayout
-                            android:orientation="horizontal"
-                            android:id="@+id/fav_grid_der"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"/>
                     </LinearLayout>
                     </LinearLayout>
                     <LinearLayout

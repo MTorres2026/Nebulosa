@@ -69,12 +69,6 @@ public class CuadroClusterView extends View {
 
     /* Ficha del GPS. */
     private boolean gps;
-    /* v178: menú de la derecha (sin GPS, el hueco se aprovecha en accesos). */
-    private String menuA = "";
-    private String menuB = "";
-    private String menuC = "";
-    private java.util.List<String> iconosMenu = new java.util.ArrayList<>();
-    private final RectF cajaMenu = new RectF();
     private String flecha = "\u2191";
     private String distanciaTxt = "";
     private String via = "";
@@ -207,14 +201,6 @@ public class CuadroClusterView extends View {
         return s == null ? "" : s.trim();
     }
 
-    /** Tres accesos directos que se pintan a la derecha cuando no hay GPS. */
-    public void setMenu(String a, String b, String c, java.util.List<String> iconos) {
-        this.menuA = limpio(a);
-        this.menuB = limpio(b);
-        this.menuC = limpio(c);
-        this.iconosMenu = iconos == null ? new java.util.ArrayList<String>() : iconos;
-    }
-
     public void setCurva(float objetivo) {
         this.curvaObjetivo = Math.max(-1.0f, Math.min(1.0f, objetivo));
     }
@@ -321,8 +307,6 @@ public class CuadroClusterView extends View {
         dibujarVelocidad(canvas, w, h);
         if (gps) {
             dibujarGps(canvas, w, h);
-        } else {
-            dibujarMenu(canvas, w, h);
         }
     }
 
@@ -563,65 +547,6 @@ public class CuadroClusterView extends View {
     }
 
     /* ---------------------------------------------------------- ficha del GPS */
-
-    /* v178: sin destino, a la derecha del cuadro van tres accesos directos
-       (icono + nombre) para que el hueco no quede vacío. */
-    private void dibujarMenu(Canvas canvas, float w, float h) {
-        String[] nombres = {menuA, menuB, menuC};
-        boolean hay = false;
-        for (String n : nombres) {
-            if (n.length() > 0) {
-                hay = true;
-                break;
-            }
-        }
-        if (!hay) {
-            return;
-        }
-        float ancho = w * 0.34f;
-        float izq = w - ancho - (w * 0.035f);
-        float arriba = h * 0.10f;
-        float alto = h * 0.80f;
-        cajaMenu.set(izq, arriba, izq + ancho, arriba + alto);
-
-        p.setStyle(Paint.Style.FILL);
-        p.setShader(new LinearGradient(izq, arriba, izq, arriba + alto, 0x99121A24, 0xCC0B1017, Shader.TileMode.CLAMP));
-        canvas.drawRoundRect(cajaMenu, h * 0.05f, h * 0.05f, p);
-        p.setShader(null);
-        p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(Math.max(1.0f, h * 0.004f));
-        p.setColor(0x334FC3F7);
-        canvas.drawRoundRect(cajaMenu, h * 0.05f, h * 0.05f, p);
-
-        float altoCelda = alto / 3.0f;
-        for (int i = 0; i < 3; i++) {
-            if (nombres[i].length() == 0) {
-                continue;
-            }
-            float cy = arriba + (altoCelda * i) + (altoCelda * 0.5f);
-            if (i > 0) {
-                p.setStyle(Paint.Style.STROKE);
-                p.setStrokeWidth(Math.max(1.0f, h * 0.003f));
-                p.setColor(0x1FFFFFFF);
-                canvas.drawLine(izq + (ancho * 0.12f), arriba + (altoCelda * i),
-                        izq + ancho - (ancho * 0.12f), arriba + (altoCelda * i), p);
-            }
-            String icono = i < iconosMenu.size() ? iconosMenu.get(i) : "";
-            float x = izq + (ancho * 0.12f);
-            if (icono.length() > 0) {
-                t.setTextAlign(Paint.Align.CENTER);
-                t.setTextSize(altoCelda * 0.30f);
-                t.setColor(acento);
-                canvas.drawText(icono, x + (altoCelda * 0.10f), cy + (altoCelda * 0.10f), t);
-                x += altoCelda * 0.30f;
-            }
-            t.setTextAlign(Paint.Align.LEFT);
-            t.setTextSize(altoCelda * 0.17f);
-            t.setColor(BLANCO);
-            canvas.drawText(recortar(nombres[i], (cajaMenu.right - x) - (ancho * 0.10f)), x, cy + (altoCelda * 0.06f), t);
-        }
-        p.setAlpha(255);
-    }
 
     private void dibujarGps(Canvas canvas, float w, float h) {
         float ancho = w * 0.56f;

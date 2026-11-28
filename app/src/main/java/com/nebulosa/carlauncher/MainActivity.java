@@ -593,8 +593,19 @@ public class MainActivity extends Activity {
         this.valCombustible = (TextView) findViewById(R.id.val_combustible);
         this.lblEnergia = (TextView) findViewById(R.id.lbl_energia);
         this.favHint = null; // v86: barra superior sin pista
-        this.favGridDer = (LinearLayout) findViewById(R.id.fav_grid_der);
-        this.panelFavDer = findViewById(R.id.panel_fav_der);
+        /* v179: los accesos directos pasan a la cabecera de la tarjeta del
+           cuadro, así aprovechan el ancho libre y no dejan huecos. */
+        LinearLayout cabeceraCuadro = (LinearLayout) findViewById(R.id.cuadro_cabecera);
+        if (cabeceraCuadro != null) {
+            LinearLayout filaFav = new LinearLayout(this);
+            filaFav.setOrientation(LinearLayout.HORIZONTAL);
+            filaFav.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            filaFav.setLayoutParams(new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            this.favGridDer = filaFav;
+            cabeceraCuadro.addView(filaFav);
+            this.panelFavDer = filaFav;
+        }
         this.overlayNoche = findViewById(R.id.overlay_noche);
         this.scrollWidgets = (ScrollView) findViewById(R.id.scroll_widgets);
         this.panelViaje = findViewById(R.id.panel_viaje);
@@ -1075,10 +1086,6 @@ public class MainActivity extends Activity {
         if (tarjetaViaje != null) {
             tarjetaViaje.setBackgroundResource(i);
         }
-        View tarjetaFavDer = findViewById(R.id.panel_fav_der);
-        if (tarjetaFavDer != null) {
-            tarjetaFavDer.setBackgroundResource(R.drawable.card_tech_tenue);
-        }
         View chipTicker = findViewById(R.id.chip_ticker);
         if (chipTicker != null) {
             chipTicker.setBackgroundResource(R.drawable.pastilla_tech);
@@ -1103,9 +1110,9 @@ public class MainActivity extends Activity {
             textViewVelocidadUnidadTema.setTextColor(this.cSec);
         }
         this.panelViaje.setBackgroundResource(i);
-        View view = this.panelFavDer;
-        if (view != null) {
-            view.setBackgroundResource(i);
+        View tarjetaDatos = findViewById(R.id.tarjeta_datos);
+        if (tarjetaDatos != null) {
+            tarjetaDatos.setBackgroundResource(i);
         }
         CarreteraAnimadaView carreteraAnimadaView = this.carreteraAnimada;
         if (carreteraAnimadaView != null) {
@@ -3475,8 +3482,6 @@ public class MainActivity extends Activity {
         boolean visible = nav != null && nav.gps() != null && nav.gps().tieneDestino() && !this.gpsMinimizadoDescartado;
         if (!visible) {
             cluster.setGps(false, null, null, null, null, null, null, null, Float.NaN, 0, false);
-            cluster.setMenu("Mapas", "Música", "Viajes",
-                    java.util.Arrays.asList("\u25C8", "\u266B", "\u25A4"));
             return;
         }
         GpsConduccion3718 gps = nav.gps();
