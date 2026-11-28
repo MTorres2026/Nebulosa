@@ -29,7 +29,7 @@
                                     <TextView android:textSize="13sp" android:textStyle="bold" android:gravity="center" android:id="@+id/m_d" android:layout_width="26dp" android:layout_height="26dp" android:text="D" />
                                 </LinearLayout>
                             </LinearLayout>
-                            <LinearLayout android:id="@+id/tarjeta_energia" android:background="@drawable/card_tech" android:padding="0dp" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_gravity="center_vertical" android:layout_weight="1" android:layout_marginStart="10dp">
+                            <LinearLayout android:id="@+id/tarjeta_energia" android:background="@drawable/card_tech" android:padding="6dp" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_gravity="center_vertical" android:layout_weight="1" android:layout_marginStart="10dp">
                                 <com.nebulosa.carlauncher.WidgetEnergia android:id="@+id/widget_energia" android:layout_width="match_parent" android:layout_height="150dp" android:contentDescription="Batería, autonomía y consumos del coche" />
                             </LinearLayout>
                         </LinearLayout>

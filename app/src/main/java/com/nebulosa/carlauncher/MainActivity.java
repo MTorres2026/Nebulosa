@@ -607,6 +607,7 @@ public class MainActivity extends Activity {
         /* v184: fuera el mapa de la pantalla de inicio; en su hueco, energía. */
         this.widgetEnergiaCaja = (WidgetEnergia) findViewById(R.id.widget_energia);
         if (this.widgetEnergiaCaja != null) {
+            this.widgetEnergiaCaja.setColores(Tema.colorAcento(this), 0xFFEAF2FA, 0xFF9FB0C4);
             this.widgetEnergiaCaja.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -1135,6 +1136,9 @@ public class MainActivity extends Activity {
         configurarEscenaAnimada();
         if (this.widgetEnergia != null) {
             this.widgetEnergia.setColores(iColorAcento, this.cTexto, this.cSec);
+        }
+        if (this.widgetEnergiaCaja != null) {
+            this.widgetEnergiaCaja.setColores(iColorAcento, 0xFFEAF2FA, 0xFF9FB0C4);
         }
         recolorear(findViewById(R.id.col_principal), iColorAcento);
         this.mPlay.setBackgroundTintList(ColorStateList.valueOf(iColorAcento));
