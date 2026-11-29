@@ -124,7 +124,8 @@ public class CuadroClusterView extends View {
                     float ritmo = 0.35f + Math.min(2.0f, velocidadKmh / 90.0f);
                     distancia += ritmo * 0.55f * dt * 6.0f;
                     /* v199: la textura de la calzada avanza hacia la cámara. */
-                    this.avanceCalzada += ritmo * dt * 0.55f;
+                    /* dentro del Runnable, `this` es el Runnable: hay que nombrar la vista */
+                    CuadroClusterView.this.avanceCalzada += ritmo * dt * 0.55f;
                     actualizarFisica(dt);
                 }
                 ultimo = ahora;
