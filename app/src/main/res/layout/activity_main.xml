@@ -20,14 +20,17 @@
                                     <TextView android:textSize="12sp" android:textStyle="bold" android:textColor="#ff5ab4f0" android:layout_width="0dp" android:layout_height="wrap_content" android:text="ESTADO" android:layout_weight="1" />
                                     <TextView android:textSize="12sp" android:textColor="#ffb6c2d1" android:id="@+id/fuente_vel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="GPS" />
                                 </LinearLayout>
-                                <LinearLayout android:id="@+id/panel_energia" android:orientation="horizontal" android:gravity="center_vertical" android:baselineAligned="false" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" />
-                                <com.nebulosa.carlauncher.GaugeView android:id="@+id/gauge_vel" android:layout_gravity="center_horizontal" android:layout_width="240dp" android:layout_height="240dp" />
                                 <LinearLayout android:layout_gravity="center" android:orientation="horizontal" android:layout_width="wrap_content" android:layout_height="wrap_content">
                                     <TextView android:textSize="13sp" android:textStyle="bold" android:gravity="center" android:id="@+id/m_p" android:layout_width="26dp" android:layout_height="26dp" android:text="P" />
                                     <TextView android:textSize="13sp" android:textStyle="bold" android:gravity="center" android:id="@+id/m_r" android:layout_width="26dp" android:layout_height="26dp" android:text="R" />
                                     <TextView android:textSize="13sp" android:textStyle="bold" android:gravity="center" android:id="@+id/m_n" android:layout_width="26dp" android:layout_height="26dp" android:text="N" />
                                     <TextView android:textSize="13sp" android:textStyle="bold" android:gravity="center" android:id="@+id/m_d" android:layout_width="26dp" android:layout_height="26dp" android:text="D" />
                                 </LinearLayout>
+                                <LinearLayout android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginEnd="22dp">
+                                    <TextView android:textSize="11sp" android:textColor="#ffb6c2d1" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Autonomía" />
+                                    <TextView android:textSize="15sp" android:textStyle="bold" android:textColor="#ffeaf1f8" android:id="@+id/val_autonomia" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="-- km" />
+                                </LinearLayout>
+                                <GridLayout android:id="@+id/grid_accesos_rapidos" android:layout_width="match_parent" android:layout_height="wrap_content" android:columnCount="4" android:rowCount="2" android:layout_marginTop="8dp" />
                             </LinearLayout>
                             <LinearLayout android:id="@+id/tarjeta_energia" android:background="@drawable/card_tech" android:padding="6dp" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_gravity="center_vertical" android:layout_weight="1" android:layout_marginStart="10dp">
                                 <com.nebulosa.carlauncher.WidgetEnergia android:id="@+id/widget_energia" android:layout_width="match_parent" android:layout_height="150dp" android:contentDescription="Batería, autonomía y consumos del coche" />
@@ -96,10 +99,6 @@
                         <TextView android:id="@+id/velocidad_unidad" android:textSize="12sp" android:textColor="#ffb6c2d1" android:layout_gravity="center" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="-6dp" android:text="km/h" />
                     </LinearLayout>
                     <LinearLayout android:orientation="horizontal" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:layout_gravity="top|center_horizontal">
-                        <LinearLayout android:orientation="vertical" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="22dp">
-                            <TextView android:textSize="11sp" android:textColor="#ffb6c2d1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Autonomía" />
-                            <TextView android:textSize="15sp" android:textStyle="bold" android:textColor="#ffeaf1f8" android:id="@+id/val_autonomia" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="-- km" />
-                        </LinearLayout>
                         <LinearLayout android:orientation="vertical" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="22dp">
                             <TextView android:textSize="11sp" android:textColor="#ffb6c2d1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Batería" />
                             <TextView android:textSize="15sp" android:textStyle="bold" android:textColor="#ffeaf1f8" android:id="@+id/val_voltaje" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="-- V" />

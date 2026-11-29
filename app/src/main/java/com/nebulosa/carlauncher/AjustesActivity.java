@@ -65,7 +65,9 @@ public class AjustesActivity extends Activity {
                 AjustesActivity.this.m17lambda$onCreate$0$comnebulosacarlauncherAjustesActivity(view);
             }
         });
-        SelectorVelocimetro.instalar(this);
+        /* v194: el velocímetro redondo de la pantalla de inicio se ha quitado
+           (el cuadro del coche ya lleva el suyo), así que no hay estilo que
+           elegir aquí. */
         crearColores();
         crearFondos();
         configurarTipoVehiculo();

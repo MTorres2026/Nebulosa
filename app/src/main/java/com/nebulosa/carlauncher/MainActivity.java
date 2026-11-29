@@ -69,8 +69,8 @@ public class MainActivity extends Activity {
        para RadioVM se prueban los identificadores habituales de la app de radio
        y, si el usuario eligió otra en Ajustes → Apps, manda esa. */
     private static final String[] PAQUETES_RADIOVM = {
-            "radiovm.com.radiovm", "com.radiovm", "es.radiovm", "com.radiovm.app",
-            "fm.radiovm", "radiovm"
+            "com.radiovm", "radiovm.com.radiovm", "es.radiovm", "com.radiovm.app",
+            "fm.radiovm", "com.vmradio", "com.vm.radio", "radiovm"
     };
     private static final String PAQUETE_WAZE = "com.Waze";
     private static final int REQ_UBICACION = 42;
@@ -597,6 +597,8 @@ public class MainActivity extends Activity {
         engancharTicker();
         this.fondo = (FondoNebulosaView) findViewById(R.id.fondo);
         ObdManager.get().iniciarContexto(this);
+        /* v194: el velocímetro redondo de la izquierda se ha quitado (el coche
+           ya lleva el suyo). Se admite que no exista. */
         this.gaugeVel = (GaugeView) findViewById(R.id.gauge_vel);
         this.widgetsGrid = (GridLayout) findViewById(R.id.widgets_grid);
         this.obdEstado = (TextView) findViewById(R.id.obd_estado);
@@ -656,6 +658,7 @@ public class MainActivity extends Activity {
             });
         }
         engancharAccesosDirectos();
+        montarAccesosRapidos();
         this.panelVelocidadDigital = findViewById(R.id.panel_velocidad_digital);
         this.velocidadDigitalTxt = (TextView) findViewById(R.id.velocidad_digital);
         this.velocidadUnidadTxt = (TextView) findViewById(R.id.velocidad_unidad);
@@ -781,6 +784,7 @@ public class MainActivity extends Activity {
             }
         });
         GaugeView gaugeView = this.gaugeVel;
+        if (gaugeView != null) {
         gaugeView.setOnClickListener(new View.OnClickListener() { // from class: com.nebulosa.carlauncher.MainActivity.19
             @Override // android.view.View.OnClickListener
             public final void onClick(View view) {
@@ -788,6 +792,7 @@ public class MainActivity extends Activity {
             }
         });
         gaugeView.setOnLongClickListener(new Demo3712());
+        }
         findViewById(R.id.titulo).setOnLongClickListener(new View.OnLongClickListener() { // from class: com.nebulosa.carlauncher.MainActivity.20
             @Override // android.view.View.OnLongClickListener
             public final boolean onLongClick(View view) {
@@ -924,24 +929,27 @@ public class MainActivity extends Activity {
         }
         View viewFindViewById3 = findViewById(R.id.tarjeta_estado);
         View viewFindViewById4 = findViewById(R.id.tarjeta_musica);
-        if (viewFindViewById3.getHeight() > 0 && viewFindViewById4.getHeight() > 0 && this.gaugeVel.getHeight() > 0) {
+        if (this.gaugeVel == null) {
+            iDp = dp(z ? 322 : 392);
+        } else if (viewFindViewById3.getHeight() > 0 && viewFindViewById4.getHeight() > 0 && this.gaugeVel.getHeight() > 0) {
             iDp = (viewFindViewById3.getHeight() - this.gaugeVel.getHeight()) + viewFindViewById4.getHeight() + dp(12);
         } else {
             iDp = dp(z ? 322 : 392);
         }
         /* v105: tope más bajo para que velocidad y música quepan juntas sin scroll. */
         int iMax2 = Math.max(dp(126), Math.min(dp(190), height - iDp));
-        ViewGroup.LayoutParams layoutParams = this.gaugeVel.getLayoutParams();
-        /* v132: el velocímetro es cuadrado y la tarjeta se ajusta a él, así que el
-           ancho acompaña a la altura (antes el círculo nadaba en una tarjeta ancha). */
-        /* v137: el cluster con alas necesita todo el ancho de la tarjeta; el
-           resto de estilos van cuadrados para que la tarjeta no sobre. */
-        int ancho = this.gaugeVel.estilo() == GaugeView.ESTILO_ALAS
-                ? ViewGroup.LayoutParams.MATCH_PARENT : iMax2;
-        if (Math.abs(layoutParams.height - iMax2) > dp(4) || layoutParams.width != ancho) {
-            layoutParams.height = iMax2;
-            layoutParams.width = ancho;
-            this.gaugeVel.setLayoutParams(layoutParams);
+        /* v132/v137: el velocímetro es cuadrado y la tarjeta se ajusta a él;
+           con alas ocupa todo el ancho. v194: si ya no hay velocímetro (se ha
+           quitado de la pantalla), este bloque no hace nada. */
+        if (this.gaugeVel != null) {
+            ViewGroup.LayoutParams layoutParams = this.gaugeVel.getLayoutParams();
+            int ancho = this.gaugeVel.estilo() == GaugeView.ESTILO_ALAS
+                    ? ViewGroup.LayoutParams.MATCH_PARENT : iMax2;
+            if (Math.abs(layoutParams.height - iMax2) > dp(4) || layoutParams.width != ancho) {
+                layoutParams.height = iMax2;
+                layoutParams.width = ancho;
+                this.gaugeVel.setLayoutParams(layoutParams);
+            }
         }
         CarreteraAnimadaView carreteraAnimadaView = this.carreteraAnimada;
         if (carreteraAnimadaView == null || !(carreteraAnimadaView.getParent() instanceof View)) {
@@ -1121,8 +1129,10 @@ public class MainActivity extends Activity {
         this.cTexto = zEsClaro ? -1379848 : -658433;
         this.cSec = zEsClaro ? -4799791 : -4607015;
         int iColorAcento = Tema.colorAcento(this);
-        this.gaugeVel.setColorAcento(iColorAcento);
-        this.gaugeVel.setColoresTexto(this.cTexto, this.cSec);
+        if (this.gaugeVel != null) {
+            this.gaugeVel.setColorAcento(iColorAcento);
+            this.gaugeVel.setColoresTexto(this.cTexto, this.cSec);
+        }
         /* v175: look tech — todas las tarjetas pasan al cristal ahumado con borde
            cian, también con fondos claros (la pantalla de inicio es oscura). */
         int i = R.drawable.card_tech;
@@ -1807,6 +1817,9 @@ public class MainActivity extends Activity {
     }
 
     private void configurarGaugePrincipal() {
+        if (this.gaugeVel == null) {
+            return;
+        }
         boolean zUsarMph = Tema.usarMph(this);
         this.gaugeVel.setRango(0.0f, zUsarMph ? 160.0f : 260.0f, zUsarMph ? 124.0f : 200.0f);
         this.gaugeVel.setZonasVelocidad(true);
@@ -2422,7 +2435,9 @@ public class MainActivity extends Activity {
             }
         }
         float velocidadConvertida = Tema.convertirVelocidad(this, this.velocidadActualKmh);
-        this.gaugeVel.setValor(velocidadConvertida);
+        if (this.gaugeVel != null) {
+            this.gaugeVel.setValor(velocidadConvertida);
+        }
         TextView textViewVelocidadDigital = this.velocidadDigitalTxt;
         if (textViewVelocidadDigital != null) {
             textViewVelocidadDigital.setText(String.valueOf(Math.round(velocidadConvertida)));
@@ -3620,6 +3635,70 @@ public class MainActivity extends Activity {
     }
 
     /**
+     * v194: el hueco que dejó el velocímetro redondo se llena con accesos
+     * directos a aplicaciones: 4 por fila y hasta 8. Se toman de las favoritas
+     * si las hay; si no, se pone RadioVM y Waze ya enlazados.
+     */
+    private void montarAccesosRapidos() {
+        GridLayout rejilla = (GridLayout) findViewById(R.id.grid_accesos_rapidos);
+        if (rejilla == null) {
+            return;
+        }
+        rejilla.removeAllViews();
+        int acento = Tema.colorAcento(this);
+        List<String> paquetes = new ArrayList<>(Favoritos.cargar(this));
+        /* Los dos accesos que pidió el usuario van siempre primero. */
+        String radio = Tema.prefs(this).getString(Tema.K_APP_RADIO, "");
+        if (radio != null && !radio.isEmpty() && !paquetes.contains(radio)) {
+            paquetes.add(0, radio);
+        }
+        if (paquetes.size() < 8) {
+            paquetes.add("");
+        }
+        int max = Math.min(8, paquetes.size());
+        for (int i = 0; i < max; i++) {
+            String paquete = paquetes.get(i);
+            View celda;
+            if (paquete.isEmpty()) {
+                celda = crearCeldaFavorita(getDrawable(android.R.drawable.ic_input_add), "Añadir", true, acento);
+                celda.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        m28lambda$cargarFavoritos$41$comnebulosacarlauncherMainActivity(v);
+                    }
+                });
+            } else {
+                String etiqueta = paquete;
+                Drawable icono = null;
+                try {
+                    ApplicationInfo info = getPackageManager().getApplicationInfo(paquete, 0);
+                    icono = getPackageManager().getApplicationIcon(paquete);
+                    etiqueta = getPackageManager().getApplicationLabel(info).toString();
+                } catch (PackageManager.NameNotFoundException ignorado) {
+                    // app desinstalada: se salta
+                    continue;
+                }
+                final String destino = paquete;
+                celda = crearCeldaFavorita(icono, etiqueta, false, acento);
+                celda.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        lanzarPaquete(new String[]{destino}, "No se pudo abrir " + destino);
+                    }
+                });
+            }
+            /* La celda ya viene medida (icono + nombre); la rejilla solo le da
+               una columna flexible para que se reparta en 4. */
+            GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
+            lp.width = 0;
+            lp.height = GridLayout.LayoutParams.WRAP_CONTENT;
+            lp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1, 1.0f);
+            lp.setMargins(dp(2), dp(2), dp(2), dp(2));
+            rejilla.addView(celda, lp);
+        }
+    }
+
+    /**
      * v192: accesos directos RadioVM y Waze, justo a la derecha del botón 3D.
      * Se busca la app instalada por sus paquetes habituales; si no aparece, se
      * avisa y se abre Ajustes → Apps para elegirla a mano (RadioVM tiene varios
@@ -3647,12 +3726,12 @@ public class MainActivity extends Activity {
             waze.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    if (!lanzarPaquete(new String[]{PAQUETE_WAZE}, null)) {
-                        /* Si Waze no responde con su paquete, se intenta por el
-                           enlace público de navegación. */
-                        if (!lanzarPaquete(new String[]{"com.google.android.apps.maps"}, null)) {
-                            Toast.makeText(MainActivity.this, "Waze no está instalado", Toast.LENGTH_SHORT).show();
-                        }
+                    /* v194: antes caía en Google Maps, que es lo que confundía.
+                       Ahora se busca Waze de verdad (su paquete y, si el coche
+                       tiene la versión «auto», el alias de navegación) y, si no
+                       aparece, se avisa sin abrir nada más. */
+                    if (!lanzarPaquete(new String[]{"com.Waze", "com.waze"}, null)) {
+                        Toast.makeText(MainActivity.this, "No encuentro Waze instalado", Toast.LENGTH_LONG).show();
                     }
                 }
             });
@@ -3670,7 +3749,10 @@ public class MainActivity extends Activity {
         if (lanzarPaquete(PAQUETES_RADIOVM, null)) {
             return;
         }
-        Toast.makeText(this, "No encuentro RadioVM: mantén pulsado el botón para elegir la app", Toast.LENGTH_LONG).show();
+        /* v194: en vez de solo avisar, se abre la lista de apps para que el
+           usuario elija RadioVM una vez y quede guardada. */
+        Toast.makeText(this, "Elige RadioVM en la lista (solo hace falta una vez)", Toast.LENGTH_LONG).show();
+        elegirAppPara(APPS_RADIOVM);
     }
 
     /** Deja elegir a mano qué app abre el botón (RadioVM cambia de paquete). */
