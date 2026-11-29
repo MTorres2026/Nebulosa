@@ -2733,7 +2733,24 @@ public class MainActivity extends Activity {
         capTxt.setTextSize(11.5f);
         cajaDialogo.addView(capTxt);
 
-        new AlertDialog.Builder(this)
+        /* v197: reset pedido por el usuario. Borra el dato guardado y la
+           referencia, y vuelve a «—» para meterlo de nuevo desde cero. */
+        final AlertDialog[] holder = new AlertDialog[1];
+        TextView btnCero = new TextView(this);
+        btnCero.setText("⟲  Empezar de cero (borrar el dato guardado)");
+        btnCero.setTextSize(13.0f);
+        btnCero.setTextColor(0xFFFF8A8A);
+        btnCero.setPadding(0, dp(14), 0, dp(2));
+        btnCero.setClickable(true);
+        btnCero.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                confirmarEmpezarDeCero(holder[0]);
+            }
+        });
+        cajaDialogo.addView(btnCero);
+
+        AlertDialog dialogoEnergiaAbierto = new AlertDialog.Builder(this)
                 .setTitle("Batería y autonomía")
                 .setView(cajaDialogo)
                 .setPositiveButton("Guardar", new DialogInterface.OnClickListener() {
@@ -2785,6 +2802,46 @@ public class MainActivity extends Activity {
                     @Override
                     public void onClick(DialogInterface dialogo, int boton) {
                         startActivity(new Intent(MainActivity.this, (Class<?>) RepostajesActivity.class));
+                    }
+                })
+                .setNegativeButton("Cancelar", (DialogInterface.OnClickListener) null)
+                .create();
+        holder[0] = dialogoEnergiaAbierto;
+        dialogoEnergiaAbierto.show();
+    }
+
+    /**
+     * v197: empieza de cero con la energía. Borra el log de apuntes y la
+     * referencia manual (ancla), y deja la pantalla en «—» hasta que se meta
+     * un dato nuevo. Pide confirmación porque no se puede deshacer.
+     */
+    private void confirmarEmpezarDeCero(final DialogInterface padre) {
+        new AlertDialog.Builder(this)
+                .setTitle("¿Empezar de cero?")
+                .setMessage("Se borra el dato guardado (kilómetros y batería) y la referencia manual.\n\n"
+                        + "La distancia total del coche y los viajes NO se tocan. "
+                        + "Después tendrás que volver a escribir el porcentaje que marca el coche.")
+                .setPositiveButton("Sí, borrar", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int boton) {
+                        MemoriaEnergia.olvidar(MainActivity.this);
+                        Tema.prefs(MainActivity.this).edit()
+                                .remove(Tema.K_EV_SOC_ANCLA)
+                                .remove(Tema.K_EV_SOC_ANCLA_M)
+                                .remove(Tema.K_EV_SOC_ANCLA_TS)
+                                .apply();
+                        recuerdoEnergia = null;
+                        if (padre != null) {
+                            try {
+                                padre.dismiss();
+                            } catch (Throwable ignorado) {
+                                // si ya estaba cerrado, nada
+                            }
+                        }
+                        actualizarInterfaz();
+                        pintarEnergia();
+                        publicarFichaGps();
+                        Toast.makeText(MainActivity.this, "Empezado de cero: escribe el % del coche", Toast.LENGTH_LONG).show();
                     }
                 })
                 .setNegativeButton("Cancelar", (DialogInterface.OnClickListener) null)
