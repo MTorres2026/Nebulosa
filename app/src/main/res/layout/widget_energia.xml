@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v208: cuadro de la autonomía, pequeño, a la derecha del de accesos. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/tarjeta_energia"
+    android:orientation="vertical"
+    android:background="@drawable/card_tech"
+    android:padding="3dp"
+    android:layout_width="140dp"
+    android:layout_height="wrap_content"
+    android:layout_marginStart="8dp">
+    <com.nebulosa.carlauncher.WidgetEnergia
+        android:id="@+id/widget_energia"
+        android:layout_width="match_parent"
+        android:layout_height="126dp"
+        android:contentDescription="Batería, autonomía y consumos del coche" />
+</LinearLayout>

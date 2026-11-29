@@ -12,23 +12,20 @@
             <TextView android:textSize="12sp" android:textStyle="bold" android:textColor="#ff4fc3f7" android:id="@+id/btn_despertar" android:background="@drawable/pastilla" android:paddingStart="10dp" android:paddingEnd="10dp" android:paddingTop="3dp" android:paddingBottom="3dp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:text="Despertar" android:contentDescription="Despertar Nebulosa: reconecta datos y repinta la pantalla" />
         </LinearLayout>
         <LinearLayout android:orientation="horizontal" android:clipChildren="false" android:clipToPadding="false" android:layout_width="match_parent" android:layout_height="0dp" android:layout_marginTop="8dp" android:layout_weight="1">
-            <ScrollView android:id="@+id/scroll_izq" android:paddingBottom="6dp" android:scrollbars="none" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="4" android:layout_marginEnd="8dp">
+            <ScrollView android:id="@+id/scroll_izq" android:paddingBottom="6dp" android:scrollbars="none" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="5" android:layout_marginEnd="8dp">
                 <LinearLayout android:orientation="vertical" android:id="@+id/col_izq" android:layout_width="match_parent" android:layout_height="wrap_content">
-                    <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content">
-                        <!-- v207: accesos a la IZQUIERDA (cuatro por fila) y cuadro de
-                             autonomía a la DERECHA. Nada de 0dp con peso en las celdas:
-                             con el contenedor sin medir se quedaban invisibles. -->
-                        <LinearLayout android:id="@+id/barra_accesos" android:orientation="vertical" android:background="@drawable/card_tech" android:padding="4dp" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minWidth="150dp">
-                            <TextView android:textSize="10sp" android:textStyle="bold" android:textColor="#ff5ab4f0" android:id="@+id/rotulo_accesos" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="ACCESOS DIRECTOS" />
-                            <LinearLayout android:id="@+id/grid_accesos_rapidos" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content">
-                                <LinearLayout android:id="@+id/fila_accesos_1" android:orientation="horizontal" android:gravity="center" android:layout_width="match_parent" android:layout_height="58dp" />
-                                <LinearLayout android:id="@+id/fila_accesos_2" android:orientation="horizontal" android:gravity="center" android:layout_width="match_parent" android:layout_height="58dp" />
+                    <LinearLayout android:id="@+id/fila_cabecera" android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp">
+                        <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1">
+                            <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content">
+                                <include layout="@layout/widget_accesos" />
+                                <include layout="@layout/widget_energia" />
                             </LinearLayout>
                         </LinearLayout>
-                        <LinearLayout android:id="@+id/tarjeta_energia" android:background="@drawable/card_tech" android:padding="3dp" android:layout_width="140dp" android:layout_height="wrap_content" android:layout_marginStart="8dp">
-                            <com.nebulosa.carlauncher.WidgetEnergia android:id="@+id/widget_energia" android:layout_width="match_parent" android:layout_height="126dp" android:contentDescription="Batería, autonomía y consumos del coche" />
+                        <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="8dp">
+                            <include layout="@layout/tarjeta_musica" />
                         </LinearLayout>
                     </LinearLayout>
+
                     <!-- v205: la tarjeta ESTADO sale de la vista (su información vive en el
                          cuadro y en el widget); sus textos se conservan ocultos porque la
                          app los sigue rellenando. -->
@@ -41,27 +38,6 @@
                             <TextView android:id="@+id/m_r" android:layout_width="26dp" android:layout_height="26dp" android:text="R" />
                             <TextView android:id="@+id/m_n" android:layout_width="26dp" android:layout_height="26dp" android:text="N" />
                             <TextView android:id="@+id/m_d" android:layout_width="26dp" android:layout_height="26dp" android:text="D" />
-                        </LinearLayout>
-                    </LinearLayout>
-                    <LinearLayout android:orientation="vertical" android:id="@+id/tarjeta_musica" android:background="@drawable/card_tech" android:padding="10dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp">
-                        <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content">
-                            <ImageView android:id="@+id/mus_arte" android:background="@drawable/circle_icon_bg" android:padding="9dp" android:layout_width="46dp" android:layout_height="46dp" android:contentDescription="Carátula" />
-                            <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="12dp">
-                                <TextView android:textSize="16sp" android:textStyle="bold" android:textColor="#ffeaf1f8" android:ellipsize="end" android:id="@+id/mus_titulo" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Música" android:singleLine="true" />
-                                <TextView android:textSize="13sp" android:textColor="#ffb6c2d1" android:ellipsize="end" android:id="@+id/mus_artista" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Toca para activar «Ahora suena»" android:singleLine="true" />
-                            </LinearLayout>
-                        </LinearLayout>
-                        <ProgressBar android:id="@+id/mus_progreso" android:layout_width="match_parent" android:layout_height="6dp" android:layout_marginTop="6dp" android:max="100" android:progress="0" style="?android:attr/progressBarStyleHorizontal" />
-                        <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp">
-                            <TextView android:textSize="12sp" android:textColor="#ffb6c2d1" android:id="@+id/mus_t_izq" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0:00" />
-                            <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
-                            <TextView android:textSize="12sp" android:textColor="#ffb6c2d1" android:id="@+id/mus_t_der" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0:00" />
-                        </LinearLayout>
-                        <LinearLayout android:gravity="center" android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp">
-                            <ImageButton android:id="@+id/m_prev" android:background="@drawable/circle_icon_bg" android:padding="10dp" android:layout_width="50dp" android:layout_height="46dp" android:src="@android:drawable/ic_media_previous" android:contentDescription="Canción anterior" />
-                            <ImageButton android:id="@+id/m_play" android:background="@drawable/circle_icon_bg" android:padding="10dp" android:layout_width="50dp" android:layout_height="46dp" android:src="@android:drawable/ic_media_play" android:contentDescription="Reproducir" android:layout_marginStart="10dp" />
-                            <ImageButton android:id="@+id/m_pause" android:background="@drawable/circle_icon_bg" android:padding="10dp" android:layout_width="50dp" android:layout_height="46dp" android:src="@android:drawable/ic_media_pause" android:contentDescription="Pausa" android:layout_marginStart="10dp" />
-                            <ImageButton android:id="@+id/m_next" android:background="@drawable/circle_icon_bg" android:padding="10dp" android:layout_width="50dp" android:layout_height="46dp" android:src="@android:drawable/ic_media_next" android:contentDescription="Canción siguiente" android:layout_marginStart="10dp" />
                         </LinearLayout>
                     </LinearLayout>
                     <ScrollView android:id="@+id/scroll_widgets" android:visibility="gone" android:scrollbars="none" android:layout_width="match_parent" android:layout_height="wrap_content">
@@ -94,7 +70,7 @@
                     </LinearLayout>
                 </LinearLayout>
             </ScrollView>
-            <LinearLayout android:orientation="vertical" android:clipChildren="false" android:clipToPadding="false" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="6">
+            <LinearLayout android:orientation="vertical" android:clipChildren="false" android:clipToPadding="false" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="5">
                 <FrameLayout android:id="@+id/zona_paginas" android:clipChildren="false" android:clipToPadding="false" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
                     <LinearLayout android:id="@+id/tarjeta_cuadro" android:orientation="vertical" android:background="@android:color/transparent" android:padding="0dp" android:layout_width="match_parent" android:layout_height="match_parent" android:layout_marginTop="8dp">
                         <com.nebulosa.carlauncher.CuadroClusterView android:id="@+id/cuadro_cluster" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="Cuadro del coche: carretera, velocidad y navegación" />

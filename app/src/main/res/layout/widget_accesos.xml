@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v208: cuadro de accesos directos. Dos filas de cuatro huecos, con tamaños en dp:
+     nunca 0dp con peso en las celdas (se quedaban invisibles). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/barra_accesos"
+    android:orientation="vertical"
+    android:background="@drawable/card_tech"
+    android:padding="4dp"
+    android:layout_width="0dp"
+    android:layout_height="wrap_content"
+    android:layout_weight="1"
+    android:minWidth="150dp">
+    <TextView
+        android:id="@+id/rotulo_accesos"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:textSize="10sp"
+        android:textStyle="bold"
+        android:textColor="#ff5ab4f0"
+        android:text="ACCESOS DIRECTOS" />
+    <LinearLayout
+        android:id="@+id/grid_accesos_rapidos"
+        android:orientation="vertical"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+        <LinearLayout
+            android:id="@+id/fila_accesos_1"
+            android:orientation="horizontal"
+            android:gravity="center"
+            android:layout_width="match_parent"
+            android:layout_height="58dp" />
+        <LinearLayout
+            android:id="@+id/fila_accesos_2"
+            android:orientation="horizontal"
+            android:gravity="center"
+            android:layout_width="match_parent"
+            android:layout_height="58dp" />
+    </LinearLayout>
+</LinearLayout>
