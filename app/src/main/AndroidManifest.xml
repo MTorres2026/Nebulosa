@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    android:versionCode="108"
-    android:versionName="3.7.48-gps43">
+    android:versionCode="77"
+    android:versionName="3.7.40-gps20">
     <uses-sdk
         android:minSdkVersion="24"
         android:targetSdkVersion="34"/>
@@ -14,10 +14,6 @@
         android:name="android.permission.BLUETOOTH_ADMIN"
         android:maxSdkVersion="30"/>
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
-    <!-- v203: sin esto, Android 11+ esconde la lista de apps y los accesos
-         directos salían vacíos en el coche. -->
-    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.READ_CONTACTS"/>
@@ -61,14 +57,6 @@
             <category android:name="android.intent.category.APP_MUSIC"/>
         </intent>
         <package android:name="com.Waze"/>
-        <!-- v192: RadioVM, por si el paquete real es uno de estos. -->
-        <package android:name="radiovm.com.radiovm"/>
-        <package android:name="com.radiovm"/>
-        <package android:name="es.radiovm"/>
-        <package android:name="com.generalmagic.magicearth"/>
-        <package android:name="net.osmand.plus"/>
-        <package android:name="net.osmand"/>
-        <package android:name="com.sygic.aura"/>
         <package android:name="com.iternio.abrpapp"/>
         <package android:name="com.meld.app"/>
         <package android:name="com.spotify.music"/>
@@ -93,7 +81,6 @@
         android:roundIcon="@drawable/ic_launcher_icon">
         <activity
             android:name="com.nebulosa.carlauncher.MainActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
             android:exported="true"
             android:stateNotNeeded="true"
             android:launchMode="singleTask"
@@ -121,55 +108,35 @@
         </activity>
         <activity
             android:name="com.nebulosa.carlauncher.AppsActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
             android:exported="false"
             android:screenOrientation="landscape"/>
         <activity
             android:name="com.nebulosa.carlauncher.ObdActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
             android:exported="false"
             android:screenOrientation="landscape"/>
         <activity
             android:name="com.nebulosa.carlauncher.WidgetsActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
             android:exported="false"
             android:screenOrientation="landscape"/>
         <activity
-            android:name="com.nebulosa.carlauncher.ticker.TickerAjustesActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
-            android:exported="false"
-            android:screenOrientation="landscape"
-            android:windowSoftInputMode="adjustResize"
-            android:label="Avisos del móvil"/>
-        <activity
             android:name="com.nebulosa.carlauncher.AjustesActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
             android:exported="false"
             android:screenOrientation="landscape"/>
         <activity
             android:name="com.nebulosa.carlauncher.RepostajesActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
             android:exported="false"
             android:screenOrientation="landscape"/>
         <activity
             android:name="com.nebulosa.carlauncher.ViajesActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
             android:exported="false"
             android:screenOrientation="landscape"/>
         <activity
             android:name="com.nebulosa.carlauncher.RutaEvActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
             android:exported="false"
             android:screenOrientation="landscape"
             android:resizeableActivity="true"/>
         <activity
-            android:name="com.nebulosa.carlauncher.MusicaActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
-            android:exported="false"
-            android:screenOrientation="landscape"/>
-        <activity
             android:name="com.nebulosa.carlauncher.NavegacionGeneralActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
             android:exported="false"
             android:screenOrientation="landscape"
             android:resizeableActivity="true"/>

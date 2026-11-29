@@ -1,6 +1,5 @@
 package com.nebulosa.carlauncher;
 
-import android.app.Activity;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
@@ -8,12 +7,9 @@ import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.location.Location;
-import android.os.Handler;
-import android.os.Looper;
 import android.os.SystemClock;
 import android.view.Choreographer;
 import android.view.MotionEvent;
-import android.view.ViewGroup;
 import android.view.View;
 import java.util.Locale;
 
@@ -46,18 +42,6 @@ public class PantallaConduccionView extends View {
     private long ultimoToqueConduccion3742;
     private float velocidad;
     private boolean visibleFrame;
-    /* v140: mapa 3D de verdad encima del panel (MapLibre). */
-    private MiniMapa3D mapa3d;
-    private long ultimoMapa3d;
-    /* Handler para destruir el mapa 3D fuera del ciclo de dibujo (evita NPE
-       al destruir el MapView mientras Android está renderizando). */
-    private final Handler mapaDestruirHandler = new Handler(Looper.getMainLooper());
-    private final Runnable destruirMapa3dRunnable = new Runnable() {
-        @Override
-        public void run() {
-            cerrarMapa3d();
-        }
-    };
 
     public interface Acciones {
         void ajustes();
@@ -108,16 +92,14 @@ public class PantallaConduccionView extends View {
     private void trafico(Canvas canvas, float f, float f2, float f3, float f4) {
         float fMin = Math.min(f, f2 * 1.7777778f);
         float f5 = (this.distancia * 0.01f) % 1.0f;
-        /* v127: la escena iba demasiado cargada (tres coches y una moto además
-           del propio). Se deja UN solo coche que viene de frente y pasa, y fuera
-           la moto y los otros dos coches. */
-        /* v128: dos rivales con color propio — uno ROJO que viene de frente y pasa,
-           y otro NEGRO que va delante en el otro carril. El coche del usuario es
-           gris (sprite) y así no se confunden. */
         float f6 = 0.95f - (0.85f * f5);
-        rival(canvas, roadX(0.25f, f6, f), roadY(f6, f2, f3), fMin * ((0.075f * f6) + 0.018f), 0xFFC0392B, f4);
+        rival(canvas, roadX(0.25f, f6, f), roadY(f6, f2, f3), fMin * ((0.075f * f6) + 0.018f), -4601882, f4);
         float f7 = 0.1f + (0.06f * f5);
-        rival(canvas, roadX(0.75f, f7, f), roadY(f7, f2, f3), fMin * ((0.075f * f7) + 0.018f), 0xFF26262B, f4);
+        rival(canvas, roadX(0.75f, f7, f), roadY(f7, f2, f3), fMin * ((0.075f * f7) + 0.018f), -4402960, f4);
+        float f8 = 0.34f + (0.06f * f5);
+        rival(canvas, roadX(0.75f, f8, f), roadY(f8, f2, f3), fMin * ((0.075f * f8) + 0.018f), -4799262, f4);
+        float f9 = 0.95f - (((0.5f + f5) % 1.0f) * 0.85f);
+        moto(canvas, roadX(0.25f, f9, f), roadY(f9, f2, f3), fMin * ((0.04f * f9) + 0.012f), f4);
     }
 
     public void buscarDestino() {
@@ -143,38 +125,7 @@ public class PantallaConduccionView extends View {
         if (navegacionEscena3741 != null) {
             navegacionEscena3741.adjuntar(this);
         }
-        /* v144: el mapa 3D del panel NO se crea aquí. Antes nacía al pegarse a
-           la ventana aunque esta pantalla estuviera oculta, y la caja aparecía
-           en la esquina de la pantalla de inicio (el globo terráqueo).
-           Ahora se crea la primera vez que esta pantalla se dibuja de verdad. */
         arrancar();
-    }
-
-    @Override // android.view.View
-    protected void onVisibilityChanged(View changedView, int visibility) {
-        super.onVisibilityChanged(changedView, visibility);
-        /* v144: si esta pantalla deja de verse, la caja del mapa 3D se va con
-           ella: si no, se queda flotando encima de la pantalla de inicio. */
-        if (visibility != 0 && this.mapa3d != null) {
-            cerrarMapa3d();
-        }
-    }
-
-    private void cerrarMapa3d() {
-        try {
-            if (this.mapa3d != null) {
-                this.mapa3d.destruir();
-            }
-        } catch (Throwable ignorado) {
-        }
-        this.mapa3d = null;
-        this.ultimoMapa3d = 0L;
-        try {
-            if (this.navegacion != null) {
-                this.navegacion.mapaExternoActivo = false;
-            }
-        } catch (Throwable ignorado) {
-        }
     }
 
     public void setNavegacion(NavegacionEscena3741 navegacionEscena3741) {
@@ -208,10 +159,7 @@ public class PantallaConduccionView extends View {
         this.path = new Path();
         this.r = new RectF();
         this.botones = new RectF[11];
-        /* v126: fuera «Neumáticos» (no servía) y fuera «♪» (queda solo «⏭»).
-           Los índices 3 y 9 se conservan en el array pero no se dibujan ni se
-           tocan, para no remapear el resto. */
-        this.etiquetas = new String[]{"Buscar", "Música", "Consumo", "", "Teléfono", "SALIR", "Split", "Apps", "Ajustes", "", "⏭"};
+        this.etiquetas = new String[]{"Buscar", "Música", "Consumo", "Neumáticos", "Teléfono", "SALIR", "Split", "Apps", "Ajustes", "♪", "⏭"};
         this.limite = -1.0f;
         this.frame = new Choreographer.FrameCallback() { // from class: com.nebulosa.carlauncher.PantallaConduccionView.1
             @Override // android.view.Choreographer.FrameCallback
@@ -330,8 +278,6 @@ public class PantallaConduccionView extends View {
                 gpsConduccion3718.cerrar();
             }
         }
-        /* v140: al desengancharse, el mapa 3D se destruye. */
-        cerrarMapa3d();
         super.onDetachedFromWindow();
     }
 
@@ -442,83 +388,7 @@ public class PantallaConduccionView extends View {
         if (navegacionEscena3741 != null) {
             navegacionEscena3741.dibujar(canvas, width, height, this.p, -13058568);
         }
-        actualizarMapa3d(canvas);
         this.canvas = null;
-    }
-
-    /* v140: coloca y alimenta el mapa 3D del panel. Si MapLibre no arranca,
-       `mapa3d` es null y todo sigue como antes (mapa dibujado a mano). */
-    private void actualizarMapa3d(Canvas canvas) {
-        try {
-            /* GPS apagado: el mapa 3D se oculta y se destruye (su caja se va con
-               él). Al encender, `mapa3d` es null y la rama de abajo lo recrea en
-               cuanto la escena vuelva a dar el rectángulo del mapa. */
-            if (this.navegacion != null && this.navegacion.gpsApagado()) {
-                if (this.mapa3d != null) {
-                    try {
-                        this.mapa3d.visible(false);
-                    } catch (Throwable ignorado) {
-                    }
-                    /* Destruir fuera del ciclo de dibujo: hacerlo aquí mismo
-                       causa NullPointerException en el árbol de vistas de
-                       Android. Lo diferimos al siguiente frame. */
-                    mapaDestruirHandler.removeCallbacks(destruirMapa3dRunnable);
-                    mapaDestruirHandler.post(destruirMapa3dRunnable);
-                }
-                return;
-            }
-            /* GPS encendido: cancelar destrucción pendiente si la hubiera. */
-            mapaDestruirHandler.removeCallbacks(destruirMapa3dRunnable);
-            if (this.mapa3d == null) {
-                if (this.navegacion == null || !(getContext() instanceof Activity)) {
-                    return;
-                }
-                RectF donde = this.navegacion.rectMapaVisible;
-                if (donde.width() < dp(60.0f) || donde.height() < dp(40.0f)) {
-                    return;
-                }
-                /* v146: la caja NO puede colgar de `raiz`, porque esta pantalla
-                   se sube al frente en cada fotograma (`bringToFront`) y la
-                   dejaría debajo. Va en el contenedor de la ventana, hermana de
-                   `raiz`, donde nada la tapa. Mismo origen de coordenadas. */
-                ViewGroup anfitrion = null;
-                try {
-                    View contenido = getRootView().findViewById(android.R.id.content);
-                    if (contenido instanceof ViewGroup) {
-                        anfitrion = (ViewGroup) contenido;
-                    }
-                } catch (Throwable ignorado) {
-                }
-                if (anfitrion == null && (getParent() instanceof ViewGroup)) {
-                    anfitrion = (ViewGroup) getParent();
-                }
-                if (anfitrion == null) {
-                    return;
-                }
-                this.mapa3d = new MiniMapa3D((Activity) getContext());
-                this.mapa3d.iniciar(anfitrion, donde);
-                this.ultimoMapa3d = 0L;
-            }
-            /* v141: primero se le da la posición; solo se enseña cuando el mapa
-               tiene estilo y destino. Si no, el panel sigue con el mapa de
-               siempre en vez de quedarse en negro. */
-            long ahora = SystemClock.uptimeMillis();
-            if (ahora - this.ultimoMapa3d >= 700) {
-                this.ultimoMapa3d = ahora;
-                this.mapa3d.actualizar(this.gps);
-            }
-            if (this.navegacion != null) {
-                this.mapa3d.colocar(this.navegacion.rectMapaVisible);
-            }
-            boolean ver = isShown() && getVisibility() == 0 && this.navegacion != null
-                    && this.mapa3d.listo();
-            this.mapa3d.visible(ver);
-            if (this.navegacion != null) {
-                this.navegacion.mapaExternoActivo = ver;
-            }
-        } catch (Throwable ignorado) {
-            // sin mapa 3D, el panel se queda como estaba
-        }
     }
 
     private float roadL(float f, float f2) {
@@ -595,7 +465,7 @@ public class PantallaConduccionView extends View {
             if (i >= rectFArr.length) {
                 return;
             }
-            if (botonVisible(i)) {
+            if ((i >= 5 || !debeOcultarSecundarios3742()) && (i != 3 || this.neumaticosDisponibles)) {
                 RectF rectF = rectFArr[i];
                 float f6 = rectF.left;
                 float f7 = rectF.top;
@@ -612,14 +482,6 @@ public class PantallaConduccionView extends View {
         }
     }
 
-    /* v126: qué botones existen en pantalla. */
-    private boolean botonVisible(int i) {
-        if (i == 3 || i == 9) {
-            return false;
-        }
-        return i >= 5 || !debeOcultarSecundarios3742();
-    }
-
     private void botonesLayout(float f, float f2, float f3) {
         float fDp = dp(104.0f);
         float fDp2 = dp(44.0f);
@@ -629,7 +491,7 @@ public class PantallaConduccionView extends View {
            demás ocupan su hueco; el resto de la escena no cambia. */
         int slot = 0;
         for (int i = 0; i < 5; i++) {
-            if (!botonVisible(i)) {
+            if (i == 3 && !this.neumaticosDisponibles) {
                 this.botones[i].setEmpty();
                 continue;
             }
@@ -640,23 +502,11 @@ public class PantallaConduccionView extends View {
         float fDp4 = dp(60.0f);
         float fDp5 = dp(this.velocidad < 15.0f ? 52.0f : 44.0f);
         float fDp6 = dp(8.0f);
-        int abajo = 0;
-        for (int i2 = 5; i2 < 11; i2++) {
-            if (botonVisible(i2)) {
-                abajo++;
-            }
-        }
-        float f6 = (f - ((abajo * fDp4) + ((abajo - 1) * fDp6))) / 2.0f;
+        float f6 = (f - ((6.0f * fDp4) + (5.0f * fDp6))) / 2.0f;
         float fDp7 = (f2 - fDp5) - dp(8.0f);
-        int hueco = 0;
-        for (int i3 = 5; i3 < 11; i3++) {
-            if (!botonVisible(i3)) {
-                this.botones[i3].setEmpty();
-                continue;
-            }
-            float f7 = (hueco * (fDp4 + fDp6)) + f6;
-            this.botones[i3].set(f7, fDp7, f7 + fDp4, fDp7 + fDp5);
-            hueco++;
+        for (int i2 = 0; i2 < 6; i2++) {
+            float f7 = (i2 * (fDp4 + fDp6)) + f6;
+            this.botones[i2 + 5].set(f7, fDp7, f7 + fDp4, fDp7 + fDp5);
         }
     }
 
@@ -674,7 +524,7 @@ public class PantallaConduccionView extends View {
             float y2 = motionEvent.getY();
             int i = 0;
             while (i < this.botones.length) {
-                if (!botonVisible(i)) {
+                if ((i < 5 && debeOcultarSecundarios3742()) || (i == 3 && !this.neumaticosDisponibles)) {
                     i++;
                 } else {
                     if (this.botones[i].contains(x2, y2)) {

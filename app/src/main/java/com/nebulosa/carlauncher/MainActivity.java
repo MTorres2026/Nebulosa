@@ -27,7 +27,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.os.UserHandle;
-import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.GestureDetector;
 import android.view.KeyEvent;
@@ -37,10 +36,8 @@ import android.view.ViewGroup;
 import android.view.ViewParent;
 import android.view.ViewTreeObserver;
 import android.view.WindowManager;
-import android.text.InputType;
 import android.widget.Button;
 import android.widget.FrameLayout;
-import android.widget.EditText;
 import android.widget.GridLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
@@ -65,30 +62,10 @@ import java.util.Objects;
 public class MainActivity extends Activity {
     private static final String PAQUETE_ABRP = "com.iternio.abrpapp";
     private static final String PAQUETE_MELD = "com.meld.app";
-    /* v192: accesos directos pedidos: RadioVM y Waze. Waze tiene paquete fijo;
-       para RadioVM se prueban los identificadores habituales de la app de radio
-       y, si el usuario eligió otra en Ajustes → Apps, manda esa. */
-    private static final String[] PAQUETES_RADIOVM = {
-            "com.radiovm", "radiovm.com.radiovm", "es.radiovm", "com.radiovm.app",
-            "fm.radiovm", "com.vmradio", "com.vm.radio", "radiovm"
-    };
-    private static final String PAQUETE_WAZE = "com.Waze";
     private static final int REQ_UBICACION = 42;
-    /* v90: permiso «mostrar sobre otras apps» para el panel flotante. */
-    private static final int REQ_OVERLAY_NAV = 4720;
     private TextView bateriaTxt;
     private LauncherApps.Callback callbackSplit;
     private CarreteraAnimadaView carreteraAnimada;
-    /* v175: cuadro pequeño del coche incrustado en la pantalla de inicio. */
-    private CuadroClusterView cuadroCluster;
-    /* v181: widget de mapa entre el velocímetro y el cuadro. */
-    /* v184: batería y consumos en el hueco del velocímetro (y como widget). */
-    private WidgetEnergia widgetEnergiaCaja;
-    private WidgetEnergia widgetEnergia;
-    private boolean gpsMinimizadoDescartado;
-    private View panelVelocidadDigital;
-    private TextView velocidadDigitalTxt;
-    private TextView velocidadUnidadTxt;
     private boolean conduccionBloqueada379;
     private long conduccionParadaDesde379;
     private boolean demoConduccion379;
@@ -103,9 +80,6 @@ public class MainActivity extends Activity {
     private GestureDetector gestos;
     private GnssStatus.Callback gnssCallback;
     private GraficaView grafica;
-    /* v193: mínimo y máximo del viaje bajo la gráfica. */
-    private TextView viajeMin;
-    private TextView viajeMax;
     private LauncherApps launcherAppsSplit;
     private TextView lblEnergia;
     private LocationManager locationManager;
@@ -126,7 +100,6 @@ public class MainActivity extends Activity {
     private View panelFavDer;
     private View panelViaje;
     private PantallaConduccionView pantallaConduccion379;
-    private com.nebulosa.carlauncher.ticker.BarraTicker barraTicker;
     private TextView qDist;
     private TextView qMax;
     private TextView qMedia;
@@ -135,6 +108,7 @@ public class MainActivity extends Activity {
     private Location ultimaUbicacion;
     private Location ultimaUbicacionConsultaAvisos;
     private TextView valAutonomia;
+    private PanelInicio3800 panelInicio3800;
     private TextView valCombustible;
     private TextView valVoltaje;
     private TextView viajeStats;
@@ -192,15 +166,6 @@ public class MainActivity extends Activity {
     private long ultimaMuestraSocMs = 0;
     /* P1 (A4): estado de compacidad y de neumáticos reales. */
     private boolean compacto3742 = false;
-    /* v195: control del «congelado» de datos. */
-    private volatile long ultimoPintadoMs = 0L;
-    private TextView latidoDatos;
-    private int accesosPintados;
-    private boolean accesosSinPermiso;
-    /* v196: último apunte leído del log de energía (null = hay dato vivo). */
-    private MemoriaEnergia.Recuerdo recuerdoEnergia;
-    private long ultimoApunteMs = 0L;
-    private boolean obdReconectado = false;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable tick = new Runnable() { // from class: com.nebulosa.carlauncher.MainActivity.2
         @Override // java.lang.Runnable
@@ -210,9 +175,10 @@ public class MainActivity extends Activity {
                 MainActivity.this.fondo.actualizarCarreteraPorHora();
             }
             MainActivity.this.aplicarBrilloAutomatico();
-            /* v195: si los datos se han quedado mudos, se despierta solo. */
-            MainActivity.this.vigilarDatos();
-            MainActivity.this.handler.postDelayed(this, 15000L);
+            if (MainActivity.this.panelInicio3800 != null) {
+                MainActivity.this.panelInicio3800.tickRegistro();
+            }
+            MainActivity.this.handler.postDelayed(this, 30000L);
         }
     };
     private final Runnable tickMusica = new Runnable() { // from class: com.nebulosa.carlauncher.MainActivity.3
@@ -405,12 +371,6 @@ public class MainActivity extends Activity {
             carreteraAnimadaView2.setAlpha(0.0f);
             carreteraAnimadaView2.setVisibility(8);
         }
-        View view = this.panelVelocidadDigital;
-        if (view != null) {
-            view.animate().cancel();
-            view.setAlpha(0.0f);
-            view.setVisibility(8);
-        }
         FondoNebulosaView fondoNebulosaView = this.fondo;
         if (fondoNebulosaView != null) {
             fondoNebulosaView.setModoCarretera(false);
@@ -421,13 +381,13 @@ public class MainActivity extends Activity {
 
     @Override // android.app.Activity
     protected void onDestroy() {
-        if (this.barraTicker != null) {
-            this.barraTicker.cerrar();
-            this.barraTicker = null;
-        }
         NavegacionEscena3741 navegacionEscena3741 = this.navegacionEscena3741;
         if (navegacionEscena3741 != null) {
             navegacionEscena3741.cerrar();
+        }
+        if (this.panelInicio3800 != null) {
+            this.panelInicio3800.escribirLog("cierre", true);
+            this.panelInicio3800.cerrar();
         }
         super.onDestroy();
     }
@@ -436,22 +396,6 @@ public class MainActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        /* v125: el botón «Inicio» pide volver sin dejar ruta ni voz en marcha. */
-        if (intent != null && intent.getBooleanExtra(InicioGlobal.EXTRA, false)) {
-            intent.removeExtra(InicioGlobal.EXTRA);
-            try {
-                if (this.navegacionEscena3741 != null) {
-                    this.navegacionEscena3741.cancelarDestino();
-                }
-            } catch (Throwable ignorado) {
-                // sin escena no hay nada que parar
-            }
-            try {
-                cambiarPagina(0);
-            } catch (Throwable ignorado) {
-                // nada
-            }
-        }
     }
 
     public void salirConduccion3718() {
@@ -605,12 +549,9 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle bundle) {
         super.onCreate(bundle);
         setContentView(R.layout.activity_main);
-        engancharTicker();
         this.fondo = (FondoNebulosaView) findViewById(R.id.fondo);
         ObdManager.get().iniciarContexto(this);
-        /* v194: el velocímetro redondo de la izquierda se ha quitado del
-           layout (el coche ya lleva el suyo), así que no hay vista que buscar. */
-        this.gaugeVel = null;
+        this.gaugeVel = (GaugeView) findViewById(R.id.gauge_vel);
         this.widgetsGrid = (GridLayout) findViewById(R.id.widgets_grid);
         this.obdEstado = (TextView) findViewById(R.id.obd_estado);
         this.bateriaTxt = (TextView) findViewById(R.id.bateria_txt);
@@ -622,63 +563,18 @@ public class MainActivity extends Activity {
         this.valVoltaje = (TextView) findViewById(R.id.val_voltaje);
         this.valCombustible = (TextView) findViewById(R.id.val_combustible);
         this.lblEnergia = (TextView) findViewById(R.id.lbl_energia);
-        this.latidoDatos = (TextView) findViewById(R.id.latido_datos);
         this.favHint = null; // v86: barra superior sin pista
-        montarPanelFavoritos();
+        this.favGridDer = (LinearLayout) findViewById(R.id.fav_grid_der);
+        this.panelFavDer = findViewById(R.id.panel_fav_der);
         this.overlayNoche = findViewById(R.id.overlay_noche);
         this.scrollWidgets = (ScrollView) findViewById(R.id.scroll_widgets);
         this.panelViaje = findViewById(R.id.panel_viaje);
         this.grafica = (GraficaView) findViewById(R.id.grafica);
         this.carreteraAnimada = (CarreteraAnimadaView) findViewById(R.id.carretera_animada);
-        /* v184: fuera el mapa de la pantalla de inicio; en su hueco, energía. */
-        this.widgetEnergiaCaja = (WidgetEnergia) findViewById(R.id.widget_energia);
-        if (this.widgetEnergiaCaja != null) {
-            this.widgetEnergiaCaja.setColores(Tema.colorAcento(this), 0xFFEAF2FA, 0xFF9FB0C4);
-            this.widgetEnergiaCaja.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    dialogoEnergia();
-                }
-            });
-            this.widgetEnergiaCaja.setOnLongClickListener(new View.OnLongClickListener() {
-                @Override
-                public boolean onLongClick(View v) {
-                    startActivity(new Intent(MainActivity.this, (Class<?>) RepostajesActivity.class));
-                    return true;
-                }
-            });
-        }
-        this.cuadroCluster = (CuadroClusterView) findViewById(R.id.cuadro_cluster);
-        if (this.cuadroCluster != null) {
-            this.cuadroCluster.setOyente(new CuadroClusterView.Oyente() {
-                @Override
-                public void alTocar() {
-                    /* Sin destino, el cuadro abre Mapas; con destino, la navegación. */
-                    if (navegacionEscena3741 != null && navegacionEscena3741.gps() != null
-                            && navegacionEscena3741.gps().tieneDestino()) {
-                        abrirNavegacionDesdeCluster();
-                    } else {
-                        abrirMapas();
-                    }
-                }
-
-                @Override
-                public void alCerrarGps() {
-                    gpsMinimizadoDescartado = true;
-                    publicarFichaGps();
-                }
-            });
-        }
-        engancharAccesosDirectos();
-        engancharDespertar();
-        engancharRotuloAccesos();
-        this.panelVelocidadDigital = findViewById(R.id.panel_velocidad_digital);
-        this.velocidadDigitalTxt = (TextView) findViewById(R.id.velocidad_digital);
-        this.velocidadUnidadTxt = (TextView) findViewById(R.id.velocidad_unidad);
-        View viewPanelVelocidadDigital = this.panelVelocidadDigital;
-        if (viewPanelVelocidadDigital != null) {
-            viewPanelVelocidadDigital.setVisibility(8);
-        }
+        /* v87: accesos directos 3x2 + batería manual con registro. */
+        this.panelInicio3800 = new PanelInicio3800(this, findViewById(R.id.tarjeta_accesos),
+                (LinearLayout) findViewById(R.id.grid_accesos), (LinearLayout) findViewById(R.id.tarjeta_bateria));
+        this.panelInicio3800.restaurarAlArrancar();
         crearPantallaConduccion379();
         NavegacionEscena3741 navegacionEscena3741 = new NavegacionEscena3741(this);
         this.navegacionEscena3741 = navegacionEscena3741;
@@ -688,8 +584,6 @@ public class MainActivity extends Activity {
         }
         configurarEscenaAnimada();
         this.viajeStats = (TextView) findViewById(R.id.viaje_stats);
-        this.viajeMin = (TextView) findViewById(R.id.viaje_min);
-        this.viajeMax = (TextView) findViewById(R.id.viaje_max);
         this.pagTxt = (TextView) findViewById(R.id.pag_txt);
         this.marchas[0] = (TextView) findViewById(R.id.m_p);
         this.marchas[1] = (TextView) findViewById(R.id.m_r);
@@ -764,8 +658,12 @@ public class MainActivity extends Activity {
                 MainActivity.this.m63lambda$onCreate$8$comnebulosacarlauncherMainActivity(view);
             }
         });
-        /* v110: el chip «Ajustes» se quitó de la fila (el usuario quiere el del
-           dock); el acceso queda solo en el dock de abajo. */
+        findViewById(R.id.chip_ajustes).setOnClickListener(new View.OnClickListener() { // from class: com.nebulosa.carlauncher.MainActivity.13
+            @Override // android.view.View.OnClickListener
+            public final void onClick(View view) {
+                MainActivity.this.m64lambda$onCreate$9$comnebulosacarlauncherMainActivity(view);
+            }
+        });
         findViewById(R.id.pag_antes).setOnClickListener(new View.OnClickListener() { // from class: com.nebulosa.carlauncher.MainActivity.14
             @Override // android.view.View.OnClickListener
             public final void onClick(View view) {
@@ -797,7 +695,6 @@ public class MainActivity extends Activity {
             }
         });
         GaugeView gaugeView = this.gaugeVel;
-        if (gaugeView != null) {
         gaugeView.setOnClickListener(new View.OnClickListener() { // from class: com.nebulosa.carlauncher.MainActivity.19
             @Override // android.view.View.OnClickListener
             public final void onClick(View view) {
@@ -805,7 +702,6 @@ public class MainActivity extends Activity {
             }
         });
         gaugeView.setOnLongClickListener(new Demo3712());
-        }
         findViewById(R.id.titulo).setOnLongClickListener(new View.OnLongClickListener() { // from class: com.nebulosa.carlauncher.MainActivity.20
             @Override // android.view.View.OnLongClickListener
             public final boolean onLongClick(View view) {
@@ -942,26 +838,33 @@ public class MainActivity extends Activity {
         }
         View viewFindViewById3 = findViewById(R.id.tarjeta_estado);
         View viewFindViewById4 = findViewById(R.id.tarjeta_musica);
-        if (this.gaugeVel == null) {
-            iDp = dp(z ? 322 : 392);
-        } else if (viewFindViewById3.getHeight() > 0 && viewFindViewById4.getHeight() > 0 && this.gaugeVel.getHeight() > 0) {
+        if (viewFindViewById3.getHeight() > 0 && viewFindViewById4.getHeight() > 0 && this.gaugeVel.getHeight() > 0) {
             iDp = (viewFindViewById3.getHeight() - this.gaugeVel.getHeight()) + viewFindViewById4.getHeight() + dp(12);
         } else {
             iDp = dp(z ? 322 : 392);
         }
-        /* v105: tope más bajo para que velocidad y música quepan juntas sin scroll. */
-        int iMax2 = Math.max(dp(126), Math.min(dp(190), height - iDp));
-        /* v132/v137: el velocímetro es cuadrado y la tarjeta se ajusta a él;
-           con alas ocupa todo el ancho. v194: si ya no hay velocímetro (se ha
-           quitado de la pantalla), este bloque no hace nada. */
-        if (this.gaugeVel != null) {
-            ViewGroup.LayoutParams layoutParams = this.gaugeVel.getLayoutParams();
-            int ancho = this.gaugeVel.estilo() == GaugeView.ESTILO_ALAS
-                    ? ViewGroup.LayoutParams.MATCH_PARENT : iMax2;
-            if (Math.abs(layoutParams.height - iMax2) > dp(4) || layoutParams.width != ancho) {
-                layoutParams.height = iMax2;
-                layoutParams.width = ancho;
-                this.gaugeVel.setLayoutParams(layoutParams);
+        int iMax2 = Math.max(dp(132), Math.min(dp(250), height - iDp));
+        ViewGroup.LayoutParams layoutParams = this.gaugeVel.getLayoutParams();
+        if (Math.abs(layoutParams.height - iMax2) > dp(4)) {
+            layoutParams.height = iMax2;
+            this.gaugeVel.setLayoutParams(layoutParams);
+        }
+        /* v87: la fila superior (accesos + batería) ocupa el alto que deja la
+           música, para que la música se vea entera sin desplazar. */
+        View filaSup = findViewById(R.id.fila_superior_inicio);
+        View tarjMus = findViewById(R.id.tarjeta_musica);
+        if (filaSup != null && tarjMus != null && tarjMus.getHeight() > 0) {
+            int libre = height - view.getPaddingTop() - view.getPaddingBottom() - tarjMus.getHeight() - dp(12);
+            int alto = Math.max(dp(150), Math.min(dp(280), libre));
+            View tAcc = findViewById(R.id.tarjeta_accesos);
+            View tBat = findViewById(R.id.tarjeta_bateria);
+            if (tAcc != null && Math.abs(tAcc.getLayoutParams().height - alto) > dp(4)) {
+                tAcc.getLayoutParams().height = alto;
+                tAcc.requestLayout();
+            }
+            if (tBat != null && Math.abs(tBat.getLayoutParams().height - alto) > dp(4)) {
+                tBat.getLayoutParams().height = alto;
+                tBat.requestLayout();
             }
         }
         CarreteraAnimadaView carreteraAnimadaView = this.carreteraAnimada;
@@ -1006,14 +909,6 @@ public class MainActivity extends Activity {
     @Override // android.app.Activity
     protected void onActivityResult(int i, int i2, Intent intent) {
         super.onActivityResult(i, i2, intent);
-        if (i == REQ_OVERLAY_NAV) {
-            if (Build.VERSION.SDK_INT >= 23 && Settings.canDrawOverlays(this)) {
-                abrirGpsConPanel();
-            } else {
-                Toast.makeText(this, "Sin ese permiso no puedo poner el panel encima del GPS", 1).show();
-            }
-            return;
-        }
         /* P2 (B2): reenviar el resultado del dictado por voz a la escena de navegación. */
         if (i == NavegacionEscena3741.REQ_VOZ_DESTINO) {
             NavegacionEscena3741 navegacionEscena3741 = this.navegacionEscena3741;
@@ -1026,13 +921,11 @@ public class MainActivity extends Activity {
             @Override // java.lang.Runnable
             public void run() {
                 MainActivity.this.crearWidgets();
-                MainActivity.this.montarPanelFavoritos();
             }
         })) {
             return;
         }
         crearWidgets();
-        montarPanelFavoritos();
     }
 
     @Override // android.app.Activity, android.view.Window.Callback
@@ -1047,7 +940,6 @@ public class MainActivity extends Activity {
     @Override // android.app.Activity
     protected void onResume() {
         super.onResume();
-        publicarFichaGps();
         aplicarPantallaEncendida();
         aplicarTema();
         configurarGaugePrincipal();
@@ -1055,15 +947,12 @@ public class MainActivity extends Activity {
         registrarCambiosSplit();
         crearWidgets();
         cargarFavoritos();
-        /* v201: la rejilla de accesos se rehace al volver a la app (sin esto se
-           quedaba vacía tras cambiar una app desde Ajustes). */
-        montarAccesosRapidos();
         pintarEstadoObd();
         actualizarFechaYBateria();
         aplicarBrilloAutomatico();
         cambiarPagina(this.pagina);
         this.handler.removeCallbacks(this.tick);
-        this.handler.postDelayed(this.tick, 15000L);
+        this.handler.postDelayed(this.tick, 30000L);
         this.handler.removeCallbacks(this.tickMusica);
         this.handler.post(this.tickMusica);
         ObdManager.get().registrar(this.oyenteObd);
@@ -1098,6 +987,22 @@ public class MainActivity extends Activity {
         }
         desregistrarGnss();
         guardarDistanciaTotal();
+        if (this.panelInicio3800 != null) {
+            this.panelInicio3800.escribirLog("pausa", true);
+        }
+    }
+
+    /* v87: ayudas para PanelInicio3800. */
+    public float metrosTotalesVivos3800() {
+        return Tema.prefs(this).getFloat(Tema.K_DIST_TOTAL, 0.0f) + (this.distanciaM - this.distanciaGuardadaM);
+    }
+
+    public void persistirDistancia3800() {
+        guardarDistanciaTotal();
+    }
+
+    public void lanzarAccesoInicio3800(String paquete) {
+        lanzarPaquete(new String[]{paquete}, "No se pudo abrir la app");
     }
 
     @Override // android.app.Activity
@@ -1118,103 +1023,34 @@ public class MainActivity extends Activity {
         float f3 = f + (f2 - this.distanciaGuardadaM);
         this.distanciaGuardadaM = f2;
         Tema.prefs(this).edit().putFloat(Tema.K_DIST_TOTAL, f3).apply();
-        apuntarMemoriaEnergia(f3);
-    }
-
-    /* v196: cada vez que se cierra un tramo (o se apaga la app) se apunta en el
-       log de texto lo que quedaba de autonomía y batería. */
-    private void apuntarMemoriaEnergia(float kmTotales) {
-        try {
-            EstadoBateriaEv bat = EstadoBateriaEv.obtener(this, kmTotales);
-            float km = EstadoBateriaEv.autonomiaKm(this, bat.pct);
-            if (Float.isNaN(km) && Float.isNaN(bat.pct)) {
-                return;
-            }
-            MemoriaEnergia.apuntar(this, km, bat.pct, bat.estimada, kmTotales);
-            this.recuerdoEnergia = null;
-        } catch (Throwable ignorado) {
-            // si falla el apunte, la app sigue
-        }
-    }
-
-    /**
-     * v189: la escena del coche (CuadroClusterView) solo se pinta con el fondo
-     * propio de la app. Con Drácula o cualquier fondo antiguo se oculta entera:
-     * así el fondo se ve limpio y no se mezclan las dos escenas.
-     */
-    private void aplicarEscenaDelFondo() {
-        boolean conEscena = Tema.fondoConEscenaCoche(Tema.fondo(this));
-        View cuadro = this.cuadroCluster;
-        if (cuadro != null) {
-            cuadro.setVisibility(conEscena ? View.VISIBLE : View.INVISIBLE);
-        }
-        View tarjeta = findViewById(R.id.tarjeta_cuadro);
-        if (tarjeta != null) {
-            tarjeta.setBackgroundResource(conEscena ? R.drawable.card_tech : 0);
-        }
     }
 
     private void aplicarTema() {
-        aplicarEscenaDelFondo();
         this.fondo.setPreset(Tema.fondo(this));
         boolean zEsClaro = Tema.esClaro(this);
         this.claro = zEsClaro;
         this.cTexto = zEsClaro ? -1379848 : -658433;
         this.cSec = zEsClaro ? -4799791 : -4607015;
         int iColorAcento = Tema.colorAcento(this);
-        if (this.gaugeVel != null) {
-            this.gaugeVel.setColorAcento(iColorAcento);
-            this.gaugeVel.setColoresTexto(this.cTexto, this.cSec);
-        }
-        /* v175: look tech — todas las tarjetas pasan al cristal ahumado con borde
-           cian, también con fondos claros (la pantalla de inicio es oscura). */
-        int i = R.drawable.card_tech;
+        this.gaugeVel.setColorAcento(iColorAcento);
+        this.gaugeVel.setColoresTexto(this.cTexto, this.cSec);
+        int i = this.claro ? R.drawable.card_clara : R.drawable.card;
         findViewById(R.id.tarjeta_estado).setBackgroundResource(i);
         findViewById(R.id.tarjeta_musica).setBackgroundResource(i);
-        View tarjetaViaje = findViewById(R.id.panel_viaje);
-        if (tarjetaViaje != null) {
-            tarjetaViaje.setBackgroundResource(i);
-        }
-        View chipTicker = findViewById(R.id.chip_ticker);
-        if (chipTicker != null) {
-            chipTicker.setBackgroundResource(R.drawable.pastilla_tech);
-        }
-        View chipObd = findViewById(R.id.obd_estado);
-        if (chipObd != null) {
-            chipObd.setBackgroundResource(R.drawable.pastilla_tech);
-        }
-        /* Texto claro fijo: el fondo es oscuro aunque el fondo elegido sea claro. */
-        this.cTexto = -658433;
-        this.cSec = -4607015;
-        View viewPanelVelocidadDigitalTema = this.panelVelocidadDigital;
-        if (viewPanelVelocidadDigitalTema != null) {
-            viewPanelVelocidadDigitalTema.setBackgroundResource(i);
-        }
-        TextView textViewVelocidadDigitalTema = this.velocidadDigitalTxt;
-        if (textViewVelocidadDigitalTema != null) {
-            textViewVelocidadDigitalTema.setTextColor(iColorAcento);
-        }
-        TextView textViewVelocidadUnidadTema = this.velocidadUnidadTxt;
-        if (textViewVelocidadUnidadTema != null) {
-            textViewVelocidadUnidadTema.setTextColor(this.cSec);
-        }
         this.panelViaje.setBackgroundResource(i);
-        View filaDatos = findViewById(R.id.fila_ruedas);
-        if (filaDatos != null && filaDatos.getParent() instanceof View) {
-            ((View) filaDatos.getParent()).setBackgroundResource(R.drawable.card_tech_tenue);
+        View view = this.panelFavDer;
+        if (view != null) {
+            view.setBackgroundResource(i);
         }
         CarreteraAnimadaView carreteraAnimadaView = this.carreteraAnimada;
         if (carreteraAnimadaView != null) {
             carreteraAnimadaView.setColores(iColorAcento, this.claro);
         }
         configurarEscenaAnimada();
-        if (this.widgetEnergia != null) {
-            this.widgetEnergia.setColores(iColorAcento, this.cTexto, this.cSec);
-        }
-        if (this.widgetEnergiaCaja != null) {
-            this.widgetEnergiaCaja.setColores(iColorAcento, 0xFFEAF2FA, 0xFF9FB0C4);
-        }
         recolorear(findViewById(R.id.col_principal), iColorAcento);
+        if (this.panelInicio3800 != null) {
+            this.panelInicio3800.aplicarTema(this.cTexto, this.cSec, iColorAcento, i);
+        }
         this.mPlay.setBackgroundTintList(ColorStateList.valueOf(iColorAcento));
         this.mPause.setBackgroundTintList(ColorStateList.valueOf(iColorAcento));
         this.mPrev.setBackgroundTintList(ColorStateList.valueOf(iColorAcento));
@@ -1230,7 +1066,7 @@ public class MainActivity extends Activity {
         if (view instanceof TextView) {
             TextView textView = (TextView) view;
             String string = textView.getText() == null ? "" : textView.getText().toString();
-            if (string.equals("ESTADO") || string.equals("VIAJE EN CURSO") || string.contains("FAVORITAS")) {
+            if (string.equals("ESTADO") || string.equals("ACCESOS") || string.equals("BATERÍA") || string.equals("VIAJE EN CURSO") || string.contains("FAVORITAS")) {
                 textView.setTextColor(i);
             } else {
                 textView.setTextColor(textView.getTextSize() / getResources().getDisplayMetrics().scaledDensity >= 16.0f ? this.cTexto : this.cSec);
@@ -1279,7 +1115,6 @@ public class MainActivity extends Activity {
             trasera = false;
         }
         carreteraAnimadaView.setModoTrasero(trasera);
-        carreteraAnimadaView.setFondo(Tema.fondo(this));
         carreteraAnimadaView.setVehiculoAnimado(iVehiculoAnimadoEfectivo, z);
         if (z) {
             str = trasera ? "Carroza trasera integrada en el camino al castillo (Drácula II)" : "Coche de caballos integrado en el fondo Drácula";
@@ -1356,15 +1191,6 @@ public class MainActivity extends Activity {
         mostrarEscenaCarretera(true);
     }
 
-    private void sincronizarPanelVelocidad(boolean z, float f) {
-        View view = this.panelVelocidadDigital;
-        if (view == null) {
-            return;
-        }
-        view.setVisibility(z ? 0 : 8);
-        view.setAlpha(f);
-    }
-
     private void mostrarEscenaCarretera(boolean z) {
         FondoNebulosaView fondoNebulosaView;
         if (ocultarCocheFondosNormales3717() || (fondoNebulosaView = this.fondo) == null || this.carreteraAnimada == null) {
@@ -1375,12 +1201,10 @@ public class MainActivity extends Activity {
                 fondoNebulosaView.setModoCarretera(false);
                 this.carreteraAnimada.setAlpha(1.0f);
                 this.carreteraAnimada.setVisibility(0);
-                sincronizarPanelVelocidad(true, 1.0f);
                 return;
             } else {
                 fondoNebulosaView.setModoCarretera(false);
                 this.carreteraAnimada.setVisibility(8);
-                sincronizarPanelVelocidad(false, 0.0f);
                 return;
             }
         }
@@ -1403,11 +1227,6 @@ public class MainActivity extends Activity {
             this.carreteraAnimada.setAlpha(0.0f);
             this.carreteraAnimada.setVisibility(0);
             this.carreteraAnimada.animate().alpha(1.0f).setDuration(260L).start();
-            sincronizarPanelVelocidad(true, 0.0f);
-            View view = this.panelVelocidadDigital;
-            if (view != null) {
-                view.animate().alpha(1.0f).setDuration(260L).start();
-            }
             return;
         }
         if (this.carreteraAnimada.getVisibility() == 0) {
@@ -1417,21 +1236,8 @@ public class MainActivity extends Activity {
                     MainActivity.this.m46x6dc1eead();
                 }
             }).start();
-            View view2 = this.panelVelocidadDigital;
-            if (view2 != null) {
-                view2.animate().alpha(0.0f).setDuration(200L).withEndAction(new Runnable() { // from class: com.nebulosa.carlauncher.MainActivity.25
-                    @Override // java.lang.Runnable
-                    public final void run() {
-                        View view3 = MainActivity.this.panelVelocidadDigital;
-                        if (view3 != null) {
-                            view3.setVisibility(8);
-                        }
-                    }
-                }).start();
-            }
         } else {
             this.fondo.setModoCarretera(false);
-            sincronizarPanelVelocidad(false, 0.0f);
         }
     }
 
@@ -1443,83 +1249,7 @@ public class MainActivity extends Activity {
         this.fondo.setModoCarretera(false);
     }
 
-    /* v109: avisos del móvil (ticker). La barra se pinta encima de la pantalla de
-       inicio y el chip AVISOS de la cabecera lleva a los ajustes del ticker. */
-    private void engancharTicker() {
-        try {
-            com.nebulosa.carlauncher.ticker.TickerReceptor receptor =
-                    com.nebulosa.carlauncher.ticker.TickerReceptor.get(this);
-            this.barraTicker = com.nebulosa.carlauncher.ticker.BarraTicker.crear(this);
-            receptor.registrar(new com.nebulosa.carlauncher.ticker.TickerReceptor.Observador() {
-                @Override
-                public void aviso(com.nebulosa.carlauncher.ticker.core.Mensaje mensaje) {
-                    // la barra se pinta sola
-                }
-
-                @Override
-                public void estado(com.nebulosa.carlauncher.ticker.core.ClienteTicker.Estado estado, String detalle) {
-                    pintarChipTicker(estado);
-                }
-            });
-            receptor.iniciar();
-            pintarChipTicker(receptor.estado());
-            View chip = findViewById(R.id.chip_ticker);
-            if (chip != null) {
-                chip.setOnClickListener(new View.OnClickListener() {
-                    @Override // android.view.View.OnClickListener
-                    public void onClick(View view) {
-                        startActivity(new Intent(MainActivity.this,
-                                com.nebulosa.carlauncher.ticker.TickerAjustesActivity.class));
-                    }
-                });
-            }
-        } catch (Throwable t) {
-            // si el ticker falla, el resto del lanzador sigue funcionando
-        }
-    }
-
-    private void pintarChipTicker(com.nebulosa.carlauncher.ticker.core.ClienteTicker.Estado estado) {
-        View chip = findViewById(R.id.chip_ticker);
-        if (!(chip instanceof TextView)) {
-            return;
-        }
-        TextView texto = (TextView) chip;
-        int color;
-        String etiqueta;
-        switch (estado) {
-            case CONECTADO:
-                color = 0xFF57D98A;
-                etiqueta = "AVISOS ●";
-                break;
-            case CONECTANDO:
-            case BUSCANDO:
-                color = 0xFFFFC857;
-                etiqueta = "AVISOS …";
-                break;
-            case CODIGO_INCORRECTO:
-            case ERROR:
-                color = 0xFFFF6B6B;
-                etiqueta = "AVISOS !";
-                break;
-            default:
-                color = 0xFF4FC3F7;
-                etiqueta = "AVISOS";
-                break;
-        }
-        texto.setTextColor(color);
-        texto.setText(etiqueta);
-    }
-
     private void publicarAvisosCarretera() {
-        /* v107: la pantalla de mapa 3D corre en otra activity: aquí se dejan el
-           límite y el radar calculados para que los pinte en su HUD. */
-        try {
-            Tema.prefs(this).edit()
-                    .putInt("nav_limite_kmh", this.limiteViaKmh)
-                    .putFloat("nav_radar_m", this.distanciaRadarM)
-                    .apply();
-        } catch (Throwable unused) {
-        }
         CarreteraAnimadaView carreteraAnimadaView = this.carreteraAnimada;
         if (carreteraAnimadaView != null) {
             carreteraAnimadaView.setAvisosCarretera(this.limiteViaKmh, this.distanciaRadarM);
@@ -1683,212 +1413,23 @@ public class MainActivity extends Activity {
         this.pagina = iMax;
         this.scrollWidgets.setVisibility(iMax == 1 ? 0 : 8);
         this.panelViaje.setVisibility(this.pagina == 2 ? 0 : 8);
-        /* v193: al entrar en Widgets o en Viaje, se baja hasta su tarjeta: si
-           la columna estaba desplazada, antes no se veía y parecía que las
-           flechas no hacían nada. */
-        final View destino = iMax == 1 ? this.scrollWidgets : (iMax == 2 ? this.panelViaje : null);
-        if (destino != null) {
-            final ScrollView scroll = (ScrollView) findViewById(R.id.scroll_izq);
-            destino.post(new Runnable() {
-                @Override
-                public void run() {
-                    if (scroll != null) {
-                        scroll.smoothScrollTo(0, Math.max(0, destino.getTop() - dp(8)));
-                    }
-                }
-            });
+        View view = this.panelFavDer;
+        if (view != null) {
+            view.setVisibility(this.pagina == 0 ? 0 : 8);
         }
-        /* v133: los accesos directos están ahora en la columna izquierda y no
-           se ocultan al cambiar de página. */
         actualizarEscenaCarretera();
         this.pagTxt.setText(new String[]{"Escaparate ♞○○", "Widgets ○♞○", "Viaje ○○♞"}[this.pagina].replace((char) 9822, (char) 9679));
-        /* v176: el cuadro pequeño va siempre con datos frescos, también sin OBD. */
-        publicarFichaGps();
         if (this.pagina == 2) {
             this.grafica.setDatos(this.muestras, Tema.colorAcento(this), this.claro);
-            pintarRangoViaje();
         }
         ArranqueSeguro3719.actualizarSplit(this, this.pagina);
     }
 
-    /** v193: mínimo y máximo de velocidad del viaje en curso, bajo la gráfica. */
-    private void pintarRangoViaje() {
-        if (this.viajeMin == null || this.viajeMax == null) {
-            return;
-        }
-        float min = Float.NaN;
-        float max = Float.NaN;
-        for (Float muestra : this.muestras) {
-            if (muestra == null || Float.isNaN(muestra)) {
-                continue;
-            }
-            float v = muestra;
-            if (Float.isNaN(min) || v < min) {
-                min = v;
-            }
-            if (Float.isNaN(max) || v > max) {
-                max = v;
-            }
-        }
-        String unidad = Tema.unidadVelocidad(this);
-        this.viajeMin.setText(Float.isNaN(min) ? "mín —"
-                : "mín " + Math.round(Tema.convertirVelocidad(this, min)) + " " + unidad);
-        this.viajeMax.setText(Float.isNaN(max) ? "máx —"
-                : "máx " + Math.round(Tema.convertirVelocidad(this, max)) + " " + unidad);
-    }
-
-    /* v196: el apunte del log solo vale como recuerdo si no hay dato vivo y no
-       es de hace más de 24 h (un dato de hace una semana engaña más que ayuda). */
-    private MemoriaEnergia.Recuerdo recuerdoEnergiaValido() {
-        MemoriaEnergia.Recuerdo rec = this.recuerdoEnergia;
-        if (rec == null) {
-            rec = MemoriaEnergia.leer(this);
-            this.recuerdoEnergia = rec;
-        }
-        if (rec == null || !rec.valido()) {
-            return null;
-        }
-        if (System.currentTimeMillis() - rec.cuandoMs > 24L * 60L * 60L * 1000L) {
-            return null;
-        }
-        /* v196: lo recorrido desde el apunte se descuenta del recuerdo. */
-        float metrosTotales = Tema.prefs(this).getFloat(Tema.K_DIST_TOTAL, 0.0f)
-                + (this.distanciaM - this.distanciaGuardadaM);
-        return MemoriaEnergia.ajustar(this, rec, metrosTotales);
-    }
-
-    private void ajustarFilaDatosTarjeta() {
-        try {
-            if (this.valAutonomia == null) {
-                return;
-            }
-            String autonomia = String.valueOf(this.valAutonomia.getText()).trim();
-            String voltaje = this.valVoltaje == null ? "" : String.valueOf(this.valVoltaje.getText()).trim();
-            String combustible = this.valCombustible == null ? "" : String.valueOf(this.valCombustible.getText()).trim();
-            boolean vacio = autonomia.startsWith("--") && voltaje.startsWith("--") && combustible.startsWith("--");
-            View columna = (View) this.valAutonomia.getParent();
-            View fila = columna == null ? null : (View) columna.getParent();
-            if (fila != null) {
-                fila.setVisibility(vacio ? View.GONE : View.VISIBLE);
-            }
-        } catch (Throwable ignorado) {
-            // si la estructura cambia, se queda como está
-        }
-    }
-
-    /* v138: las alas llevan SIEMPRE datos reales. Primero los del coche (OBD:
-       autonomía y nivel de energía a la izquierda; límite de la vía y radar a la
-       derecha) y, si el OBD no responde, los del propio dispositivo (batería del
-       móvil y satélites del GPS). Nunca «--» ni valores inventados. */
-    private void alimentarAlasGauge() {
-        try {
-            if (this.gaugeVel == null) {
-                return;
-            }
-            /* --- ala izquierda: energía --- */
-            String tituloIzq = "AUTONOMÍA";
-            String valorIzq = limpioDato(String.valueOf(this.valAutonomia.getText()));
-            String extraIzq = "";
-            String cantidad = limpioDato(String.valueOf(this.valCombustible.getText()));
-            if (!cantidad.isEmpty()) {
-                String etiquetaEnergia = this.lblEnergia == null ? "" : String.valueOf(this.lblEnergia.getText()).trim();
-                extraIzq = etiquetaEnergia.isEmpty() ? cantidad : etiquetaEnergia + " " + cantidad;
-            }
-            if (valorIzq.isEmpty() && extraIzq.isEmpty()) {
-                /* v139: sin OBD, la batería del móvil ya se ve arriba a la derecha;
-                   aquí va algo que no se repite: altitud del GPS o el viaje. */
-                String altitud = "";
-                if (this.ultimaUbicacion != null && this.ultimaUbicacion.hasAltitude()) {
-                    altitud = Math.round(this.ultimaUbicacion.getAltitude()) + " m";
-                }
-                if (!altitud.isEmpty()) {
-                    tituloIzq = "ALTITUD";
-                    valorIzq = altitud;
-                    extraIzq = "GPS";
-                } else {
-                    tituloIzq = "VIAJE";
-                    valorIzq = Tema.fmtDistancia(this, this.distanciaM);
-                    extraIzq = "";
-                }
-            }
-
-            /* --- ala derecha: vía o GPS --- */
-            String tituloDer = "LÍMITE";
-            String valorDer = this.limiteViaKmh > 0 ? String.valueOf(this.limiteViaKmh) : "";
-            String extraDer = "";
-            if (this.distanciaRadarM > 0.0f && this.distanciaRadarM < 2000.0f) {
-                extraDer = "Radar " + Math.round(this.distanciaRadarM / 10.0f) * 10 + " m";
-            }
-            if (valorDer.isEmpty() && extraDer.isEmpty()) {
-                tituloDer = "GPS";
-                int sat = this.satelitesUsados;
-                if (sat > 0) {
-                    valorDer = sat + " sat";
-                    extraDer = this.ultimaUbicacion != null ? "Fijado" : "";
-                } else if (sat == 0) {
-                    valorDer = "0 sat";
-                    extraDer = "Buscando";
-                } else {
-                    tituloDer = "";
-                }
-            }
-
-            if (Tema.usarMph(this) && "AUTONOMÍA".equals(tituloIzq)) {
-                tituloIzq = "AUTONOMÍA MI";
-            }
-            this.gaugeVel.setAlas(tituloIzq, valorIzq, extraIzq, tituloDer, valorDer, extraDer);
-        } catch (Throwable ignorado) {
-            // sin datos, el dibujo cae al cluster sin alas
-        }
-    }
-
-    /** Devuelve "" para los «--» y los vacíos. */
-    private String limpioDato(String texto) {
-        if (texto == null) {
-            return "";
-        }
-        String t = texto.trim();
-        if (t.length() == 0 || t.startsWith("--") || "null".equals(t)) {
-            return "";
-        }
-        return t;
-    }
-
-    /** Saca el número de un texto tipo «Bat. 59 %» → «59». */
-    private String soloNumero(String texto) {
-        if (texto == null) {
-            return "";
-        }
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < texto.length(); i++) {
-            char c = texto.charAt(i);
-            if (c >= '0' && c <= '9') {
-                sb.append(c);
-            }
-        }
-        return sb.length() == 0 ? "" : sb.toString();
-    }
-
     private void configurarGaugePrincipal() {
-        if (this.gaugeVel == null) {
-            return;
-        }
         boolean zUsarMph = Tema.usarMph(this);
         this.gaugeVel.setRango(0.0f, zUsarMph ? 160.0f : 260.0f, zUsarMph ? 124.0f : 200.0f);
         this.gaugeVel.setZonasVelocidad(true);
         this.gaugeVel.setEtiqueta("Velocidad", Tema.unidadVelocidad(this), 0);
-        /* v129: el estilo elegido en Ajustes (o aleatorio). */
-        this.gaugeVel.setEstilo(SelectorVelocimetro.estiloActual(this));
-        /* v137: el ancho depende del estilo (alas = todo el ancho). */
-        ViewGroup.LayoutParams lpGauge = this.gaugeVel.getLayoutParams();
-        if (lpGauge != null) {
-            int anchoGauge = this.gaugeVel.estilo() == GaugeView.ESTILO_ALAS
-                    ? ViewGroup.LayoutParams.MATCH_PARENT : lpGauge.height;
-            if (anchoGauge > 0 && lpGauge.width != anchoGauge) {
-                lpGauge.width = anchoGauge;
-                this.gaugeVel.setLayoutParams(lpGauge);
-            }
-        }
     }
 
     private void crearDock() {
@@ -2080,7 +1621,6 @@ public class MainActivity extends Activity {
         this.widgetsGrid.removeAllViews();
         this.carreterasWidget.clear();
         this.textos.clear();
-        this.widgetEnergia = null;
         this.gaugeRpm = null;
         this.gaugeTemp = null;
         int iColorAcento = Tema.colorAcento(this);
@@ -2194,14 +1734,6 @@ public class MainActivity extends Activity {
                 case "gps":
                     this.textos.put("w_gps", anadirTexto(linearLayoutCrearTarjeta, "Sin señal GPS", 14.0f, false));
                     break;
-                case "energia":
-                    /* v184: utilidad real en el hueco del GPS. */
-                    WidgetEnergia energia = new WidgetEnergia(this);
-                    energia.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(150)));
-                    energia.setColores(iColorAcento, this.cTexto, this.cSec);
-                    this.widgetEnergia = energia;
-                    linearLayoutCrearTarjeta.addView(energia);
-                    break;
                 case "rpm":
                     GaugeView gaugeView = new GaugeView(this);
                     this.gaugeRpm = gaugeView;
@@ -2255,7 +1787,6 @@ public class MainActivity extends Activity {
                     CarreteraAnimadaView carreteraAnimadaView = new CarreteraAnimadaView(this);
                     carreteraAnimadaView.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(220)));
                     carreteraAnimadaView.setColores(iColorAcento, this.claro);
-                    carreteraAnimadaView.setFondo(Tema.fondo(this));
                     carreteraAnimadaView.setVehiculoAnimado(Tema.vehiculoAnimadoEfectivo(this), false);
                     carreteraAnimadaView.setVelocidadKmh(this.velocidadActualKmh, Tema.usarMph(this));
                     carreteraAnimadaView.setAvisosCarretera(this.limiteViaKmh, this.distanciaRadarM);
@@ -2449,8 +1980,6 @@ public class MainActivity extends Activity {
     }
 
     public void actualizarInterfaz() {
-        this.ultimoPintadoMs = SystemClock.elapsedRealtime();
-        this.obdReconectado = false;
         boolean z;
         ObdManager obdManager = ObdManager.get();
         boolean z2 = obdManager.conectado && !Float.isNaN(obdManager.velocidadKmh);
@@ -2489,18 +2018,7 @@ public class MainActivity extends Activity {
                 this.fuenteVel.setText("GPS");
             }
         }
-        float velocidadConvertida = Tema.convertirVelocidad(this, this.velocidadActualKmh);
-        if (this.gaugeVel != null) {
-            this.gaugeVel.setValor(velocidadConvertida);
-        }
-        TextView textViewVelocidadDigital = this.velocidadDigitalTxt;
-        if (textViewVelocidadDigital != null) {
-            textViewVelocidadDigital.setText(String.valueOf(Math.round(velocidadConvertida)));
-        }
-        TextView textViewVelocidadUnidad = this.velocidadUnidadTxt;
-        if (textViewVelocidadUnidad != null) {
-            textViewVelocidadUnidad.setText(Tema.unidadVelocidad(this));
-        }
+        this.gaugeVel.setValor(Tema.convertirVelocidad(this, this.velocidadActualKmh));
         boolean zUsarMph = Tema.usarMph(this);
         CarreteraAnimadaView carreteraAnimadaView = this.carreteraAnimada;
         if (carreteraAnimadaView != null) {
@@ -2526,16 +2044,8 @@ public class MainActivity extends Activity {
                 textView.setText("Batería");
             }
             if (Float.isNaN(bat.pct)) {
-                /* v196: sin ancla no se inventa nada, pero sí se recuerda lo
-                   último que había cuando se paró, marcado como guardado. */
-                MemoriaEnergia.Recuerdo rec = recuerdoEnergiaValido();
-                if (rec != null) {
-                    this.valAutonomia.setText(rec.textoKm(this));
-                    this.valCombustible.setText(rec.textoPct());
-                } else {
-                    this.valAutonomia.setText("--");
-                    this.valCombustible.setText("-- %");
-                }
+                this.valAutonomia.setText("--");
+                this.valCombustible.setText("-- %");
             } else {
                 this.valCombustible.setText((bat.estimada ? "~" : "") + Math.round(bat.pct) + " %");
                 float kmAutonomia = EstadoBateriaEv.autonomiaKm(this, bat.pct);
@@ -2571,16 +2081,10 @@ public class MainActivity extends Activity {
             }
             this.valCombustible.setText(Math.round(obdManager.combustiblePct) + " %");
         }
+        if (this.panelInicio3800 != null) {
+            this.panelInicio3800.actualizar(metrosTotalesVivos3800());
+        }
         this.valVoltaje.setText(Float.isNaN(obdManager.voltaje) ? "-- V" : String.format(this.es, "%.1f V", Float.valueOf(obdManager.voltaje)));
-        /* v195: latido honesto — dice si los datos están entrando ahora mismo,
-           cuánto hace de la última lectura y si está en modo demo. */
-        pintarLatidoDatos();
-        /* v176: el cuadro pequeño se refresca con cada vuelta de datos. */
-        publicarFichaGps();
-        /* v131: si no hay ningún dato, la fila de autonomía/batería no se enseña:
-           así la tarjeta no queda con hueco vacío debajo del velocímetro. */
-        ajustarFilaDatosTarjeta();
-        alimentarAlasGauge();
         String[] strArr = {"DI", "DD", "TI", "TD"};
         int i3 = 0;
         for (int i4 = 4; i3 < i4; i4 = 4) {
@@ -2633,9 +2137,7 @@ public class MainActivity extends Activity {
         if (this.pagina == 2) {
             this.viajeStats.setText(strConstruirResumenViaje.replace("\n", "   ·   "));
             this.grafica.setDatos(this.muestras, Tema.colorAcento(this), this.claro);
-            pintarRangoViaje();
         }
-        pintarEnergia();
         if (this.textos.containsKey("w_gps")) {
             Location location = this.ultimaUbicacion;
             if (location == null) {
@@ -2671,259 +2173,6 @@ public class MainActivity extends Activity {
                 textView4.setTextColor(z4 ? -495247 : Tema.colorAcento(this));
             }
         }
-    }
-
-    /**
-     * v187: la tarjeta de energía da datos reales, pero necesita una referencia.
-     * Con OBD (PID 015B) el SOC es del coche; sin OBD, Nebulosa estima descontando
-     * los km recorridos con la capacidad y el consumo configurados. Este diálogo
-     * sirve para decirle el porcentaje real que marca el coche (ancla) y para
-     * meter a mano el consumo medio si no hay OBD.
-     */
-    private void dialogoEnergia() {
-        LinearLayout cajaDialogo = new LinearLayout(this);
-        cajaDialogo.setOrientation(LinearLayout.VERTICAL);
-        int pad = dp(18);
-        cajaDialogo.setPadding(pad, pad, pad, pad);
-
-        ObdManager obd = ObdManager.get();
-        boolean hayObd = obd.conectado && !obd.demo && !Float.isNaN(obd.bateriaEvPct);
-        EstadoBateriaEv bat = EstadoBateriaEv.obtener(this,
-                Tema.prefs(this).getFloat(Tema.K_DIST_TOTAL, 0.0f) + (this.distanciaM - this.distanciaGuardadaM));
-        TextView estado = new TextView(this);
-        estado.setText(hayObd
-                ? "OBD conectado: el porcentaje se lee del coche (PID 015B). La autonomía se calcula con la capacidad y el consumo configurados."
-                : (Float.isNaN(bat.pct)
-                    ? "Sin OBD y sin referencia: escribe el porcentaje que marca el coche y Nebulosa descontará lo que conduzcas."
-                    : "Estimado a partir de tu última referencia (" + Math.round(bat.pct) + " % ahora). Escribe el porcentaje real del coche para recalibrar."));
-        MemoriaEnergia.Recuerdo guardado = MemoriaEnergia.leer(this);
-        if (guardado != null && guardado.valido()) {
-            estado.append("\n\nGuardado " + guardado.antiguedad() + ": " + guardado.textoKm(this)
-                    + " · " + guardado.textoPct() + ". Se recupera al arrancar si no hay dato nuevo.");
-        }
-        estado.setTextColor(0xFF9FB0C4);
-        estado.setTextSize(13.0f);
-        cajaDialogo.addView(estado);
-
-        TextView etSocTxt = new TextView(this);
-        etSocTxt.setText("Porcentaje que marca el coche");
-        etSocTxt.setTextSize(13.0f);
-        cajaDialogo.addView(etSocTxt);
-        final EditText etSoc = new EditText(this);
-        etSoc.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        etSoc.setHint("p. ej. 68");
-        cajaDialogo.addView(etSoc);
-
-        TextView etKmTxt = new TextView(this);
-        etKmTxt.setText("Kilómetros que marca el coche (opcional)");
-        etKmTxt.setTextSize(13.0f);
-        cajaDialogo.addView(etKmTxt);
-        final EditText etKm = new EditText(this);
-        etKm.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        etKm.setHint("p. ej. 312");
-        cajaDialogo.addView(etKm);
-
-        TextView etConsumoTxt = new TextView(this);
-        etConsumoTxt.setText("Consumo medio (kWh/100 km)");
-        etConsumoTxt.setTextSize(13.0f);
-        cajaDialogo.addView(etConsumoTxt);
-        final EditText etConsumo = new EditText(this);
-        etConsumo.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        etConsumo.setText(String.format(this.es, "%.1f", Tema.consumoEvWhKm(this) / 100.0f));
-        cajaDialogo.addView(etConsumo);
-
-        TextView capTxt = new TextView(this);
-        capTxt.setText("Batería útil: " + String.format(this.es, "%.1f kWh", Tema.capacidadEvKwh(this))
-                + "  ·  cámbiala en el planificador de rutas EV.");
-        capTxt.setTextColor(0xFF9FB0C4);
-        capTxt.setTextSize(11.5f);
-        cajaDialogo.addView(capTxt);
-
-        /* v197: reset pedido por el usuario. Borra el dato guardado y la
-           referencia, y vuelve a «—» para meterlo de nuevo desde cero. */
-        final AlertDialog[] holder = new AlertDialog[1];
-        TextView btnCero = new TextView(this);
-        btnCero.setText("⟲  Empezar de cero (borrar el dato guardado)");
-        btnCero.setTextSize(13.0f);
-        btnCero.setTextColor(0xFFFF8A8A);
-        btnCero.setPadding(0, dp(14), 0, dp(2));
-        btnCero.setClickable(true);
-        btnCero.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                confirmarEmpezarDeCero(holder[0]);
-            }
-        });
-        cajaDialogo.addView(btnCero);
-
-        AlertDialog dialogoEnergiaAbierto = new AlertDialog.Builder(this)
-                .setTitle("Batería y autonomía")
-                .setView(cajaDialogo)
-                .setPositiveButton("Guardar", new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface dialogo, int boton) {
-                        String soc = etSoc.getText() == null ? "" : etSoc.getText().toString().trim().replace(',', '.');
-                        if (soc.length() > 0) {
-                            try {
-                                EstadoBateriaEv.fijarAncla(MainActivity.this, Float.parseFloat(soc));
-                            } catch (NumberFormatException ignorado) {
-                                Toast.makeText(MainActivity.this, "Porcentaje no válido", Toast.LENGTH_SHORT).show();
-                            }
-                        }
-                        String consumo = etConsumo.getText() == null ? "" : etConsumo.getText().toString().trim().replace(',', '.');
-                        if (consumo.length() > 0) {
-                            try {
-                                float kwh100 = Float.parseFloat(consumo);
-                                if (kwh100 >= 5.0f && kwh100 <= 45.0f) {
-                                    Tema.prefs(MainActivity.this).edit()
-                                            .putFloat(Tema.K_EV_CONSUMO, kwh100 * 100.0f).apply();
-                                }
-                            } catch (NumberFormatException ignorado) {
-                                // se queda el consumo anterior
-                            }
-                        }
-                        String km = etKm.getText() == null ? "" : etKm.getText().toString().trim().replace(',', '.');
-                        float kmManual = Float.NaN;
-                        if (km.length() > 0) {
-                            try {
-                                kmManual = Float.parseFloat(km);
-                            } catch (NumberFormatException ignorado) {
-                                kmManual = Float.NaN;
-                            }
-                        }
-                        float kmTot = Tema.prefs(MainActivity.this).getFloat(Tema.K_DIST_TOTAL, 0.0f);
-                        EstadoBateriaEv batAhora = EstadoBateriaEv.obtener(MainActivity.this, kmTot);
-                        float pctApunte = batAhora.pct;
-                        float kmApunte = Float.isNaN(kmManual) ? EstadoBateriaEv.autonomiaKm(MainActivity.this, pctApunte) : kmManual;
-                        /* v196: el apunte se escribe ya, con el dato recién metido. */
-                        MemoriaEnergia.apuntar(MainActivity.this, kmApunte, pctApunte, batAhora.estimada, kmTot);
-                        recuerdoEnergia = null;
-                        Toast.makeText(MainActivity.this, "Guardado en el log de energía", Toast.LENGTH_SHORT).show();
-                        pintarEnergia();
-                        publicarFichaGps();
-                        Toast.makeText(MainActivity.this, "Batería actualizada", Toast.LENGTH_SHORT).show();
-                    }
-                })
-                .setNeutralButton("Cargas", new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface dialogo, int boton) {
-                        startActivity(new Intent(MainActivity.this, (Class<?>) RepostajesActivity.class));
-                    }
-                })
-                .setNegativeButton("Cancelar", (DialogInterface.OnClickListener) null)
-                .create();
-        holder[0] = dialogoEnergiaAbierto;
-        dialogoEnergiaAbierto.show();
-    }
-
-    /**
-     * v197: empieza de cero con la energía. Borra el log de apuntes y la
-     * referencia manual (ancla), y deja la pantalla en «—» hasta que se meta
-     * un dato nuevo. Pide confirmación porque no se puede deshacer.
-     */
-    private void confirmarEmpezarDeCero(final DialogInterface padre) {
-        new AlertDialog.Builder(this)
-                .setTitle("¿Empezar de cero?")
-                .setMessage("Se borra el dato guardado (kilómetros y batería) y la referencia manual.\n\n"
-                        + "La distancia total del coche y los viajes NO se tocan. "
-                        + "Después tendrás que volver a escribir el porcentaje que marca el coche.")
-                .setPositiveButton("Sí, borrar", new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface d, int boton) {
-                        MemoriaEnergia.olvidar(MainActivity.this);
-                        Tema.prefs(MainActivity.this).edit()
-                                .remove(Tema.K_EV_SOC_ANCLA)
-                                .remove(Tema.K_EV_SOC_ANCLA_M)
-                                .remove(Tema.K_EV_SOC_ANCLA_TS)
-                                .apply();
-                        recuerdoEnergia = null;
-                        if (padre != null) {
-                            try {
-                                padre.dismiss();
-                            } catch (Throwable ignorado) {
-                                // si ya estaba cerrado, nada
-                            }
-                        }
-                        actualizarInterfaz();
-                        pintarEnergia();
-                        publicarFichaGps();
-                        Toast.makeText(MainActivity.this, "Empezado de cero: escribe el % del coche", Toast.LENGTH_LONG).show();
-                    }
-                })
-                .setNegativeButton("Cancelar", (DialogInterface.OnClickListener) null)
-                .show();
-    }
-
-    /** v184: vuelca batería, autonomía y costes de carga en la caja y el widget. */
-    private void pintarEnergia() {
-        if (this.widgetEnergia == null && this.widgetEnergiaCaja == null) {
-            return;
-        }
-        float metrosTotales = Tema.prefs(this).getFloat(Tema.K_DIST_TOTAL, 0.0f)
-                + (this.distanciaM - this.distanciaGuardadaM);
-        EstadoBateriaEv bat = EstadoBateriaEv.obtener(this, metrosTotales);
-        float autonomia = EstadoBateriaEv.autonomiaKm(this, bat.pct);
-        /* v196: sin dato vivo, el widget enseña el último apunte guardado. */
-        float socWidget = bat.pct;
-        boolean estimadoWidget = bat.estimada;
-        if (Float.isNaN(socWidget)) {
-            MemoriaEnergia.Recuerdo rec = recuerdoEnergiaValido();
-            if (rec != null && !Float.isNaN(rec.pct)) {
-                socWidget = rec.pct;
-                autonomia = rec.km;
-                estimadoWidget = true;
-            }
-        }
-        float ref = Tema.consumoEvWhKm(this);
-        float obs = Tema.prefs(this).getFloat(Tema.K_EV_CALIB_OBS,
-                Tema.prefs(this).getFloat(Tema.K_EV_CONSUMO_OBS, Float.NaN));
-        double[] costes = costesDeCarga();
-        boolean mph = Tema.usarMph(this);
-        float viaje = consumoViajeWhKm();
-        if (this.widgetEnergia != null) {
-            this.widgetEnergia.setDatos(socWidget, estimadoWidget, autonomia, ref, obs, viaje,
-                    costes[0], costes[1], costes[2] > 0.5d, mph);
-        }
-        if (this.widgetEnergiaCaja != null) {
-            this.widgetEnergiaCaja.setDatos(socWidget, estimadoWidget, autonomia, ref, obs, viaje,
-                    costes[0], costes[1], costes[2] > 0.5d, mph);
-        }
-    }
-
-    /** Coste de la última carga y del mes: {última, mes, número de registros}. */
-    private double[] costesDeCarga() {
-        double ultima = 0.0d;
-        double mes = 0.0d;
-        double cuantas = 0.0d;
-        String regs = Tema.prefs(this).getString(Tema.K_REPOSTAJES, "");
-        if (regs == null || regs.isEmpty()) {
-            return new double[]{0.0d, 0.0d, 0.0d};
-        }
-        Calendar calendario = Calendar.getInstance();
-        int mesActual = calendario.get(Calendar.MONTH);
-        int anyoActual = calendario.get(Calendar.YEAR);
-        for (String linea : regs.split("\n")) {
-            if (!linea.startsWith("E;")) {
-                continue;
-            }
-            String[] partes = linea.split(";");
-            if (partes.length < 6) {
-                continue;
-            }
-            try {
-                long millis = Long.parseLong(partes[1]);
-                double coste = Double.parseDouble(partes[2]) * Double.parseDouble(partes[3]);
-                cuantas += 1.0d;
-                ultima = coste;
-                calendario.setTimeInMillis(millis);
-                if (calendario.get(Calendar.MONTH) == mesActual && calendario.get(Calendar.YEAR) == anyoActual) {
-                    mes += coste;
-                }
-            } catch (NumberFormatException ignorado) {
-                // registro corrupto: se salta
-            }
-        }
-        return new double[]{ultima, mes, cuantas};
     }
 
     private String construirResumenViaje(float f) {
@@ -3123,94 +2372,6 @@ public class MainActivity extends Activity {
         Toast.makeText(this, "Viaje guardado ✔", 0).show();
     }
 
-    /* v195: la app se quedaba «congelada»: cuando el adaptador OBD perdía el
-       enlace, el bucle de lectura moría y los datos de autonomía, batería y
-       voltaje se quedaban clavados en el último valor, sin que nada volviera a
-       intentarlo hasta reiniciar. Este botón —y una vigilancia automática cada
-       15 s— vuelve a enganchar el adaptador y repinta todo. */
-    private void engancharDespertar() {
-        View boton = findViewById(R.id.btn_despertar);
-        if (boton == null) {
-            return;
-        }
-        boton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                despertarNebulosa(true);
-            }
-        });
-    }
-
-    /** Reconecta el OBD si el enlace se cayó, refresca el GPS y repinta. */
-    private void despertarNebulosa(boolean avisar) {
-        ObdManager obd = ObdManager.get();
-        boolean reconectado = false;
-        try {
-            /* Solo se reintenta si el adaptador está configurado y el enlace no
-               está vivo: es la causa real del «frizz congelado». */
-            boolean estabaCaido = !obd.conectado || obd.demo;
-            if (estabaCaido && !obd.demo) {
-                String mac = Tema.prefs(this).getString(Tema.K_OBD_MAC, "");
-                if (mac != null && !mac.isEmpty()) {
-                    intentarConexionAutomatica();
-                    this.obdReconectado = true;
-                    reconectado = true;
-                }
-            }
-            if (!this.escuchando) {
-                iniciarUbicacion();
-            }
-        } catch (Throwable ignorado) {
-            // sin Bluetooth o sin permisos: se sigue repintando lo que haya
-        }
-        this.ultimoPintadoMs = SystemClock.elapsedRealtime();
-        actualizarInterfaz();
-        pintarEnergia();
-        pintarEstadoObd();
-        crearWidgets();
-        cambiarPagina(this.pagina);
-        actualizarFechaYBateria();
-        if (avisar) {
-            String texto = reconectado ? "Nebulosa despierta: reconectando datos"
-                    : "Nebulosa despierta: pantalla y datos al día";
-            Toast.makeText(this, texto, Toast.LENGTH_SHORT).show();
-        }
-    }
-
-    /* v195: el «frizz congelado» se veía como datos parados sin avisar. Esta
-       línea dice la verdad: cuánto hace de la última lectura y si el enlace
-       está en modo demo o caído. */
-    private void pintarLatidoDatos() {
-        TextView tv = this.latidoDatos;
-        if (tv == null) {
-            return;
-        }
-        ObdManager obd = ObdManager.get();
-        String texto;
-        if (obd.demo) {
-            texto = "datos de demo (no reales)";
-            tv.setTextColor(0xFFE0A030);
-        } else if (!obd.conectado) {
-            MemoriaEnergia.Recuerdo rec = recuerdoEnergiaValido();
-            texto = rec == null ? "sin OBD · pulsa Despertar"
-                    : "guardado " + rec.antiguedad() + " · último valor";
-            tv.setTextColor(0xFF8A9AAE);
-        } else {
-            long ms = SystemClock.elapsedRealtime() - this.ultimoPintadoMs;
-            long s = Math.max(0L, ms / 1000L);
-            if (s <= 3) {
-                texto = "datos en vivo · ahora";
-                tv.setTextColor(0xFF5AB4F0);
-            } else {
-                texto = "datos en vivo · hace " + s + " s";
-                tv.setTextColor(s > 12 ? 0xFFE0A030 : 0xFF5AB4F0);
-            }
-        }
-        if (!texto.contentEquals(tv.getText())) {
-            tv.setText(texto);
-        }
-    }
-
     public void pintarEstadoObd() {
         ObdManager obdManager = ObdManager.get();
         /* P1 (A8): la demo se señaliza de forma visible y en color de aviso;
@@ -3218,10 +2379,6 @@ public class MainActivity extends Activity {
         if (obdManager.demo) {
             this.obdEstado.setText("⚠ OBD · DEMO");
             this.obdEstado.setTextColor(-23296);
-        } else if (this.obdReconectado) {
-            /* v195: se ha tenido que reconectar desde el botón Despertar. */
-            this.obdEstado.setText("OBD: reconectado");
-            this.obdEstado.setTextColor(-14506651);
         } else {
             this.obdEstado.setText("OBD: " + obdManager.estado);
             this.obdEstado.setTextColor(obdManager.conectado ? -14506651 : this.cSec);
@@ -3272,11 +2429,6 @@ public class MainActivity extends Activity {
         pintarIconoMedia(this.mPause, android.R.drawable.ic_media_pause);
         pintarIconoMedia(this.mNext, android.R.drawable.ic_media_next);
         TextView textView = this.textos.get("w_musica");
-        /* v148: cada segundo se apunta lo que suena, para la pantalla de Música. */
-        if (ServicioMusica.haySesion) {
-            HistorialMusica.anotar(this, ServicioMusica.titulo, ServicioMusica.artista,
-                    ServicioMusica.paquete);
-        }
         if (ServicioMusica.activo && ServicioMusica.haySesion) {
             this.mPrev.setAlpha(ServicioMusica.puedeAnterior() ? 1.0f : 0.62f);
             this.mNext.setAlpha(ServicioMusica.puedeSiguiente() ? 1.0f : 0.62f);
@@ -3527,30 +2679,6 @@ public class MainActivity extends Activity {
         registrarGnss();
     }
 
-    /* v195: vigilancia del enlace de datos. Si el OBD está conectado pero lleva
-       más de 20 s sin entregar una lectura (el socket vivo pero mudo, que es
-       justo cuando la autonomía se queda helada), se vuelve a enganchar. */
-    private void vigilarDatos() {
-        ObdManager obd = ObdManager.get();
-        long ahora = SystemClock.elapsedRealtime();
-        if (obd.demo) {
-            this.ultimoPintadoMs = ahora;
-            return;
-        }
-        /* v196: cada 5 min se deja apuntado el estado, por si el coche corta la
-           corriente de golpe sin pasar por onStop. */
-        if (ahora - this.ultimoApunteMs > 300000L) {
-            this.ultimoApunteMs = ahora;
-            apuntarMemoriaEnergia(Tema.prefs(this).getFloat(Tema.K_DIST_TOTAL, 0.0f)
-                    + (this.distanciaM - this.distanciaGuardadaM));
-        }
-        boolean enlaceMuerto = obd.conectado && ahora - this.ultimoPintadoMs > 20000L;
-        boolean enlaceCaido = !obd.conectado && ahora - this.ultimoPintadoMs > 60000L;
-        if (enlaceMuerto || enlaceCaido) {
-            despertarNebulosa(false);
-        }
-    }
-
     private void intentarConexionAutomatica() {
         BluetoothAdapter defaultAdapter;
         try {
@@ -3564,17 +2692,6 @@ public class MainActivity extends Activity {
         }
     }
 
-    /* v180: el hueco libre de la derecha (cabecera de ESTADO) es donde van los
-       accesos directos: así la pantalla deja de estar vacía por la derecha y el
-       cuadro se queda limpio. Se reconstruye al final de onCreate y de
-       onActivityResult para no duplicar iconos. */
-    private void montarPanelFavoritos() {
-        /* v194: el hueco de favoritas es ahora la rejilla de accesos del centro. */
-        this.favGridDer = null;
-        this.panelFavDer = null;
-        montarAccesosRapidos();
-    }
-
     private void cargarFavoritos() {
         LinearLayout gridLayout = this.favGridDer;
         if (gridLayout == null) {
@@ -3582,9 +2699,7 @@ public class MainActivity extends Activity {
         }
         gridLayout.removeAllViews();
         List<String> listCargar = Favoritos.cargar(this);
-        /* v128: hasta 6 accesos directos (antes 4). */
-        List<String> visibles = listCargar.size() > 6 ? listCargar.subList(0, 6) : listCargar;
-        this.favoritosCompactos = visibles.size() > 4;
+        List<String> visibles = listCargar.size() > 4 ? listCargar.subList(0, 4) : listCargar;
         if (this.favHint != null) {
             this.favHint.setVisibility(listCargar.isEmpty() ? 0 : 8);
         }
@@ -3609,11 +2724,11 @@ public class MainActivity extends Activity {
                         return MainActivity.this.m27lambda$cargarFavoritos$40$comnebulosacarlauncherMainActivity(str, string, view);
                     }
                 });
-                anadirCeldaFavorito(linearLayoutCrearCeldaFavorita);
+                this.favGridDer.addView(linearLayoutCrearCeldaFavorita);
             } catch (PackageManager.NameNotFoundException unused) {
             }
         }
-        if (visibles.size() < 6) {
+        if (visibles.size() < 4) {
             LinearLayout linearLayoutCrearCeldaFavorita2 = crearCeldaFavorita(getDrawable(android.R.drawable.ic_input_add), "Añadir", true, iColorAcento);
             linearLayoutCrearCeldaFavorita2.setContentDescription("Añadir aplicación favorita");
             linearLayoutCrearCeldaFavorita2.setOnClickListener(new View.OnClickListener() { // from class: com.nebulosa.carlauncher.MainActivity.55
@@ -3622,7 +2737,7 @@ public class MainActivity extends Activity {
                     MainActivity.this.m28lambda$cargarFavoritos$41$comnebulosacarlauncherMainActivity(view);
                 }
             });
-            anadirCeldaFavorito(linearLayoutCrearCeldaFavorita2);
+            this.favGridDer.addView(linearLayoutCrearCeldaFavorita2);
         }
     }
 
@@ -3642,63 +2757,23 @@ public class MainActivity extends Activity {
         startActivity(new Intent(this, (Class<?>) AppsActivity.class));
     }
 
-    /* v135: los accesos directos se rellenan de ARRIBA a ABAJO: tres iconos por
-       columna y, al llenarse, se empieza otra columna a la derecha. */
-    private void anadirCeldaFavorito(View celda) {
-        LinearLayout grid = this.favGridDer;
-        if (grid == null || celda == null) {
-            return;
-        }
-        grid.setOrientation(LinearLayout.HORIZONTAL);
-        int total = 0;
-        for (int i = 0; i < grid.getChildCount(); i++) {
-            View columna = grid.getChildAt(i);
-            if (columna instanceof ViewGroup) {
-                total += ((ViewGroup) columna).getChildCount();
-            }
-        }
-        int columnaNecesaria = total / 3;
-        LinearLayout columna;
-        if (columnaNecesaria >= grid.getChildCount()) {
-            columna = new LinearLayout(this);
-            columna.setOrientation(LinearLayout.VERTICAL);
-            columna.setGravity(1);
-            grid.addView(columna, new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        } else {
-            columna = (LinearLayout) grid.getChildAt(columnaNecesaria);
-        }
-        columna.addView(celda);
-    }
-
-    private boolean favoritosCompactos;
-
     private LinearLayout crearCeldaFavorita(Drawable drawable, String str, boolean z, int i) {
         LinearLayout linearLayout = new LinearLayout(this);
+        linearLayout.setOrientation(0);
+        linearLayout.setGravity(17);
         linearLayout.setClickable(true);
         linearLayout.setFocusable(true);
-        linearLayout.setGravity(17);
-        /* v205: los accesos van en un cuadro con su nombre debajo; el icono solo
-           no se reconocía en el coche, así que ahora se lee. */
-        linearLayout.setOrientation(1);
-        linearLayout.setPadding(dp(2), dp(1), dp(2), dp(1));
+        linearLayout.setPadding(dp(4), dp(4), dp(4), dp(4));
+        LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(dp(48), dp(48));
+        layoutParams.setMargins(dp(2), 0, dp(2), 0);
+        linearLayout.setLayoutParams(layoutParams);
         ImageView imageView = new ImageView(this);
-        imageView.setLayoutParams(new LinearLayout.LayoutParams(dp(26), dp(26)));
+        imageView.setLayoutParams(new LinearLayout.LayoutParams(dp(40), dp(40)));
         imageView.setImageDrawable(drawable);
         if (z) {
             imageView.setColorFilter(i);
         }
         linearLayout.addView(imageView);
-        TextView nombre = new TextView(this);
-        nombre.setText(str == null ? "" : recortarNombre(str));
-        nombre.setTextSize(9.5f);
-        nombre.setTextColor(z ? i : 0xFFDCE6F2);
-        nombre.setGravity(17);
-        nombre.setSingleLine(true);
-        nombre.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        nombre.setPadding(dp(1), dp(2), dp(1), 0);
-        linearLayout.addView(nombre, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT));
         return linearLayout;
     }
 
@@ -3717,42 +2792,31 @@ public class MainActivity extends Activity {
             return;
         }
         if (modo == 2) {
-            abrirNavegacionDividida();
-            return;
-        }
-        if (modo == 3) {
-            abrirMapas();
-            return;
-        }
-        if (modo == 4) {
-            abrirMapas();
+            startActivity(new Intent(this, (Class<?>) NavegacionGeneralActivity.class));
             return;
         }
         LinearLayout raiz = new LinearLayout(this);
         raiz.setOrientation(LinearLayout.VERTICAL);
         int pad = dp(18);
         raiz.setPadding(pad, pad, pad, pad);
-
-        android.widget.Button propio = new android.widget.Button(this);
-        propio.setText("1 · Abrir GPS del coche (Magic Earth, Maps…)");
-        propio.setTextSize(18.0f);
-        android.widget.Button elegir = new android.widget.Button(this);
-        elegir.setText("Elegir la app de GPS del coche…");
-        elegir.setTextSize(15.0f);
+        android.widget.Button completo = new android.widget.Button(this);
+        completo.setText("GPS pantalla completa");
+        completo.setTextSize(18.0f);
+        android.widget.Button dividido = new android.widget.Button(this);
+        dividido.setText("Nebulosa dividido: mapa + instrucciones");
+        dividido.setTextSize(18.0f);
         final android.widget.CheckBox recordar = new android.widget.CheckBox(this);
         recordar.setText("Recordar elección");
-        recordar.setTextSize(15.0f);
-
-        raiz.addView(propio, new LinearLayout.LayoutParams(-1, -2));
-        LinearLayout.LayoutParams lpElegir = new LinearLayout.LayoutParams(-1, -2);
-        lpElegir.topMargin = dp(14);
-        raiz.addView(elegir, lpElegir);
-        LinearLayout.LayoutParams lpRecordar = new LinearLayout.LayoutParams(-1, -2);
-        lpRecordar.topMargin = dp(10);
-        raiz.addView(recordar, lpRecordar);
-
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        raiz.addView(completo, lp);
+        LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(-1, -2);
+        lp2.topMargin = dp(10);
+        raiz.addView(dividido, lp2);
+        LinearLayout.LayoutParams lp3 = new LinearLayout.LayoutParams(-1, -2);
+        lp3.topMargin = dp(12);
+        raiz.addView(recordar, lp3);
         final AlertDialog dlg = new AlertDialog.Builder(this).setTitle("Mapas").setView(raiz).create();
-        propio.setOnClickListener(new View.OnClickListener() {
+        completo.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
                 if (recordar.isChecked()) {
@@ -3762,132 +2826,17 @@ public class MainActivity extends Activity {
                 abrirMapas();
             }
         });
-        elegir.setOnClickListener(new View.OnClickListener() {
+        dividido.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
+                if (recordar.isChecked()) {
+                    Tema.prefs(MainActivity.this).edit().putInt("nav_mapas_modo", 2).apply();
+                }
                 dlg.dismiss();
-                elegirAppGps();
+                startActivity(new Intent(MainActivity.this, (Class<?>) NavegacionGeneralActivity.class));
             }
         });
         dlg.show();
-    }
-
-    /* v93: lista las apps instaladas que saben navegar (incluida la del propio
-       coche, p. ej. la de BYD) y la guarda como app de navegación de Nebulosa.
-       Después la abre con el panel flotando encima. */
-    private void elegirAppGps() {
-        java.util.LinkedHashMap<String, String> paquetes = new java.util.LinkedHashMap<>();
-        PackageManager pm = getPackageManager();
-        try {
-            Intent geo = new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q="));
-            List<ResolveInfo> lista = pm.queryIntentActivities(geo, 0);
-            if (lista != null) {
-                for (ResolveInfo info : lista) {
-                    if (info.activityInfo != null && info.activityInfo.packageName != null) {
-                        paquetes.put(info.activityInfo.packageName, etiquetaDe(pm, info));
-                    }
-                }
-            }
-        } catch (Throwable unused) {
-        }
-        try {
-            Intent mapas = new Intent(Intent.ACTION_MAIN);
-            mapas.addCategory(Intent.CATEGORY_APP_MAPS);
-            List<ResolveInfo> lista = pm.queryIntentActivities(mapas, 0);
-            if (lista != null) {
-                for (ResolveInfo info : lista) {
-                    if (info.activityInfo != null && info.activityInfo.packageName != null) {
-                        paquetes.put(info.activityInfo.packageName, etiquetaDe(pm, info));
-                    }
-                }
-            }
-        } catch (Throwable unused) {
-        }
-        for (String conocido : new String[]{"com.google.android.apps.maps", "com.Waze", "com.generalmagic.magicearth",
-                "com.autonavi.amapauto", "com.baidu.BaiduMap", "net.osmand.plus"}) {
-            try {
-                if (paquetes.containsKey(conocido)) {
-                    continue;
-                }
-                pm.getApplicationInfo(conocido, 0);
-                paquetes.put(conocido, pm.getApplicationLabel(pm.getApplicationInfo(conocido, 0)).toString());
-            } catch (Throwable unused) {
-            }
-        }
-        if (paquetes.isEmpty()) {
-            Toast.makeText(this, "No hay ninguna app de navegación instalada", 1).show();
-            return;
-        }
-        final String[] valores = paquetes.keySet().toArray(new String[0]);
-        String[] nombres = new String[valores.length];
-        for (int i = 0; i < valores.length; i++) {
-            String etiqueta = paquetes.get(valores[i]);
-            nombres[i] = etiqueta == null || etiqueta.trim().isEmpty() ? valores[i] : etiqueta + "\n" + valores[i];
-        }
-        new AlertDialog.Builder(this)
-                .setTitle("App de GPS del coche")
-                .setItems(nombres, new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface dialogInterface, int i) {
-                        Tema.prefs(MainActivity.this).edit().putString(Tema.K_APP_NAV, valores[i]).apply();
-                        Toast.makeText(MainActivity.this, "GPS de Nebulosa: " + valores[i], 0).show();
-                        abrirGpsConPanel();
-                    }
-                })
-                .setNegativeButton("Cancelar", null)
-                .show();
-    }
-
-    private static String etiquetaDe(PackageManager pm, ResolveInfo info) {
-        try {
-            CharSequence etiqueta = info.loadLabel(pm);
-            if (etiqueta != null && etiqueta.length() > 0) {
-                return etiqueta.toString();
-            }
-        } catch (Throwable unused) {
-        }
-        return info.activityInfo.packageName;
-    }
-
-    /* v102: el GPS real va SIEMPRE a pantalla completa con nuestro panel
-       flotante encima. Antes se le pedía a Android una pantalla dividida y en
-       muchos equipos el GPS acababa en una franja estrecha con su interfaz
-       cortada (reportado con Magic Earth). El panel flotante no reajusta la app
-       del coche: la deja entera y solo ocupa una columna a la izquierda. */
-    private void abrirGpsConPanel() {
-        try {
-            /* Sin cortinilla izquierda: abre el GPS externo (Magic Earth,
-               Google Maps, Waze…) a pantalla completa y ya está. */
-            abrirMapas();
-        } catch (Throwable t) {
-            Toast.makeText(this, "No se pudo abrir el GPS del coche", 1).show();
-        }
-    }
-
-    private void abrirGpsRealDividido() {
-        try {
-            if (SplitGps.abrirPanelDividido(this)) {
-                return;
-            }
-        } catch (Throwable unused) {
-        }
-        Toast.makeText(this, "Este equipo no admite pantalla dividida: abro el GPS completo", 1).show();
-        abrirMapas();
-    }
-
-    /* v87: si la vista dividida no se puede abrir (p. ej. el equipo no la
-       admite), no se queda en negro ni en silencio: se abre el GPS completo. */
-    private void abrirNavegacionDividida() {
-        try {
-            startActivity(new Intent(this, (Class<?>) NavegacionGeneralActivity.class));
-        } catch (Throwable t) {
-            Toast.makeText(this, "No se pudo abrir la vista dividida: abro el GPS a pantalla completa", 1).show();
-            try {
-                abrirMapas();
-            } catch (Throwable unused) {
-                Toast.makeText(this, "No se pudo abrir ninguna app de mapas", 1).show();
-            }
-        }
     }
 
     private void abrirMapas() {
@@ -3898,336 +2847,12 @@ public class MainActivity extends Activity {
     }
 
     private void abrirMusica() {
-        /* v148: el botón Música abre la pantalla propia de Nebulosa, que además
-           deja abrir la app externa si hace falta. */
-        try {
-            startActivity(new Intent(this, MusicaActivity.class));
-            return;
-        } catch (Throwable ignorado) {
-            // si algo falla, se sigue con el comportamiento de siempre
-        }
         String string = Tema.prefs(this).getString(Tema.K_APP_MUSICA, "");
         if ((string == null || string.isEmpty() || !lanzarPaquete(new String[]{string}, null)) && !lanzarPaquete(new String[]{PAQUETE_MELD, "com.spotify.music", "com.google.android.apps.youtube.music"}, null)) {
             Intent intent = new Intent("android.intent.action.MAIN");
             intent.addCategory("android.intent.category.APP_MUSIC");
             intent.addFlags(268435456);
             lanzar(intent, "No hay reproductor de música instalado");
-        }
-    }
-
-    /**
-     * v194: el hueco que dejó el velocímetro redondo se llena con accesos
-     * directos a aplicaciones: 4 por fila y hasta 8. Se toman de las favoritas
-     * si las hay; si no, se pone RadioVM y Waze ya enlazados.
-     */
-    /**
-     * v201: devuelve el paquete de la app cuyo NOMBRE visible coincide con el
-     * texto (ignorando mayúsculas). Es la forma fiable en estos coches, donde
-     * el paquete instalado no es el de la tienda habitual.
-     */
-    private String paquetePorNombre(String buscado) {
-        String objetivo = buscado.toLowerCase(Locale.ROOT).trim();
-        if (objetivo.isEmpty()) {
-            return null;
-        }
-        try {
-            Intent intencion = new Intent(Intent.ACTION_MAIN);
-            intencion.addCategory(Intent.CATEGORY_LAUNCHER);
-            List<ResolveInfo> lista = getPackageManager().queryIntentActivities(intencion, 0);
-            String parcial = null;
-            for (ResolveInfo ri : lista) {
-                if (ri == null || ri.activityInfo == null) {
-                    continue;
-                }
-                String nombre = String.valueOf(ri.loadLabel(getPackageManager())).toLowerCase(Locale.ROOT);
-                String pkg = ri.activityInfo.packageName;
-                if (pkg == null || pkg.equals(getPackageName())) {
-                    continue;
-                }
-                if (nombre.equals(objetivo)) {
-                    return pkg;
-                }
-                if (parcial == null && nombre.contains(objetivo)) {
-                    parcial = pkg;
-                }
-            }
-            return parcial;
-        } catch (Throwable ignorado) {
-            return null;
-        }
-    }
-
-    private boolean instalada(String paquete) {
-        try {
-            getPackageManager().getApplicationInfo(paquete, 0);
-            return true;
-        } catch (Throwable ignorado) {
-            return false;
-        }
-    }
-
-    private void montarAccesosRapidos() {
-        LinearLayout fila1 = (LinearLayout) findViewById(R.id.fila_accesos_1);
-        LinearLayout fila2 = (LinearLayout) findViewById(R.id.fila_accesos_2);
-        if (fila1 == null || fila2 == null) {
-            return;
-        }
-        fila1.removeAllViews();
-        fila2.removeAllViews();
-        int acento = Tema.colorAcento(this);
-        this.accesosPintados = 0;
-        this.accesosSinPermiso = false;
-        try {
-            List<String> validas = new ArrayList<>();
-            String radio = Tema.prefs(this).getString(Tema.K_APP_RADIO, "");
-            if (radio != null && radio.length() > 0 && instalada(radio)) {
-                validas.add(radio);
-            }
-            for (String p : new ArrayList<>(Favoritos.cargar(this))) {
-                if (p != null && !p.isEmpty() && instalada(p) && !validas.contains(p)) {
-                    validas.add(p);
-                }
-            }
-            /* v205: seis huecos, tres arriba y tres abajo. Las apps que haya van
-               primero; el resto de huecos se quedan con su número y un «+» para
-               añadir, que es el sitio para las apps nuevas. */
-            if (validas.isEmpty()) {
-                validas.addAll(appsDelCoche(6));
-                if (validas.size() > 6) {
-                    validas = new ArrayList<>(validas.subList(0, 6));
-                }
-                if (validas.isEmpty()) {
-                    this.accesosSinPermiso = true;
-                }
-            }
-            for (int hueco = 0; hueco < 6; hueco++) {
-                LinearLayout fila = hueco < 3 ? fila1 : fila2;
-                LinearLayout celda;
-                if (hueco < validas.size()) {
-                    String paquete = validas.get(hueco);
-                    Drawable icono;
-                    String nombre;
-                    try {
-                        icono = getPackageManager().getApplicationIcon(paquete);
-                        nombre = String.valueOf(getPackageManager()
-                                .getApplicationInfo(paquete, 0).loadLabel(getPackageManager()));
-                    } catch (Throwable ignorado) {
-                        continue;
-                    }
-                    final String destino = paquete;
-                    celda = crearCeldaFavorita(icono, nombre, false, acento);
-                    celda.setOnClickListener(new View.OnClickListener() {
-                        @Override
-                        public void onClick(View v) {
-                            lanzarPaquete(new String[]{destino}, "No se pudo abrir la app");
-                        }
-                    });
-                    celda.setOnLongClickListener(new View.OnLongClickListener() {
-                        @Override
-                        public boolean onLongClick(View v) {
-                            m28lambda$cargarFavoritos$41$comnebulosacarlauncherMainActivity(v);
-                            return true;
-                        }
-                    });
-                    this.accesosPintados++;
-                } else {
-                    /* Hueco libre: se numera para que se vea que hay sitio. */
-                    celda = crearCeldaFavorita(getDrawable(android.R.drawable.ic_input_add),
-                            "+", true, acento);
-                    celda.setOnClickListener(new View.OnClickListener() {
-                        @Override
-                        public void onClick(View v) {
-                            m28lambda$cargarFavoritos$41$comnebulosacarlauncherMainActivity(v);
-                        }
-                    });
-                }
-                /* v207: tamaño fijo en dp; con 0dp y peso las celdas salían
-                   invisibles cuando el contenedor aún no estaba medido. */
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(48), dp(54));
-                lp.setMargins(dp(2), dp(2), dp(2), dp(2));
-                fila.addView(celda, lp);
-            }
-        } catch (Throwable fallo) {
-            TextView aviso = new TextView(this);
-            aviso.setText("No se pudieron leer las apps · pulsa + para elegir");
-            aviso.setTextSize(11.0f);
-            aviso.setTextColor(0xFFE0A030);
-            aviso.setPadding(0, dp(4), 0, dp(4));
-            fila1.addView(aviso);
-        }
-    }
-
-    /** v202: tocar el rótulo de accesos lo explica (y sirve de prueba de vida). */
-    private void engancharRotuloAccesos() {
-        View rotulo = findViewById(R.id.rotulo_accesos);
-        if (rotulo == null) {
-            return;
-        }
-        rotulo.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                String texto;
-                if (accesosPintados > 0) {
-                    texto = "Accesos: " + accesosPintados + " de 6 huecos con app. Mantén pulsada una para cambiarla.";
-                } else if (accesosSinPermiso) {
-                    texto = "Este coche no deja ver su lista de apps. Usa «+» para elegir a mano las que quieras.";
-                } else {
-                    texto = "Sin apps detectadas. Usa «+» para elegir a mano.";
-                }
-                Toast.makeText(MainActivity.this, texto, Toast.LENGTH_LONG).show();
-            }
-        });
-    }
-
-    /** v203: nombre legible en una celda pequeña (12 caracteres y sin la cola). */
-    private String recortarNombre(String bruto) {
-        String n = bruto == null ? "" : bruto.trim();
-        int corte = n.indexOf('\n');
-        if (corte > 0) {
-            n = n.substring(0, corte);
-        }
-        if (n.length() > 12) {
-            n = n.substring(0, 11) + "…";
-        }
-        return n;
-    }
-
-    private List<String> appsDelCoche(int maximo) {
-        List<String> salida = new ArrayList<>();
-        try {
-            Intent intencion = new Intent(Intent.ACTION_MAIN);
-            intencion.addCategory(Intent.CATEGORY_LAUNCHER);
-            List<ResolveInfo> lista = getPackageManager().queryIntentActivities(intencion, 0);
-            List<String[]> pares = new ArrayList<>();
-            for (ResolveInfo ri : lista) {
-                if (ri == null || ri.activityInfo == null) {
-                    continue;
-                }
-                String pkg = ri.activityInfo.packageName;
-                if (pkg == null || pkg.equals(getPackageName()) || salida.contains(pkg)) {
-                    continue;
-                }
-                String nombre = String.valueOf(ri.loadLabel(getPackageManager()));
-                /* Lo primero, lo que pidió el usuario: radio y navegación. */
-                String bajo = nombre.toLowerCase(Locale.ROOT);
-                int prioridad = 3;
-                if (bajo.contains("radio")) {
-                    prioridad = 0;
-                } else if (bajo.contains("waze") || bajo.contains("mapa") || bajo.contains("maps")) {
-                    prioridad = 1;
-                } else if (bajo.contains("música") || bajo.contains("musica") || bajo.contains("spotify")) {
-                    prioridad = 2;
-                }
-                pares.add(new String[]{String.valueOf(prioridad), nombre, pkg});
-            }
-            java.util.Collections.sort(pares, new java.util.Comparator<String[]>() {
-                @Override
-                public int compare(String[] a, String[] b) {
-                    int pa = Integer.parseInt(a[0]);
-                    int pb = Integer.parseInt(b[0]);
-                    if (pa != pb) {
-                        return pa - pb;
-                    }
-                    return a[1].compareToIgnoreCase(b[1]);
-                }
-            });
-            for (String[] par : pares) {
-                if (salida.size() >= maximo) {
-                    break;
-                }
-                salida.add(par[2]);
-            }
-        } catch (Throwable ignorado) {
-            // sin lista: la rejilla se queda con lo que haya
-        }
-        return salida;
-    }
-
-    /**
-     * v192: accesos directos RadioVM y Waze, justo a la derecha del botón 3D.
-     * Se busca la app instalada por sus paquetes habituales; si no aparece, se
-     * avisa y se abre Ajustes → Apps para elegirla a mano (RadioVM tiene varios
-     * identificadores según la versión).
-     */
-    private void engancharAccesosDirectos() {
-        View radio = findViewById(R.id.btn_radiovm);
-        if (radio != null) {
-            radio.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    abrirRadioVm();
-                }
-            });
-            radio.setOnLongClickListener(new View.OnLongClickListener() {
-                @Override
-                public boolean onLongClick(View v) {
-                    elegirAppPara(APPS_RADIOVM);
-                    return true;
-                }
-            });
-        }
-        View waze = findViewById(R.id.btn_waze);
-        if (waze != null) {
-            waze.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    /* v194: antes caía en Google Maps, que es lo que confundía.
-                       Ahora se busca Waze de verdad (su paquete y, si el coche
-                       tiene la versión «auto», el alias de navegación) y, si no
-                       aparece, se avisa sin abrir nada más. */
-                    /* v201: en el coche el paquete de Waze no es el de siempre
-                       (y por eso caía en Google Maps). Se busca por el NOMBRE
-                       de la app instalada y se lanza esa. */
-                    String waze = paquetePorNombre("waze");
-                    if (waze != null) {
-                        if (!lanzarPaquete(new String[]{waze}, "No se pudo abrir Waze")) {
-                            Toast.makeText(MainActivity.this, "Waze no responde", Toast.LENGTH_LONG).show();
-                        }
-                    } else {
-                        Toast.makeText(MainActivity.this, "No encuentro Waze instalado", Toast.LENGTH_LONG).show();
-                    }
-                }
-            });
-        }
-    }
-
-    /** Apps que pueden ser «RadioVM» según la versión instalada. */
-    private static final String APPS_RADIOVM = "radiovm";
-
-    private void abrirRadioVm() {
-        /* v201: lo primero, la app cuyo nombre es RadioVM; el paquete del coche
-           no tiene por qué ser ninguno de los de la lista. */
-        String porNombre = paquetePorNombre("radiovm");
-        if (porNombre == null) {
-            porNombre = paquetePorNombre("radio");
-        }
-        if (porNombre != null) {
-            Tema.prefs(this).edit().putString(Tema.K_APP_RADIO, porNombre).apply();
-            if (lanzarPaquete(new String[]{porNombre}, "No se pudo abrir RadioVM")) {
-                return;
-            }
-        }
-        String elegida = Tema.prefs(this).getString(Tema.K_APP_RADIO, "");
-        if (elegida != null && !elegida.isEmpty() && lanzarPaquete(new String[]{elegida}, null)) {
-            return;
-        }
-        if (lanzarPaquete(PAQUETES_RADIOVM, null)) {
-            return;
-        }
-        /* v194: en vez de solo avisar, se abre la lista de apps para que el
-           usuario elija RadioVM una vez y quede guardada. */
-        Toast.makeText(this, "Elige RadioVM en la lista (solo hace falta una vez)", Toast.LENGTH_LONG).show();
-        elegirAppPara(APPS_RADIOVM);
-    }
-
-    /** Deja elegir a mano qué app abre el botón (RadioVM cambia de paquete). */
-    private void elegirAppPara(String clave) {
-        Intent intent = new Intent(this, (Class<?>) AppsActivity.class);
-        intent.putExtra("elegir_para", clave);
-        try {
-            startActivity(intent);
-        } catch (Throwable ignorado) {
-            startActivity(new Intent(this, (Class<?>) AjustesActivity.class));
         }
     }
 
@@ -4334,148 +2959,5 @@ public class MainActivity extends Activity {
 
     private int dp(int i) {
         return Math.round(i * getResources().getDisplayMetrics().density);
-    }
-
-    /* --------------------------------------------------------- v174 cluster */
-
-    /** Rellena el cuadro pequeño (coche + GPS) con los datos de la pantalla. */
-    private void publicarFichaGps() {
-        CuadroClusterView cluster = this.cuadroCluster;
-        if (cluster == null) {
-            return;
-        }
-        cluster.setVelocidad(Tema.convertirVelocidad(this, this.velocidadActualKmh), Tema.unidadVelocidad(this));
-        cluster.setAcento(Tema.colorAcento(this));
-        String autonomia = this.valAutonomia == null ? "" : String.valueOf(this.valAutonomia.getText()).trim();
-        if (autonomia.startsWith("--")) {
-            autonomia = "";
-        }
-        float pct = Float.NaN;
-        if (this.valCombustible != null) {
-            String crudo = String.valueOf(this.valCombustible.getText()).replace("~", "").replace("%", "").trim();
-            try {
-                pct = Float.parseFloat(crudo);
-            } catch (NumberFormatException ignorado) {
-                pct = Float.NaN;
-            }
-        }
-        cluster.setBateria(pct, autonomia);
-        cluster.setLimite(this.limiteViaKmh);
-        /* Marcha y modo como en el cuadro del coche: en marcha, HIGH; parado, ECO. */
-        cluster.setMarcha("D", this.velocidadActualKmh > 0.7f ? "HIGH" : "ECO");
-        /* v184: la caja de energía se refresca junto al cuadro. */
-        pintarEnergia();
-
-        NavegacionEscena3741 nav = this.navegacionEscena3741;
-        boolean visible = nav != null && nav.gps() != null && nav.gps().tieneDestino() && !this.gpsMinimizadoDescartado;
-        if (!visible) {
-            cluster.setGps(false, null, null, null, null, null, null, null, Float.NaN, 0, false);
-            return;
-        }
-        GpsConduccion3718 gps = nav.gps();
-        String flecha = flechaManiobra(gps == null ? 0 : gps.maniobraCodigo());
-        String distancia = gps == null ? "" : distanciaCorta(gps.maniobraDistM());
-        String via = gps == null ? "" : viaCorta(gps.maniobraTexto());
-        String calle = gps == null ? "" : gps.destinoNombre();
-        String tiempo = "";
-        String restante = "";
-        String llegada = "";
-        float batLlegada = Float.NaN;
-        int progreso = 0;
-        boolean calculando = false;
-        if (gps != null) {
-            double eta = gps.etaS();
-            if (eta > 0.0d && eta < 86400.0d) {
-                tiempo = (Math.round(eta / 60.0d)) + " min";
-                llegada = CuadroClusterView.horaCorta(System.currentTimeMillis() + ((long) (eta * 1000.0d)));
-            }
-            double restanteM = gps.restanteM();
-            if (restanteM > 0.0d) {
-                restante = Math.round(restanteM / 1000.0d) + " km";
-            }
-            if (gps.totalM() > 0.0d) {
-                progreso = (int) Math.round(100.0d * (1.0d - (restanteM / gps.totalM())));
-            }
-            calculando = gps.ruta().isEmpty();
-            /* Batería estimada al llegar: consumo de referencia sobre los km que quedan. */
-            if (!Float.isNaN(pct) && restanteM > 0.0d && Tema.esEv(this)) {
-                float consumo = Tema.prefs(this).getFloat(Tema.K_EV_CONSUMO, 18.0f);
-                if (consumo <= 0.0f) {
-                    consumo = 18.0f;
-                }
-                float capacidad = Tema.prefs(this).getFloat(Tema.K_EV_CAPACIDAD, 87.0f);
-                if (capacidad <= 1.0f) {
-                    capacidad = 87.0f;
-                }
-                float gastado = (float) ((restanteM / 1000.0d) * consumo / capacidad * 100.0d);
-                batLlegada = Math.max(0.0f, pct - gastado);
-            }
-            cluster.setCurva(nav.curvatura());
-        }
-        cluster.setGps(true, flecha, distancia, via, calle, tiempo, restante, llegada,
-                batLlegada, progreso, calculando);
-    }
-
-    /** Abre (o vuelve a) la navegación desde la ficha del GPS del cuadro. */
-    private void abrirNavegacionDesdeCluster() {
-        this.gpsMinimizadoDescartado = false;
-        try {
-            startActivity(new Intent(this, NavegacionGeneralActivity.class));
-        } catch (Throwable th) {
-            Toast.makeText(this, "No se ha podido abrir el navegador", Toast.LENGTH_SHORT).show();
-        }
-    }
-
-    /** Flecha de la maniobra según el código del GPS. */
-    private static String flechaManiobra(int codigo) {
-        switch (codigo) {
-            case GpsConduccion3718.IZQUIERDA:
-                return "\u2190";
-            case GpsConduccion3718.SUAVE_IZQ:
-                return "\u2196";
-            case GpsConduccion3718.DERECHA:
-                return "\u2192";
-            case GpsConduccion3718.SUAVE_DER:
-                return "\u2197";
-            case GpsConduccion3718.ROTONDA:
-                return "\u21bb";
-            case GpsConduccion3718.CAMBIO_SENTIDO:
-                return "\u21ba";
-            case GpsConduccion3718.INCORPORACION:
-                return "\u2197";
-            case GpsConduccion3718.SALIDA:
-                return "\u2197";
-            case GpsConduccion3718.BIFURCACION:
-                return "\u2197";
-            default:
-                return "\u2191";
-        }
-    }
-
-    private static String distanciaCorta(double metros) {
-        if (metros < 0.0d) {
-            return "";
-        }
-        if (metros >= 1000.0d) {
-            return String.format(Locale.US, "%.0f km", Double.valueOf(metros / 1000.0d));
-        }
-        return Math.round(metros / 10.0d) * 10 + " m";
-    }
-
-    /** Texto de la maniobra recortado a lo que es la vía (quita «Gira a la…»). */
-    private static String viaCorta(String instruccion) {
-        if (instruccion == null) {
-            return "";
-        }
-        String limpio = instruccion.trim();
-        int idx = limpio.indexOf(" a ");
-        if (idx > 0 && idx < limpio.length() - 3) {
-            return limpio.substring(idx + 3).trim();
-        }
-        idx = limpio.indexOf(" en ");
-        if (idx > 0 && idx < limpio.length() - 4) {
-            return limpio.substring(idx + 4).trim();
-        }
-        return "";
     }
 }

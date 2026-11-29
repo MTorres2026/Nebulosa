@@ -3,24 +3,10 @@ package com.nebulosa.carlauncher;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
-import android.graphics.drawable.Drawable;
-import android.text.TextUtils;
-import android.view.Gravity;
 import android.view.View;
-import android.widget.HorizontalScrollView;
-import android.widget.ImageView;
-import android.widget.LinearLayout;
-import android.widget.ScrollView;
-import android.widget.TextView;
-import android.widget.Toast;
 import java.util.List;
 
-/* v100: el botón «Split» enseña los accesos directos con su icono (no una lista
-   de texto).
-   v101: además de los accesos de la app Split, Nebulosa puede crear sus
-   propios pares (elige app izquierda y app derecha) y lanzarlos ella misma con
-   las dos mitades de Android, sin depender de que la app Split deje crear
-   pares nuevos desde fuera. */
+/* JADX INFO: loaded from: classes.dex */
 public class SplitDock3726 implements View.OnClickListener {
     private final Activity a;
 
@@ -37,178 +23,38 @@ public class SplitDock3726 implements View.OnClickListener {
         }
     }
 
+    public class Eleccion implements DialogInterface.OnClickListener {
+        private final Activity a;
+        private final List l;
+
+        public Eleccion(Activity activity, List list) {
+            this.a = activity;
+            this.l = list;
+        }
+
+        @Override // android.content.DialogInterface.OnClickListener
+        public void onClick(DialogInterface dialogInterface, int i) {
+            AccesosSplit.lanzar(this.a, (AccesosSplit.Entrada) this.l.get(i));
+        }
+    }
+
     public SplitDock3726(Activity activity) {
         this.a = activity;
     }
 
     @Override // android.view.View.OnClickListener
     public void onClick(View view) {
-        mostrar();
-    }
-
-    private void mostrar() {
-        final Activity actividad = this.a;
-        List entradas = AccesosSplit.entradasDock3731(actividad);
-        List<ParesNebulosa.Par> propios = ParesNebulosa.leer(actividad);
-        if ((entradas == null || entradas.isEmpty()) && propios.isEmpty()) {
-            preguntarCreacion();
+        int size;
+        Activity activity = this.a;
+        List listEntradasDock3731 = AccesosSplit.entradasDock3731(activity);
+        if (listEntradasDock3731 == null || (size = listEntradasDock3731.size()) <= 0) {
+            AccesosSplit.abrirCreador(activity, null);
             return;
         }
-        float densidad = actividad.getResources().getDisplayMetrics().density;
-        int pad = Math.round(14.0f * densidad);
-        int colorTexto = Tema.esClaro(actividad) ? 0xFF1B2430 : 0xFFE8ECF2;
-
-        LinearLayout fila = new LinearLayout(actividad);
-        fila.setOrientation(LinearLayout.HORIZONTAL);
-        fila.setPadding(pad, pad, pad, pad);
-
-        final AlertDialog[] referencia = new AlertDialog[1];
-
-        /* Pares propios de Nebulosa (siempre funcionan). */
-        for (int i = 0; i < propios.size(); i++) {
-            final ParesNebulosa.Par par = propios.get(i);
-            Drawable icono = ParesNebulosa.iconoDe(actividad, par);
-            fila.addView(celda(actividad, par.nombre, icono, colorTexto, new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    if (referencia[0] != null) {
-                        referencia[0].dismiss();
-                    }
-                    ParesNebulosa.lanzar(actividad, par);
-                }
-            }, new View.OnLongClickListener() {
-                @Override
-                public boolean onLongClick(View v) {
-                    if (referencia[0] != null) {
-                        referencia[0].dismiss();
-                    }
-                    new AlertDialog.Builder(actividad)
-                            .setTitle(par.nombre)
-                            .setItems(new String[]{"Abrir el par", "Quitar este par"}, new DialogInterface.OnClickListener() {
-                                @Override
-                                public void onClick(DialogInterface dialogInterface, int i) {
-                                    if (i == 0) {
-                                        ParesNebulosa.lanzar(actividad, par);
-                                    } else {
-                                        ParesNebulosa.borrar(actividad, par);
-                                        Toast.makeText(actividad, "Par quitado", 0).show();
-                                        mostrar();
-                                    }
-                                }
-                            })
-                            .setNegativeButton("Cerrar", null)
-                            .show();
-                    return true;
-                }
-            }));
+        CharSequence[] charSequenceArr = new CharSequence[size];
+        for (int i = 0; i < size; i++) {
+            charSequenceArr[i] = ((AccesosSplit.Entrada) listEntradasDock3731.get(i)).etiqueta;
         }
-
-        /* Accesos de la app Split. */
-        int maximo = entradas == null ? 0 : Math.min(entradas.size(), 8);
-        for (int i = 0; i < maximo; i++) {
-            final AccesosSplit.Entrada entrada = (AccesosSplit.Entrada) entradas.get(i);
-            Drawable dibujo = AccesosSplit.iconoEntrada(actividad, entrada);
-            fila.addView(celda(actividad, entrada.etiqueta, dibujo, colorTexto, new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    if (referencia[0] != null) {
-                        referencia[0].dismiss();
-                    }
-                    boolean abierto = AccesosSplit.lanzar(actividad, entrada);
-                    if (!abierto) {
-                        AccesosSplit.mostrarDiagnostico(actividad, AccesosSplit.paqueteFuente(actividad),
-                                AccesosSplit.entradasDock3731(actividad), null);
-                    }
-                }
-            }, new View.OnLongClickListener() {
-                @Override
-                public boolean onLongClick(View v) {
-                    if (referencia[0] != null) {
-                        referencia[0].dismiss();
-                    }
-                    return AccesosSplit.mostrarOpcionesPublico(actividad, entrada, null);
-                }
-            }));
-        }
-
-        HorizontalScrollView desplazable = new HorizontalScrollView(actividad);
-        desplazable.addView(fila);
-
-        AlertDialog.Builder constructor = new AlertDialog.Builder(actividad)
-                .setTitle("Split · toca un acceso")
-                .setView(desplazable)
-                .setNeutralButton("Crear par", new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface dialogInterface, int i) {
-                        preguntarCreacion();
-                    }
-                })
-                .setNegativeButton("Cerrar", (DialogInterface.OnClickListener) null);
-        if (!AccesosSplit.nebulosaConstaComoHome(actividad)) {
-            constructor.setMessage("Para abrir los accesos de la app Split, Nebulosa tiene que ser la pantalla de inicio. Los pares propios de Nebulosa funcionan igualmente.");
-            constructor.setPositiveButton("Hacer HOME", new DialogInterface.OnClickListener() {
-                @Override
-                public void onClick(DialogInterface dialogInterface, int i) {
-                    AccesosSplit.pedirNebulosaComoHome(actividad);
-                }
-            });
-        }
-        referencia[0] = constructor.show();
-    }
-
-    /* v103: un solo camino para crear pares: el propio de Nebulosa (funciona
-       siempre). La opción de la app Split de terceros se ha quitado porque no
-       dejaba crear pares nuevos desde fuera. */
-    private void preguntarCreacion() {
-        ParesNebulosa.crear(this.a, new Runnable() {
-            @Override
-            public void run() {
-                mostrar();
-            }
-        });
-    }
-
-    private LinearLayout celda(Activity actividad, String etiqueta, Drawable icono, int colorTexto,
-                               View.OnClickListener alTocar, View.OnLongClickListener alMantener) {
-        float densidad = actividad.getResources().getDisplayMetrics().density;
-        int pad = Math.round(14.0f * densidad);
-        LinearLayout celda = new LinearLayout(actividad);
-        celda.setOrientation(LinearLayout.VERTICAL);
-        celda.setGravity(Gravity.CENTER);
-        celda.setClickable(true);
-        celda.setFocusable(true);
-        celda.setBackgroundResource(Tema.esClaro(actividad) ? R.drawable.card_clara : R.drawable.card);
-        celda.setPadding(pad / 2, pad / 2, pad / 2, pad / 2);
-        LinearLayout.LayoutParams lpCelda = new LinearLayout.LayoutParams(
-                Math.round(96.0f * densidad), Math.round(116.0f * densidad));
-        lpCelda.rightMargin = Math.round(10.0f * densidad);
-        celda.setLayoutParams(lpCelda);
-        celda.setContentDescription(etiqueta);
-
-        ImageView vistaIcono = new ImageView(actividad);
-        vistaIcono.setLayoutParams(new LinearLayout.LayoutParams(
-                Math.round(46.0f * densidad), Math.round(46.0f * densidad)));
-        if (icono != null) {
-            vistaIcono.setImageDrawable(icono);
-        }
-        celda.addView(vistaIcono);
-
-        TextView texto = new TextView(actividad);
-        texto.setText(etiqueta);
-        texto.setTextSize(11.0f);
-        texto.setTextColor(colorTexto);
-        texto.setGravity(Gravity.CENTER);
-        texto.setMaxLines(2);
-        texto.setEllipsize(TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams lpTexto = new LinearLayout.LayoutParams(-1, -2);
-        lpTexto.topMargin = Math.round(4.0f * densidad);
-        texto.setLayoutParams(lpTexto);
-        celda.addView(texto);
-
-        celda.setOnClickListener(alTocar);
-        if (alMantener != null) {
-            celda.setOnLongClickListener(alMantener);
-        }
-        return celda;
+        new AlertDialog.Builder(activity).setTitle("Elige un par para iniciar").setItems(charSequenceArr, new Eleccion(activity, listEntradasDock3731)).setNeutralButton("Crear / app Split", new Crear(activity)).setNegativeButton("Cerrar", (DialogInterface.OnClickListener) null).show();
     }
 }

@@ -3,10 +3,7 @@ package com.nebulosa.carlauncher;
 import android.content.Context;
 import android.media.ToneGenerator;
 import android.os.Bundle;
-import android.media.AudioAttributes;
-import android.os.Build;
 import android.speech.tts.TextToSpeech;
-import android.speech.tts.Voice;
 import java.util.HashMap;
 import java.util.Locale;
 
@@ -31,7 +28,6 @@ public final class VozNavegacion3742 implements TextToSpeech.OnInitListener {
     private int excesoMargen = 5;
     private int excesoHoldMs = 3000;
     private final HashMap<String, Long> hablado = new HashMap<>();
-    private boolean probadoGoogle;
 
     public VozNavegacion3742(Context context) {
         Context applicationContext = context.getApplicationContext();
@@ -57,97 +53,7 @@ public final class VozNavegacion3742 implements TextToSpeech.OnInitListener {
                 language = this.tts.setLanguage(new Locale("es"));
             }
             this.listo = (language == -1 || language == -2) ? false : true;
-            if (this.listo) {
-                configurarVoz();
-            } else {
-                probarMotorGoogle();
-            }
         } catch (Throwable th) {
-            this.listo = false;
-        }
-    }
-
-    /* v118: la voz sonaba a robot. Se elige la mejor voz española instalada
-       (calidad alta y sin depender de la red), se baja un poco el ritmo y se
-       declara como audio de navegación para que el equipo la trate como tal. */
-    @SuppressWarnings("deprecation")
-    private void configurarVoz() {
-        TextToSpeech motor = this.tts;
-        if (motor == null) {
-            return;
-        }
-        try {
-            motor.setPitch(1.0f);
-            motor.setSpeechRate(0.94f);
-        } catch (Throwable ignorado) {
-            // nada
-        }
-        try {
-            if (Build.VERSION.SDK_INT >= 21) {
-                motor.setAudioAttributes(new AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                        .build());
-            }
-        } catch (Throwable ignorado) {
-            // nada
-        }
-        try {
-            java.util.Set<Voice> voces = motor.getVoices();
-            if (voces == null || voces.isEmpty()) {
-                return;
-            }
-            Voice mejor = null;
-            int nota = -1;
-            for (Voice voz : voces) {
-                if (voz == null || voz.getLocale() == null) {
-                    continue;
-                }
-                if (!"es".equals(voz.getLocale().getLanguage())) {
-                    continue;
-                }
-                int puntos = 0;
-                if ("ES".equals(voz.getLocale().getCountry())) {
-                    puntos += 4;
-                }
-                int calidad = voz.getQuality();
-                if (calidad >= Voice.QUALITY_HIGH) {
-                    puntos += 3;
-                } else if (calidad >= Voice.QUALITY_NORMAL) {
-                    puntos += 1;
-                }
-                if (!voz.isNetworkConnectionRequired()) {
-                    puntos += 2;
-                }
-                if (voz.getFeatures() != null && voz.getFeatures().contains("notInstalled")) {
-                    puntos -= 6;
-                }
-                if (puntos > nota) {
-                    nota = puntos;
-                    mejor = voz;
-                }
-            }
-            if (mejor != null) {
-                motor.setVoice(mejor);
-            }
-        } catch (Throwable ignorado) {
-            // nada
-        }
-    }
-
-    /* Si el motor del sistema no tiene español, se prueba el de Google una vez. */
-    private void probarMotorGoogle() {
-        if (this.probadoGoogle) {
-            return;
-        }
-        this.probadoGoogle = true;
-        try {
-            TextToSpeech anterior = this.tts;
-            if (anterior != null) {
-                anterior.shutdown();
-            }
-            this.tts = new TextToSpeech(this.ctx, this, "com.google.android.tts");
-        } catch (Throwable ignorado) {
             this.listo = false;
         }
     }

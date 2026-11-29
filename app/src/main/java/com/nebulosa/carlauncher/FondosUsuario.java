@@ -71,7 +71,7 @@ public final class FondosUsuario {
     }
 
     public static int fondoActual(Context context) {
-        int i = Tema.prefs(context).getInt(Tema.K_FONDO, Tema.fondoPorDefecto());
+        int i = Tema.prefs(context).getInt(Tema.K_FONDO, 0);
         return existe(context, i) ? i : Math.max(0, Math.min(Tema.FONDOS.length - 1, i));
     }
 
@@ -87,15 +87,7 @@ public final class FondosUsuario {
     public static ArrayList<Integer> ids(Context context) {
         ArrayList<Integer> arrayList = new ArrayList<>();
         Set<String> setOcultos = ocultos(context);
-        /* v188: solo los fondos que tienen paleta y nombre. Antes se recorrían
-           todos los huecos de la paleta: los índices huérfanos salían en la
-           lista, se podían tocar y dejaban la pantalla en negruzco. */
-        int definidos = Math.min(Tema.FONDOS.length,
-                Math.min(Tema.NOMBRES_FONDO.length, Tema.VALIDOS.length));
-        for (int i = 0; i < definidos; i++) {
-            if (!Tema.VALIDOS[i]) {
-                continue;
-            }
+        for (int i = 0; i < Tema.FONDOS.length; i++) {
             if (!setOcultos.contains(String.valueOf(i))) {
                 arrayList.add(Integer.valueOf(i));
             }
@@ -202,26 +194,6 @@ public final class FondosUsuario {
         textView.setTextSize(12.0f);
         textView.setTextColor(-7824982);
         linearLayout.addView(textView);
-
-        /* v188: si algún fondo se ocultó con la ×, aquí vuelve con un toque. */
-        final int ocultosN = ocultos(activity).size();
-        if (ocultosN > 0) {
-            Button mostrar = new Button(activity);
-            mostrar.setText("Mostrar los " + ocultosN + " fondos ocultos");
-            mostrar.setAllCaps(false);
-            mostrar.setTextSize(14.0f);
-            mostrar.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View view) {
-                    guardarOcultos(activity, new HashSet<String>());
-                    pintar(activity);
-                    Toast.makeText(activity, "Fondos recuperados", Toast.LENGTH_SHORT).show();
-                }
-            });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(activity, 46.0f));
-            lp.topMargin = dp(activity, 6.0f);
-            linearLayout.addView(mostrar, lp);
-        }
     }
 
     private static View tile(final Activity activity, final int i, int i2) {
@@ -261,9 +233,6 @@ public final class FondosUsuario {
                 Tema.prefs(activity).edit().putInt(Tema.K_FONDO, i).apply();
                 activity.setResult(-1);
                 FondosUsuario.pintar(activity);
-                /* v188: confirmación visible: antes no había ninguna señal de
-                   que el fondo había cambiado. */
-                Toast.makeText(activity, "Fondo: " + nombre(activity, i), Toast.LENGTH_SHORT).show();
             }
         });
         return frameLayout;

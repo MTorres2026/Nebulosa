@@ -9,8 +9,6 @@ import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
 import android.net.Uri;
-import android.content.pm.PackageManager;
-import android.os.Build;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextUtils;
@@ -1816,22 +1814,9 @@ public class RutaEvActivity extends Activity {
     }
 
     private void navegarWaze(double d, double d2, String str, boolean z) {
-        /* v87: «Compartir pantalla con el GPS» respeta la app de navegación
-           elegida en Ajustes (Magic Earth, Google Maps…) y no impone Waze. */
-        if (z) {
-            String pref = Tema.prefs(this).getString(Tema.K_APP_NAV, "");
-            if (abrirRutaEnApp(pref, d, d2, str, true)) {
-                return;
-            }
-            String[] otras = {"com.generalmagic.magicearth", "com.google.android.apps.maps"};
-            for (String paquete : otras) {
-                if (abrirRutaEnApp(paquete, d, d2, str, true)) {
-                    return;
-                }
-            }
-        }
+        String str2 = String.format(Locale.US, "https://Waze.com/ul?ll=%.6f,%.6f&navigate=yes", Double.valueOf(d), Double.valueOf(d2));
         if (paqueteInstalado("com.Waze")) {
-            Intent intent = new Intent("android.intent.action.VIEW", Uri.parse(String.format(Locale.US, "https://Waze.com/ul?ll=%.6f,%.6f&navigate=yes", Double.valueOf(d), Double.valueOf(d2))));
+            Intent intent = new Intent("android.intent.action.VIEW", Uri.parse(str2));
             intent.setPackage("com.Waze");
             if (lanzarExterno(intent, z)) {
                 return;
@@ -1840,62 +1825,19 @@ public class RutaEvActivity extends Activity {
         mostrarAlternativasSinWaze(d, d2, str, z);
     }
 
-    /* v87: abre la ruta en una app concreta. Devuelve false si no está
-       instalada o si el sistema no deja abrirla (así se prueba la siguiente). */
-    private boolean abrirRutaEnApp(String paquete, double d, double d2, String str, boolean z) {
-        if (paquete == null || paquete.trim().isEmpty() || !paqueteInstalado(paquete)) {
-            return false;
-        }
-        try {
-            Intent intent;
-            if ("com.Waze".equals(paquete)) {
-                intent = new Intent("android.intent.action.VIEW", Uri.parse(String.format(Locale.US, "https://Waze.com/ul?ll=%.6f,%.6f&navigate=yes", Double.valueOf(d), Double.valueOf(d2))));
-            } else if ("com.google.android.apps.maps".equals(paquete)) {
-                intent = new Intent("android.intent.action.VIEW", Uri.parse(String.format(Locale.US, "https://www.google.com/maps/dir/?api=1&destination=%.6f,%.6f&travelmode=driving&dir_action=navigate", Double.valueOf(d), Double.valueOf(d2))));
-            } else {
-                intent = new Intent("android.intent.action.VIEW", Uri.parse(String.format(Locale.US, "geo:%.6f,%.6f?q=%.6f,%.6f", Double.valueOf(d), Double.valueOf(d2), Double.valueOf(d), Double.valueOf(d2))));
-            }
-            intent.setPackage(paquete);
-            return lanzarExterno(intent, z);
-        } catch (Exception unused) {
-            return false;
-        }
-    }
-
-    /* v87: blindado. Si el equipo no permite abrir el GPS «al lado», se
-       reintenta a pantalla completa; si tampoco, se avisa. Antes, cuando
-       FLAG_ACTIVITY_LAUNCH_ADJACENT no se aplicaba, no pasaba nada y la
-       pantalla se quedaba negra sin explicación. */
     private boolean lanzarExterno(Intent intent, boolean z) {
-        boolean alLado = false;
-        if (z && Build.VERSION.SDK_INT >= 24) {
+        if (z) {
             try {
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT);
-                alLado = true;
+                intent.addFlags(268439552);
             } catch (Exception unused) {
-                alLado = false;
+                return false;
             }
         }
-        try {
-            startActivity(intent);
-            if (alLado && !isInMultiWindowMode()) {
-                Toast.makeText(this, "Este equipo no está en pantalla dividida: el GPS se abre a pantalla completa. Para verlo al lado, deja Nebulosa dividida y vuelve a pulsar «Compartir pantalla con el GPS».", 1).show();
-            }
-            return true;
-        } catch (Exception e) {
-            if (alLado) {
-                try {
-                    Intent normal = new Intent(intent);
-                    normal.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    startActivity(normal);
-                    Toast.makeText(this, "Este equipo no permite abrir el GPS al lado: se abre a pantalla completa", 1).show();
-                    return true;
-                } catch (Exception unused2) {
-                }
-            }
-            Toast.makeText(this, "No se pudo abrir la app de GPS. Elige otra en Ajustes → App de navegación", 1).show();
-            return false;
+        startActivity(intent);
+        if (z && !isInMultiWindowMode()) {
+            Toast.makeText(this, "Si tu equipo lo permite, el GPS se abrirá al lado de Nebulosa", 1).show();
         }
+        return true;
     }
 
     private boolean paqueteInstalado(String str) {
@@ -1906,51 +1848,14 @@ public class RutaEvActivity extends Activity {
         }
     }
 
-    /* v87: en lugar de exigir Waze, ofrece todas las apps de navegación
-       instaladas (la elegida en Ajustes, Google Maps, Magic Earth, OsmAnd,
-       Sygic). Así «Compartir pantalla con el GPS» funciona también en
-       equipos donde solo hay Google Maps o Magic Earth. */
     private void mostrarAlternativasSinWaze(final double d, final double d2, String str, final boolean z) {
-        final ArrayList<String> paquetes = new ArrayList<>();
-        ArrayList<String> etiquetas = new ArrayList<>();
-        String pref = Tema.prefs(this).getString(Tema.K_APP_NAV, "");
-        String[] candidatos = {pref, "com.google.android.apps.maps", "com.generalmagic.magicearth", "net.osmand.plus", "net.osmand", "com.sygic.aura"};
-        for (int i = 0; i < candidatos.length; i++) {
-            String paquete = candidatos[i];
-            if (paquete == null || paquete.trim().isEmpty() || paquetes.contains(paquete) || !paqueteInstalado(paquete)) {
-                continue;
-            }
-            paquetes.add(paquete);
-            etiquetas.add("Abrir la ruta con " + nombrePaquete(paquete));
-        }
-        if (paquetes.isEmpty()) {
-            etiquetas.add("Instalar una app de GPS");
-        }
-        etiquetas.add("Ver el punto en OpenStreetMap");
-        new AlertDialog.Builder(this).setTitle("¿Con qué app abro el GPS?").setItems(etiquetas.toArray(new String[0]), new DialogInterface.OnClickListener() { // from class: com.nebulosa.carlauncher.RutaEvActivity.46
+        new AlertDialog.Builder(this).setTitle("Waze no está instalado en este dispositivo").setItems(new String[]{"Instalar Waze", "Abrir la ruta en Google Maps", "Ver el punto en OpenStreetMap"}, new DialogInterface.OnClickListener() { // from class: com.nebulosa.carlauncher.RutaEvActivity.46
             @Override // android.content.DialogInterface.OnClickListener
             public final void onClick(DialogInterface dialogInterface, int i) {
-                if (i < paquetes.size()) {
-                    abrirRutaEnApp(paquetes.get(i), d, d2, "", z);
-                    return;
-                }
-                if (paquetes.isEmpty()) {
-                    instalarWaze();
-                    return;
-                }
-                lanzarExterno(new Intent("android.intent.action.VIEW", Uri.parse(String.format(Locale.US, "https://www.openstreetmap.org/?mlat=%.6f&mlon=%.6f#map=16/%.6f/%.6f", Double.valueOf(d), Double.valueOf(d2), Double.valueOf(d), Double.valueOf(d2)))), z);
+                RutaEvActivity.this.m126x1f98c995(d, d2, z, dialogInterface, i);
             }
         }).setNegativeButton("Cancelar", (DialogInterface.OnClickListener) null).show();
-        setEstado("Elige la app de GPS. Nebulosa no impone Waze: también vale Google Maps o Magic Earth.");
-    }
-
-    private String nombrePaquete(String paquete) {
-        try {
-            PackageManager pm = getPackageManager();
-            return String.valueOf(pm.getApplicationLabel(pm.getApplicationInfo(paquete, 0)));
-        } catch (Exception unused) {
-            return paquete;
-        }
+        setEstado("La web de Waze no guarda el plan completo de Nebulosa. Instala Waze en este mismo dispositivo o usa Google Maps.");
     }
 
     void m126x1f98c995(double d, double d2, boolean z, DialogInterface dialogInterface, int i) {

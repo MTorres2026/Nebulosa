@@ -28,11 +28,6 @@ public class CarreteraAnimadaView extends View {
     private final RectF destinoSprite;
     private float distanciaRadarM;
     private double distanciaVisual;
-    /** Fondo activo (índice de Tema.FONDOS), para colocar la carroza en cada pared. */
-    private int fondo;
-    /* v123: curvatura de la ruta suavizada (-1 izquierda … +1 derecha). */
-    private float curvaSuave;
-    private float curvaObjetivo;
     private final Handler handler;
     private boolean integradaDracula;
     private boolean modoTrasero;
@@ -48,8 +43,6 @@ public class CarreteraAnimadaView extends View {
     private Bitmap spriteCarrozaParada;
     private Bitmap spriteCarrozaTrasera;
     private Bitmap spriteCoche;
-    /* v174: coche blanco del cluster nocturno (coche «idéntico» a la foto). */
-    private Bitmap spriteBlanco;
     private boolean temaClaro;
     private final Paint texto;
     private long ultimoInstante;
@@ -59,14 +52,6 @@ public class CarreteraAnimadaView extends View {
 
     private Bitmap spriteActual() {
         Bitmap bitmapFrameGalopeActual;
-        if (esNocheCarretera()) {
-            if (this.spriteBlanco == null) {
-                this.spriteBlanco = cargarRecurso(R.drawable.coche_blanco_noche);
-            }
-            if (this.spriteBlanco != null) {
-                return this.spriteBlanco;
-            }
-        }
         if (!this.integradaDracula) {
             return this.vehiculoAnimado != 1 ? this.spriteByd : this.spriteCarrozaTrasera;
         }
@@ -296,12 +281,6 @@ public class CarreteraAnimadaView extends View {
         Bitmap bitmapCargarRecurso = cargarRecurso(R.drawable.coche_trasero_transparente);
         this.spriteByd = bitmapCargarRecurso;
         this.spriteCoche = bitmapCargarRecurso;
-        this.spriteBlanco = cargarRecurso(R.drawable.coche_blanco_noche);
-    }
-
-    /* v174: en la pantalla nueva el coche es el blanco del cluster. */
-    private boolean esNocheCarretera() {
-        return this.fondo == Tema.FONDO_TECH;
     }
 
     private Bitmap cargarRecurso(int i) {
@@ -361,13 +340,6 @@ public class CarreteraAnimadaView extends View {
 
     /* Vista trasera de la carroza (Drácula II): sprite de espaldas centrado
        en el camino, sin galope lateral ni rayas de suelo. */
-    public void setFondo(int i) {
-        if (this.fondo != i) {
-            this.fondo = i;
-            invalidate();
-        }
-    }
-
     public void setModoTrasero(boolean z) {
         if (this.modoTrasero == z) {
             return;
@@ -485,40 +457,19 @@ public class CarreteraAnimadaView extends View {
         if (width <= 0 || height <= 0) {
             return;
         }
-        actualizarCurva();
         this.pintor.setAlpha(255);
         this.texto.setAlpha(255);
         Bitmap bitmapSpriteActual = spriteActual();
         this.spriteCoche = bitmapSpriteActual;
         float width2 = bitmapSpriteActual != null ? ((float) bitmapSpriteActual.getWidth()) / ((float) bitmapSpriteActual.getHeight()) : 1.16f;
-        if (esNocheCarretera()) {
-            /* v174: coche blanco centrado y bajo, sobre el asfalto del fondo;
-               un poco más grande que el BYD porque es el protagonista. */
-            float fN = width;
-            f3 = fN * 0.5f;
-            fMin2 = Math.min(0.72f * fN, height * 0.66f * width2);
-            f2 = 0.93f;
-        } else if (this.integradaDracula && this.modoTrasero) {
+        if (this.integradaDracula && this.modoTrasero) {
             float f4t = width;
-            /* v171: Drácula II (vista trasera, «carrito de culo»): la carroza
-               va más a la izquierda para quedar centrada sobre el camino. */
-            f3 = xSegunPantalla(0.38f, f4t);
+            f3 = f4t * 0.5f;
             fMin2 = Math.min(0.62f * f4t, height * 0.66f * width2);
             f2 = 0.94f;
-        } else if (this.integradaDracula && this.fondo == 12) {
-            /* v124: pared nueva «Drácula III» (carretera al pie del castillo). La
-               carroza va en el centro, sobre el asfalto del primer plano. */
-            float f4 = width;
-            f3 = xSegunPantalla(0.44f, f4);
-            fMin2 = Math.min(0.86f * f4, height * 0.60f * width2);
-            f2 = 0.962f;
         } else if (this.integradaDracula) {
             float f4 = width;
-            /* v105: la carroza va SOBRE el camino de piedras del fondo (que está
-               hacia la mitad izquierda-centro), no en el centro del lienzo ni
-               desplazada a la derecha. La posición se toma de la pantalla, no
-               del tamaño de esta vista, que va con márgenes. */
-            f3 = xSegunPantalla(0.46f, f4);
+            f3 = f4 * 0.51f;
             fMin2 = Math.min(0.93f * f4, height * 0.82f * width2);
             f2 = 0.995f;
         } else {
@@ -546,25 +497,18 @@ public class CarreteraAnimadaView extends View {
         float f9 = height;
         float f10 = (f2 * f9) - f8;
         float f11 = f10 - f7;
-        if (esNocheCarretera()) {
-            dibujarRayasNocheSuaves(canvas, width, height, f3, f10 - (0.30f * f7), f9 * 1.02f);
-        } else if (!this.integradaDracula) {
+        if (!this.integradaDracula) {
             dibujarRayasSuelo(canvas, width, height, f3, f10 - (0.38f * f7), f9 * 1.035f);
         }
-        if (esNocheCarretera()) {
-            dibujarSombraNoche(canvas, f3, f10, fMin2, f7);
-        } else if (this.integradaDracula) {
+        if (this.integradaDracula) {
             dibujarSombraIntegrada(canvas, f3 - (fMin2 / 2.0f), f11, fMin2, f7, f10);
         } else {
             dibujarSombraCoche(canvas, f3, fMin2, f10 + dp(2.0f), f8);
         }
-        /* v126: el polvo va ANTES del sprite; si no, cae encima de las patas.
-           Se deja ya calculado el hueco del sprite para que el polvo sepa dónde va. */
-        this.destinoSprite.set(f3 - (fMin2 / 2.0f), f11, f3 + (fMin2 / 2.0f), f11 + f7);
+        dibujarCoche(canvas, f3, f11, fMin2, f7);
         if (!this.modoTrasero) {
             dibujarPolvoCarroza(canvas);
         }
-        dibujarCoche(canvas, f3, f11, fMin2, f7);
         if (this.vehiculoAnimado == 1 && bitmapSpriteActual != null) {
             float f12 = this.modoTrasero ? f3 : (this.integradaDracula ? this.destinoSprite.left + (0.16f * fMin2) : f3 - (0.34f * fMin2));
             boolean z = this.integradaDracula && !this.modoTrasero;
@@ -575,24 +519,6 @@ public class CarreteraAnimadaView extends View {
         if (navegacionEscena3741 != null) {
             navegacionEscena3741.dibujarCompacto(canvas, getWidth(), getHeight(), this.pintor, 0);
         }
-    }
-
-    /* v105: x de la vista que corresponde a una fracción del ANCHO DE PANTALLA. */
-    private float xSegunPantalla(float fraccion, float anchoVista) {
-        try {
-            if (getParent() instanceof View) {
-                View padre = (View) getParent();
-                int anchoPadre = padre.getWidth();
-                if (anchoPadre > 0) {
-                    float x = (fraccion * anchoPadre) - getLeft();
-                    float minimo = anchoVista * 0.18f;
-                    float maximo = anchoVista * 0.82f;
-                    return Math.max(minimo, Math.min(maximo, x));
-                }
-            }
-        } catch (Throwable unused) {
-        }
-        return anchoVista * fraccion;
     }
 
     private void dibujarRayasSuelo(Canvas canvas, int i, int i2, float f, float f2, float f3) {
@@ -615,8 +541,7 @@ public class CarreteraAnimadaView extends View {
                 this.pintor.setColor(Color.argb((int) ((((double) (Math.min(1.0f, this.velocidadKmh / 100.0f) * 125.0f)) * d2) + 95.0d), Color.red(this.acento), Color.green(this.acento), Color.blue(this.acento)));
                 this.pintor.setStrokeWidth(dp((float) ((d2 * 1.4d) + 0.7d)));
                 float f6 = fMitadSuelo * 0.25f;
-                float dv = desvioCurva(d2);
-                canvas.drawLine(f - f6 + dv, fYSuelo, f + f6 + dv, fYSuelo, this.pintor);
+                canvas.drawLine(f - f6, fYSuelo, f + f6, fYSuelo, this.pintor);
             }
         }
         this.pintor.setAlpha(255);
@@ -639,8 +564,8 @@ public class CarreteraAnimadaView extends View {
             if (d3 >= 0.03d && d3 < 1.0d) {
                 float fYSuelo = ySuelo(d3, f2, f3);
                 float fYSuelo2 = ySuelo(dMin, f2, f3);
-                float fMitadSuelo = f + (mitadSuelo(d3, f4, f5) * f6) + desvioCurva(d3);
-                float fMitadSuelo2 = f + (mitadSuelo(dMin, f4, f5) * f6) + desvioCurva(dMin);
+                float fMitadSuelo = f + (mitadSuelo(d3, f4, f5) * f6);
+                float fMitadSuelo2 = f + (mitadSuelo(dMin, f4, f5) * f6);
                 float fDp = dp((float) ((z ? 1.0d : 0.8d) + ((z ? 6.8d : 4.8d) * d3)));
                 int i5 = (int) ((30.0d * d3) + 225.0d);
                 int i6 = (int) (((d3 * 65.0d) + 190.0d) * ((double) ((0.18f * fMin) + 0.82f)));
@@ -659,35 +584,6 @@ public class CarreteraAnimadaView extends View {
             d = d4;
         }
         this.pintor.setAlpha(255);
-    }
-
-    /* v123: la calzada se tuerce siguiendo la ruta. La curvatura viene de los
-       próximos 300 m (NavegacionEscena3741.curvatura()) y se suaviza aquí para
-       que no tiemble al pasar de una recta a una curva. */
-    private void actualizarCurva() {
-        float objetivo = 0.0f;
-        try {
-            if (this.navegacion != null) {
-                objetivo = this.navegacion.curvatura();
-            }
-        } catch (Throwable ignorado) {
-            objetivo = 0.0f;
-        }
-        this.curvaObjetivo = objetivo;
-        this.curvaSuave += (objetivo - this.curvaSuave) * 0.07f;
-        if (Math.abs(this.curvaSuave) < 0.004f) {
-            this.curvaSuave = 0.0f;
-        }
-    }
-
-    /** Cuánto se desplaza la calzada en horizontal a una profundidad 0..1. */
-    private float desvioCurva(double d) {
-        if (this.curvaSuave == 0.0f) {
-            return 0.0f;
-        }
-        double profundidad = Math.min(1.0d, Math.max(0.0d, d));
-        return (float) (((double) (this.curvaSuave * getWidth() * 0.34f))
-                * Math.pow(profundidad, 1.5d));
     }
 
     private float ySuelo(double d, float f, float f2) {
@@ -746,26 +642,7 @@ public class CarreteraAnimadaView extends View {
         this.pintor.setColor(-1);
         this.pintor.setAlpha(255);
         this.pintor.setFilterBitmap(true);
-        /* v127: en Drácula III las ruedas del carro giran. Como van pintadas
-           dentro del sprite estático de la carroza, no se pueden hacer girar
-           por separado; se aplica una rotación suave al sprite basada en el
-           movimiento para dar la sensación de que el carro va rodando. */
-        boolean espejo = this.fondo == 12 && this.integradaDracula;
-        float rotacionRuedas = this.integradaDracula && this.fondo == 12
-                ? ((float) Math.sin(this.distanciaVisual * 0.9d) * 5.0f)
-                : 0.0f;
-        if (espejo) {
-            canvas.save();
-            canvas.scale(-1.0f, 1.0f, f, f2 + (f4 * 0.5f));
-            canvas.rotate(rotacionRuedas, f, f2 + f4 * 0.5f);
-        } else if (rotacionRuedas != 0.0f) {
-            canvas.save();
-            canvas.rotate(rotacionRuedas, f, f2 + f4 * 0.5f);
-        }
         canvas.drawBitmap(this.spriteCoche, this.rectSprite, this.destinoSprite, this.pintor);
-        if (espejo || rotacionRuedas != 0.0f) {
-            canvas.restore();
-        }
         if (this.vehiculoAnimado == 0) {
             float f6 = f2 + (f4 * 0.402f);
             float f7 = f3 * 0.055f;
@@ -930,14 +807,10 @@ public class CarreteraAnimadaView extends View {
             this.pintor.setShader(null);
             float fDp = this.destinoSprite.bottom - dp(2.0f);
             if (this.integradaDracula) {
-                /* v126: solo detrás del carro; las patas de los caballos no llevan polvo. */
-                float[][] fArr = {new float[]{0.355f, 0.91f, 4.4f}, new float[]{0.465f, 0.885f, 1.3f}, new float[]{0.605f, 0.9f, 5.2f}, new float[]{0.745f, 0.92f, 3.3f}};
+                float[][] fArr = {new float[]{0.105f, 0.94f, 0.0f}, new float[]{0.205f, 0.965f, 2.1f}, new float[]{0.355f, 0.91f, 4.4f}, new float[]{0.465f, 0.885f, 1.3f}, new float[]{0.605f, 0.9f, 5.2f}, new float[]{0.745f, 0.92f, 3.3f}};
                 int i = 0;
-                while (i < 4) {
-                    /* Con la pared en espejo (fondo 12) la carroza va volteada: el
-                       polvo tiene que voltearse igual que ella. */
-                    float fraccion = this.fondo == 12 ? 1.0f - fArr[i][0] : fArr[i][0];
-                    float fWidth = this.destinoSprite.left + (this.destinoSprite.width() * fraccion);
+                while (i < 6) {
+                    float fWidth = this.destinoSprite.left + (this.destinoSprite.width() * fArr[i][0]);
                     float fHeight = this.destinoSprite.top + (this.destinoSprite.height() * fArr[i][c]);
                     int i2 = 0;
                     while (i2 < 4) {
@@ -947,10 +820,10 @@ public class CarreteraAnimadaView extends View {
                         int i3 = i;
                         float fSin = (fHeight - ((float) (Math.sin(d) * ((double) dp(6.0f))))) + (dp(7.0f) * f3);
                         int iRound = Math.round((f2 - f3) * ((82.0f * fMin) + 54.0f));
-                        this.pintor.setColor(Color.argb(Math.min(70, iRound / 2), 96, 88, 78));
+                        this.pintor.setColor(Color.argb(iRound, 154, 137, 112));
                         canvas.drawCircle(fDp2, fSin, dp((f3 * 4.6f) + 2.0f), this.pintor);
                         if (i2 == 1) {
-                            this.pintor.setColor(Color.argb(Math.min(90, (iRound / 2) + 24), 118, 108, 94));
+                            this.pintor.setColor(Color.argb(Math.min(210, iRound + 46), 105, 96, 84));
                             canvas.drawCircle(fDp2 + dp(3.0f), fSin - dp(4.0f), dp(1.1f), this.pintor);
                         }
                         i2++;
@@ -983,49 +856,5 @@ public class CarreteraAnimadaView extends View {
 
     private float dp(float f) {
         return f * getResources().getDisplayMetrics().density;
-    }
-
-    /* v174: la foto del cluster ya trae la calzada dibujada, así que solo se
-       insinúan las líneas (sin el «carril de neón» del BYD) para dar velocidad. */
-    private void dibujarRayasNocheSuaves(Canvas canvas, int i, int i2, float f, float f2, float f3) {
-        float ancho = i;
-        float grosor = Math.max(dp(2.0f), 0.010f * ancho);
-        float separacion = ancho * 0.55f;
-        float intensidad = Math.min(1.0f, Math.max(0.0f, this.velocidadKmh / 110.0f));
-        dibujarSerieNoche(canvas, f, f2, f3, grosor, separacion, -0.62f, intensidad);
-        dibujarSerieNoche(canvas, f, f2, f3, grosor, separacion, 0.62f, intensidad);
-    }
-
-    private void dibujarSerieNoche(Canvas canvas, float f, float f2, float f3, float f4, float f5, float f6, float intensidad) {
-        int pasos = 10;
-        double d = this.distanciaVisual;
-        double resto = d - Math.floor(d);
-        this.pintor.setStyle(Paint.Style.STROKE);
-        this.pintor.setStrokeCap(Paint.Cap.ROUND);
-        for (int i = 0; i < pasos; i++) {
-            double t = (((double) i) + resto) / ((double) pasos);
-            double fin = Math.min(1.0d, t + 0.055d);
-            if (t < 0.04d || t >= 1.0d) {
-                continue;
-            }
-            float y1 = ySuelo(t, f2, f3);
-            float y2 = ySuelo(fin, f2, f3);
-            float x1 = f + (mitadSuelo(t, f4, f5) * f6);
-            float x2 = f + (mitadSuelo(fin, f4, f5) * f6);
-            int alfa = (int) Math.min(120.0d, (25.0d + (95.0d * t)) * (0.35f + (0.65f * intensidad)));
-            this.pintor.setColor(Color.argb(alfa, 232, 238, 245));
-            this.pintor.setStrokeWidth(Math.max(dp(1.0f), f4 * (0.35f + (0.9f * (float) t))));
-            canvas.drawLine(x1, y1, x2, y2, this.pintor);
-        }
-        this.pintor.setAlpha(255);
-    }
-
-    /* Sombra de contacto del coche blanco: una elipse suave bajo los neumáticos. */
-    private void dibujarSombraNoche(Canvas canvas, float centro, float base, float ancho, float alto) {
-        this.pintor.setStyle(Paint.Style.FILL);
-        this.pintor.setShader(null);
-        dibujarContacto(canvas, centro, base - (0.012f * alto), ancho * 0.82f, alto * 0.055f, 150);
-        dibujarContacto(canvas, centro, base - (0.004f * alto), ancho * 0.52f, alto * 0.03f, 190);
-        this.pintor.setAlpha(255);
     }
 }

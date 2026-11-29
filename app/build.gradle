@@ -20,8 +20,8 @@ android {
         applicationId "com.nebulosa.carlauncher"
         minSdk 24
         targetSdk 34
-        versionCode 208
-        versionName "3.7.146-gps59"
+        versionCode 209
+        versionName "3.8.1-gps25"
     }
 
     compileOptions {
@@ -62,7 +62,6 @@ android {
 }
 
 dependencies {
-    // v91: mapa 3D vectorial de navegación (MapLibre, código abierto).
-    // Sin clave de API: los estilos vienen de OpenFreeMap (datos de OpenStreetMap).
-    implementation 'org.maplibre.gl:android-sdk:11.11.0'
+    // Sin dependencias externas: la app solo usa el SDK de Android
+    // (org.json viene incluido en la plataforma).
 }
