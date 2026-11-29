@@ -32,8 +32,10 @@
                                     <TextView android:textSize="15sp" android:textStyle="bold" android:textColor="#ffeaf1f8" android:id="@+id/val_autonomia" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="-- km" />
                                     <TextView android:textSize="10sp" android:textColor="#ff5ab4f0" android:id="@+id/latido_datos" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="esperando OBD" android:singleLine="true" />
                                 </LinearLayout>
-                                <TextView android:textSize="10sp" android:textStyle="bold" android:textColor="#ff5ab4f0" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="ACCESOS DIRECTOS" />
-                                <GridLayout android:id="@+id/grid_accesos_rapidos" android:layout_width="match_parent" android:layout_height="wrap_content" android:columnCount="4" android:rowCount="2" android:layout_marginTop="2dp" />
+                                <LinearLayout android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp">
+                                    <TextView android:textSize="11sp" android:textStyle="bold" android:textColor="#ff5ab4f0" android:id="@+id/rotulo_accesos" android:paddingBottom="2dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="ACCESOS DIRECTOS" />
+                                    <GridLayout android:id="@+id/grid_accesos_rapidos" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="104dp" android:columnCount="4" android:rowCount="2" />
+                                </LinearLayout>
                             </LinearLayout>
                             <LinearLayout android:id="@+id/tarjeta_energia" android:background="@drawable/card_tech" android:padding="6dp" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_gravity="center_vertical" android:layout_weight="1" android:layout_marginStart="10dp">
                                 <com.nebulosa.carlauncher.WidgetEnergia android:id="@+id/widget_energia" android:layout_width="match_parent" android:layout_height="150dp" android:contentDescription="Batería, autonomía y consumos del coche" />

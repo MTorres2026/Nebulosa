@@ -195,6 +195,7 @@ public class MainActivity extends Activity {
     /* v195: control del «congelado» de datos. */
     private volatile long ultimoPintadoMs = 0L;
     private TextView latidoDatos;
+    private int accesosPintados;
     /* v196: último apunte leído del log de energía (null = hay dato vivo). */
     private MemoriaEnergia.Recuerdo recuerdoEnergia;
     private long ultimoApunteMs = 0L;
@@ -669,6 +670,7 @@ public class MainActivity extends Activity {
         }
         engancharAccesosDirectos();
         engancharDespertar();
+        engancharRotuloAccesos();
         this.panelVelocidadDigital = findViewById(R.id.panel_velocidad_digital);
         this.velocidadDigitalTxt = (TextView) findViewById(R.id.velocidad_digital);
         this.velocidadUnidadTxt = (TextView) findViewById(R.id.velocidad_unidad);
@@ -3966,6 +3968,10 @@ public class MainActivity extends Activity {
         }
         rejilla.removeAllViews();
         int acento = Tema.colorAcento(this);
+        /* v202: se comprueba que la rejilla se pinta de verdad. Si algo falla,
+           en pantalla queda un aviso en vez de un hueco vacío. */
+        this.accesosPintados = 0;
+        try {
         List<String> paquetes = new ArrayList<>(Favoritos.cargar(this));
         /* v198: en un coche real, las favoritas guardadas suelen ser de otra
            instalación y ya no existen. Antes la rejilla se quedaba vacía y el
@@ -4032,7 +4038,34 @@ public class MainActivity extends Activity {
                 }
             });
             rejilla.addView(mas, celdaDeRejilla());
+            this.accesosPintados = validas.size();
         }
+        } catch (Throwable fallo) {
+            /* v202: si la lista de apps falla, el usuario tiene que verlo. */
+            TextView aviso = new TextView(this);
+            aviso.setText("No se pudieron leer las apps · pulsa + para elegir");
+            aviso.setTextSize(11.0f);
+            aviso.setTextColor(0xFFE0A030);
+            aviso.setPadding(0, dp(4), 0, dp(4));
+            rejilla.addView(aviso);
+        }
+    }
+
+    /** v202: tocar el rótulo de accesos lo explica (y sirve de prueba de vida). */
+    private void engancharRotuloAccesos() {
+        View rotulo = findViewById(R.id.rotulo_accesos);
+        if (rotulo == null) {
+            return;
+        }
+        rotulo.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                String texto = accesosPintados > 0
+                        ? "Accesos directos: " + accesosPintados + " apps detectadas. Mantén pulsada una para cambiarla."
+                        : "No hay apps detectadas. Pulsa + para elegir una a mano.";
+                Toast.makeText(MainActivity.this, texto, Toast.LENGTH_LONG).show();
+            }
+        });
     }
 
     private GridLayout.LayoutParams celdaDeRejilla() {
