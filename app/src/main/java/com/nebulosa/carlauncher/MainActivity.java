@@ -192,6 +192,10 @@ public class MainActivity extends Activity {
     private long ultimaMuestraSocMs = 0;
     /* P1 (A4): estado de compacidad y de neumáticos reales. */
     private boolean compacto3742 = false;
+    /* v195: control del «congelado» de datos. */
+    private volatile long ultimoPintadoMs = 0L;
+    private TextView latidoDatos;
+    private boolean obdReconectado = false;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable tick = new Runnable() { // from class: com.nebulosa.carlauncher.MainActivity.2
         @Override // java.lang.Runnable
@@ -201,7 +205,9 @@ public class MainActivity extends Activity {
                 MainActivity.this.fondo.actualizarCarreteraPorHora();
             }
             MainActivity.this.aplicarBrilloAutomatico();
-            MainActivity.this.handler.postDelayed(this, 30000L);
+            /* v195: si los datos se han quedado mudos, se despierta solo. */
+            MainActivity.this.vigilarDatos();
+            MainActivity.this.handler.postDelayed(this, 15000L);
         }
     };
     private final Runnable tickMusica = new Runnable() { // from class: com.nebulosa.carlauncher.MainActivity.3
@@ -611,6 +617,7 @@ public class MainActivity extends Activity {
         this.valVoltaje = (TextView) findViewById(R.id.val_voltaje);
         this.valCombustible = (TextView) findViewById(R.id.val_combustible);
         this.lblEnergia = (TextView) findViewById(R.id.lbl_energia);
+        this.latidoDatos = (TextView) findViewById(R.id.latido_datos);
         this.favHint = null; // v86: barra superior sin pista
         montarPanelFavoritos();
         this.overlayNoche = findViewById(R.id.overlay_noche);
@@ -658,6 +665,7 @@ public class MainActivity extends Activity {
             });
         }
         engancharAccesosDirectos();
+        engancharDespertar();
         this.panelVelocidadDigital = findViewById(R.id.panel_velocidad_digital);
         this.velocidadDigitalTxt = (TextView) findViewById(R.id.velocidad_digital);
         this.velocidadUnidadTxt = (TextView) findViewById(R.id.velocidad_unidad);
@@ -1046,7 +1054,7 @@ public class MainActivity extends Activity {
         aplicarBrilloAutomatico();
         cambiarPagina(this.pagina);
         this.handler.removeCallbacks(this.tick);
-        this.handler.postDelayed(this.tick, 30000L);
+        this.handler.postDelayed(this.tick, 15000L);
         this.handler.removeCallbacks(this.tickMusica);
         this.handler.post(this.tickMusica);
         ObdManager.get().registrar(this.oyenteObd);
@@ -2395,6 +2403,8 @@ public class MainActivity extends Activity {
     }
 
     public void actualizarInterfaz() {
+        this.ultimoPintadoMs = SystemClock.elapsedRealtime();
+        this.obdReconectado = false;
         boolean z;
         ObdManager obdManager = ObdManager.get();
         boolean z2 = obdManager.conectado && !Float.isNaN(obdManager.velocidadKmh);
@@ -2508,6 +2518,9 @@ public class MainActivity extends Activity {
             this.valCombustible.setText(Math.round(obdManager.combustiblePct) + " %");
         }
         this.valVoltaje.setText(Float.isNaN(obdManager.voltaje) ? "-- V" : String.format(this.es, "%.1f V", Float.valueOf(obdManager.voltaje)));
+        /* v195: latido honesto — dice si los datos están entrando ahora mismo,
+           cuánto hace de la última lectura y si está en modo demo. */
+        pintarLatidoDatos();
         /* v176: el cuadro pequeño se refresca con cada vuelta de datos. */
         publicarFichaGps();
         /* v131: si no hay ningún dato, la fila de autonomía/batería no se enseña:
@@ -2957,6 +2970,92 @@ public class MainActivity extends Activity {
         Toast.makeText(this, "Viaje guardado ✔", 0).show();
     }
 
+    /* v195: la app se quedaba «congelada»: cuando el adaptador OBD perdía el
+       enlace, el bucle de lectura moría y los datos de autonomía, batería y
+       voltaje se quedaban clavados en el último valor, sin que nada volviera a
+       intentarlo hasta reiniciar. Este botón —y una vigilancia automática cada
+       15 s— vuelve a enganchar el adaptador y repinta todo. */
+    private void engancharDespertar() {
+        View boton = findViewById(R.id.btn_despertar);
+        if (boton == null) {
+            return;
+        }
+        boton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                despertarNebulosa(true);
+            }
+        });
+    }
+
+    /** Reconecta el OBD si el enlace se cayó, refresca el GPS y repinta. */
+    private void despertarNebulosa(boolean avisar) {
+        ObdManager obd = ObdManager.get();
+        boolean reconectado = false;
+        try {
+            /* Solo se reintenta si el adaptador está configurado y el enlace no
+               está vivo: es la causa real del «frizz congelado». */
+            boolean estabaCaido = !obd.conectado || obd.demo;
+            if (estabaCaido && !obd.demo) {
+                String mac = Tema.prefs(this).getString(Tema.K_OBD_MAC, "");
+                if (mac != null && !mac.isEmpty()) {
+                    intentarConexionAutomatica();
+                    this.obdReconectado = true;
+                    reconectado = true;
+                }
+            }
+            if (!this.escuchando) {
+                iniciarUbicacion();
+            }
+        } catch (Throwable ignorado) {
+            // sin Bluetooth o sin permisos: se sigue repintando lo que haya
+        }
+        this.ultimoPintadoMs = SystemClock.elapsedRealtime();
+        actualizarInterfaz();
+        pintarEnergia();
+        pintarEstadoObd();
+        crearWidgets();
+        cambiarPagina(this.pagina);
+        actualizarFechaYBateria();
+        if (avisar) {
+            String texto = reconectado ? "Nebulosa despierta: reconectando datos"
+                    : "Nebulosa despierta: pantalla y datos al día";
+            Toast.makeText(this, texto, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /* v195: el «frizz congelado» se veía como datos parados sin avisar. Esta
+       línea dice la verdad: cuánto hace de la última lectura y si el enlace
+       está en modo demo o caído. */
+    private void pintarLatidoDatos() {
+        TextView tv = this.latidoDatos;
+        if (tv == null) {
+            return;
+        }
+        ObdManager obd = ObdManager.get();
+        String texto;
+        if (obd.demo) {
+            texto = "datos de demo (no reales)";
+            tv.setTextColor(0xFFE0A030);
+        } else if (!obd.conectado) {
+            texto = "sin OBD · pulsa Despertar";
+            tv.setTextColor(0xFF8A9AAE);
+        } else {
+            long ms = SystemClock.elapsedRealtime() - this.ultimoPintadoMs;
+            long s = Math.max(0L, ms / 1000L);
+            if (s <= 3) {
+                texto = "datos en vivo · ahora";
+                tv.setTextColor(0xFF5AB4F0);
+            } else {
+                texto = "datos en vivo · hace " + s + " s";
+                tv.setTextColor(s > 12 ? 0xFFE0A030 : 0xFF5AB4F0);
+            }
+        }
+        if (!texto.contentEquals(tv.getText())) {
+            tv.setText(texto);
+        }
+    }
+
     public void pintarEstadoObd() {
         ObdManager obdManager = ObdManager.get();
         /* P1 (A8): la demo se señaliza de forma visible y en color de aviso;
@@ -2964,6 +3063,10 @@ public class MainActivity extends Activity {
         if (obdManager.demo) {
             this.obdEstado.setText("⚠ OBD · DEMO");
             this.obdEstado.setTextColor(-23296);
+        } else if (this.obdReconectado) {
+            /* v195: se ha tenido que reconectar desde el botón Despertar. */
+            this.obdEstado.setText("OBD: reconectado");
+            this.obdEstado.setTextColor(-14506651);
         } else {
             this.obdEstado.setText("OBD: " + obdManager.estado);
             this.obdEstado.setTextColor(obdManager.conectado ? -14506651 : this.cSec);
@@ -3267,6 +3370,23 @@ public class MainActivity extends Activity {
             }
         }
         registrarGnss();
+    }
+
+    /* v195: vigilancia del enlace de datos. Si el OBD está conectado pero lleva
+       más de 20 s sin entregar una lectura (el socket vivo pero mudo, que es
+       justo cuando la autonomía se queda helada), se vuelve a enganchar. */
+    private void vigilarDatos() {
+        ObdManager obd = ObdManager.get();
+        long ahora = SystemClock.elapsedRealtime();
+        if (obd.demo) {
+            this.ultimoPintadoMs = ahora;
+            return;
+        }
+        boolean enlaceMuerto = obd.conectado && ahora - this.ultimoPintadoMs > 20000L;
+        boolean enlaceCaido = !obd.conectado && ahora - this.ultimoPintadoMs > 60000L;
+        if (enlaceMuerto || enlaceCaido) {
+            despertarNebulosa(false);
+        }
     }
 
     private void intentarConexionAutomatica() {
