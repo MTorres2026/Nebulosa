@@ -14,37 +14,35 @@
         <LinearLayout android:orientation="horizontal" android:clipChildren="false" android:clipToPadding="false" android:layout_width="match_parent" android:layout_height="0dp" android:layout_marginTop="8dp" android:layout_weight="1">
             <ScrollView android:id="@+id/scroll_izq" android:paddingBottom="6dp" android:scrollbars="none" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="4" android:layout_marginEnd="8dp">
                 <LinearLayout android:orientation="vertical" android:id="@+id/col_izq" android:layout_width="match_parent" android:layout_height="wrap_content">
-                    <LinearLayout android:orientation="horizontal" android:layout_width="wrap_content" android:layout_height="wrap_content">
-                        <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content">
-                            <!-- v205: cuadro de accesos a la izquierda, autonomía a su derecha -->
-                            <LinearLayout android:id="@+id/barra_accesos" android:orientation="vertical" android:background="@drawable/card_tech" android:padding="6dp" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="3" android:layout_gravity="center_vertical">
-                                <TextView android:textSize="10sp" android:textStyle="bold" android:textColor="#ff5ab4f0" android:id="@+id/rotulo_accesos" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="ACCESOS DIRECTOS" />
-                                <LinearLayout android:id="@+id/grid_accesos_rapidos" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="120dp">
-                                    <LinearLayout android:id="@+id/fila_accesos_1" android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="60dp" />
-                                    <LinearLayout android:id="@+id/fila_accesos_2" android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="60dp" />
-                                </LinearLayout>
-                            </LinearLayout>
-                            <!-- v205: el círculo de la autonomía, pequeño, a la derecha del cuadro -->
-                            <LinearLayout android:id="@+id/tarjeta_energia" android:background="@drawable/card_tech" android:padding="4dp" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="2" android:layout_gravity="center_vertical" android:layout_marginStart="8dp">
-                                <com.nebulosa.carlauncher.WidgetEnergia android:id="@+id/widget_energia" android:layout_width="match_parent" android:layout_height="116dp" android:contentDescription="Batería, autonomía y consumos del coche" />
+                    <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content">
+                        <!-- v207: accesos a la IZQUIERDA (cuatro por fila) y cuadro de
+                             autonomía a la DERECHA. Nada de 0dp con peso en las celdas:
+                             con el contenedor sin medir se quedaban invisibles. -->
+                        <LinearLayout android:id="@+id/barra_accesos" android:orientation="vertical" android:background="@drawable/card_tech" android:padding="4dp" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minWidth="150dp">
+                            <TextView android:textSize="10sp" android:textStyle="bold" android:textColor="#ff5ab4f0" android:id="@+id/rotulo_accesos" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="ACCESOS DIRECTOS" />
+                            <LinearLayout android:id="@+id/grid_accesos_rapidos" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content">
+                                <LinearLayout android:id="@+id/fila_accesos_1" android:orientation="horizontal" android:gravity="center" android:layout_width="match_parent" android:layout_height="58dp" />
+                                <LinearLayout android:id="@+id/fila_accesos_2" android:orientation="horizontal" android:gravity="center" android:layout_width="match_parent" android:layout_height="58dp" />
                             </LinearLayout>
                         </LinearLayout>
-                        <!-- v205: la tarjeta ESTADO sale de la vista (su información vive en el
-                             cuadro y en el widget); sus textos se conservan ocultos porque la
-                             app los sigue rellenando. -->
-                        <LinearLayout android:orientation="vertical" android:id="@+id/tarjeta_estado" android:visibility="gone" android:layout_width="match_parent" android:layout_height="wrap_content">
-                            <TextView android:textSize="12sp" android:textColor="#ffb6c2d1" android:id="@+id/fuente_vel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="GPS" />
-                            <TextView android:textSize="15sp" android:textStyle="bold" android:textColor="#ffeaf1f8" android:id="@+id/val_autonomia" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="-- km" />
-                            <TextView android:textSize="10sp" android:textColor="#ff5ab4f0" android:id="@+id/latido_datos" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="esperando OBD" android:singleLine="true" />
-                            <!-- indicador de marcha: oculto desde v194, se conserva para no romper el código -->
-                            <LinearLayout android:orientation="horizontal" android:visibility="gone" android:layout_width="wrap_content" android:layout_height="wrap_content">
-                                <TextView android:id="@+id/m_p" android:layout_width="26dp" android:layout_height="26dp" android:text="P" />
-                                <TextView android:id="@+id/m_r" android:layout_width="26dp" android:layout_height="26dp" android:text="R" />
-                                <TextView android:id="@+id/m_n" android:layout_width="26dp" android:layout_height="26dp" android:text="N" />
-                                <TextView android:id="@+id/m_d" android:layout_width="26dp" android:layout_height="26dp" android:text="D" />
-                            </LinearLayout>
+                        <LinearLayout android:id="@+id/tarjeta_energia" android:background="@drawable/card_tech" android:padding="3dp" android:layout_width="140dp" android:layout_height="wrap_content" android:layout_marginStart="8dp">
+                            <com.nebulosa.carlauncher.WidgetEnergia android:id="@+id/widget_energia" android:layout_width="match_parent" android:layout_height="126dp" android:contentDescription="Batería, autonomía y consumos del coche" />
                         </LinearLayout>
-                </LinearLayout>
+                    </LinearLayout>
+                    <!-- v205: la tarjeta ESTADO sale de la vista (su información vive en el
+                         cuadro y en el widget); sus textos se conservan ocultos porque la
+                         app los sigue rellenando. -->
+                    <LinearLayout android:orientation="vertical" android:id="@+id/tarjeta_estado" android:visibility="gone" android:layout_width="match_parent" android:layout_height="wrap_content">
+                        <TextView android:textSize="12sp" android:textColor="#ffb6c2d1" android:id="@+id/fuente_vel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="GPS" />
+                        <TextView android:textSize="15sp" android:textStyle="bold" android:textColor="#ffeaf1f8" android:id="@+id/val_autonomia" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="-- km" />
+                        <TextView android:textSize="10sp" android:textColor="#ff5ab4f0" android:id="@+id/latido_datos" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="esperando OBD" android:singleLine="true" />
+                        <LinearLayout android:orientation="horizontal" android:visibility="gone" android:layout_width="wrap_content" android:layout_height="wrap_content">
+                            <TextView android:id="@+id/m_p" android:layout_width="26dp" android:layout_height="26dp" android:text="P" />
+                            <TextView android:id="@+id/m_r" android:layout_width="26dp" android:layout_height="26dp" android:text="R" />
+                            <TextView android:id="@+id/m_n" android:layout_width="26dp" android:layout_height="26dp" android:text="N" />
+                            <TextView android:id="@+id/m_d" android:layout_width="26dp" android:layout_height="26dp" android:text="D" />
+                        </LinearLayout>
+                    </LinearLayout>
                     <LinearLayout android:orientation="vertical" android:id="@+id/tarjeta_musica" android:background="@drawable/card_tech" android:padding="10dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp">
                         <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content">
                             <ImageView android:id="@+id/mus_arte" android:background="@drawable/circle_icon_bg" android:padding="9dp" android:layout_width="46dp" android:layout_height="46dp" android:contentDescription="Carátula" />

@@ -4041,8 +4041,8 @@ public class MainActivity extends Activity {
                         }
                     });
                 }
-                /* v206: tamaño fijo, nunca 0dp con peso: con el contenedor sin
-                   medir, las celdas salían invisibles (el fallo de v194-v198). */
+                /* v207: tamaño fijo en dp; con 0dp y peso las celdas salían
+                   invisibles cuando el contenedor aún no estaba medido. */
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(48), dp(54));
                 lp.setMargins(dp(2), dp(2), dp(2), dp(2));
                 fila.addView(celda, lp);
