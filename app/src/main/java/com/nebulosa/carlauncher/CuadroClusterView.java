@@ -49,6 +49,11 @@ public class CuadroClusterView extends View {
     private Bitmap calzada;
     private int filaHorizonte;
     private float avanceCalzada;
+    /* v200: medidas reales de la calzada, para que el movimiento sea honesto. */
+    private static final float Z_CERCA = 5.0f;
+    private static final float Z_LEJOS = 90.0f;
+    private static final float ANCHO_VIA_M = 7.0f;
+    private float estela;
     /* v184: logotipo de BYD en la esquina del cuadro, tenue. */
     private Bitmap logo;
     private Bitmap coche;
@@ -123,9 +128,11 @@ public class CuadroClusterView extends View {
                     /* La calzada corre siempre; más deprisa cuanto más rápido vas. */
                     float ritmo = 0.35f + Math.min(2.0f, velocidadKmh / 90.0f);
                     distancia += ritmo * 0.55f * dt * 6.0f;
-                    /* v199: la textura de la calzada avanza hacia la cámara. */
-                    /* dentro del Runnable, `this` es el Runnable: hay que nombrar la vista */
-                    CuadroClusterView.this.avanceCalzada += ritmo * dt * 0.55f;
+                    /* v200: la calzada avanza en METROS de verdad: a 120 km/h se
+                       recorren 33 m por segundo. Antes iba unas quince veces más
+                       lento y la sensación de velocidad era casi nula. */
+                    float kmh = Math.max(0.0f, CuadroClusterView.this.velocidadKmh);
+                    CuadroClusterView.this.avanceCalzada += (kmh / 3.6f) * dt;
                     actualizarFisica(dt);
                 }
                 ultimo = ahora;
@@ -374,13 +381,14 @@ public class CuadroClusterView extends View {
             int fila = this.filaHorizonte;
             int yB = alto - 1;
             float yH = fila;
-            int tw = 384;
-            int th = 900;
+            int tw = 512;
+            int th = 760;
             int[] pixeles = new int[tw * th];
             for (int j = 0; j < th; j++) {
                 /* fila de la textura: distancia real (de cerca a 90 unidades) */
-                float z = 1.0f + (89.0f * (j / (float) (th - 1)));
-                float y = yH + ((yB - yH) / z);
+                /* v200: cada fila es una distancia real (5 m cerca, 90 m lejos). */
+                float z = Z_CERCA + ((Z_LEJOS - Z_CERCA) * (j / (float) (th - 1)));
+                float y = yH + ((yB - yH) * (Z_CERCA / z));
                 y = Math.max(yH + 0.5f, Math.min(yB, y));
                 int py = (int) y;
                 if (py < 0 || py >= alto) {
@@ -416,17 +424,25 @@ public class CuadroClusterView extends View {
         p.setShader(null);
         p.setAlpha(255);
         /* Cielo y lejanía: la foto quieta, que es lo que de verdad no se mueve. */
-        caja.set(izq, arr, izq + ancho, yHorizonte + 1.0f);
+        /* Se incluye un poco por debajo del horizonte: la carretera lejana de
+           la propia foto tapa el hueco hasta donde empieza la calzada movida. */
+        int filaCielo = Math.min(this.escena.getHeight() - 1, this.filaHorizonte + 40);
+        caja.set(izq, arr, izq + ancho,
+                arr + (altoTotal * (filaCielo / (float) this.escena.getHeight())));
         canvas.drawBitmap(this.escena,
-                new Rect(0, 0, this.escena.getWidth(), this.filaHorizonte), caja, p);
+                new Rect(0, 0, this.escena.getWidth(), filaCielo), caja, p);
 
         /* Calzada: una fila de pantalla = una distancia real. */
         int th = this.calzada.getHeight();
         int tw = this.calzada.getWidth();
         float altoZona = (arr + altoTotal) - yHorizonte;
-        float avance = this.avanceCalzada % 89.0f;
+        float avance = this.avanceCalzada % (Z_LEJOS - Z_CERCA);
         float centroPantalla = w * 0.5f;
-        int desde = (int) yHorizonte + 1;
+        /* distancia focal en píxeles: la calzada mide 0,9 anchos de pantalla a
+           5 m del morro (medido sobre la foto). */
+        float focal = 0.643f * w;
+        float estela = Math.min(0.85f, Math.max(0.0f, this.velocidadKmh / 130.0f));
+        int desde = (int) (yHorizonte + (altoZona * (Z_CERCA / Z_LEJOS))) - 6;
         int hasta = (int) (arr + altoTotal);
         Rect origen = new Rect();
         for (int y = desde; y < hasta && y < h; y++) {
@@ -434,18 +450,34 @@ public class CuadroClusterView extends View {
             if (r <= 0.001f) {
                 continue;
             }
-            /* distancia = 1/r, con el avance de la marcha sumado */
-            float z = (1.0f / r) + avance;
-            float zi = 1.0f + (((z - 1.0f) % 89.0f));
-            int j = (int) ((zi - 1.0f) / 89.0f * (th - 1));
+            /* v200: distancia real de esta fila y ancho real de la vía (7 m)
+               proyectado con la cámara: así la calzada converge como una foto y
+               el asfalto se acerca a la velocidad de verdad. */
+            float z = Z_CERCA / r;
+            float zi = Z_CERCA + (((z + avance) - Z_CERCA) % (Z_LEJOS - Z_CERCA));
+            int j = (int) ((zi - Z_CERCA) / (Z_LEJOS - Z_CERCA) * (th - 1));
             j = Math.max(0, Math.min(th - 2, j));
-            /* ancho lineal con la fila: los lados salen rectos hacia el horizonte */
-            float mitad = 0.26f * r * w;
+            float mitad = (focal * (ANCHO_VIA_M * 0.5f)) / z;
+            if (mitad < 0.5f) {
+                continue;
+            }
             float deriva = this.curvaSuave * (w * 0.16f) * r * r;
             float x0 = centroPantalla - mitad + deriva;
             origen.set(0, j, tw, j + 1);
             caja.set(x0, y, x0 + (mitad * 2.0f), y + 1.0f);
+            /* fundido de entrada para que no se note dónde empieza lo movido */
+            int alfa = Math.min(255, Math.max(0, (y - desde) * 18));
+            p.setAlpha(alfa);
             canvas.drawBitmap(this.calzada, origen, caja, p);
+            /* v200: estela de movimiento en el asfalto cercano; es lo que da la
+               sensación de velocidad cuando la vista está quieta en el salpicadero. */
+            if (estela > 0.02f && r > 0.30f) {
+                int j2 = Math.max(0, Math.min(th - 2, j + Math.max(1, (int) (estela * 6.0f))));
+                origen.set(0, j2, tw, j2 + 1);
+                p.setAlpha((int) (estela * 150.0f));
+                canvas.drawBitmap(this.calzada, origen, caja, p);
+                p.setAlpha(255);
+            }
         }
 
         /* Empalme con el horizonte y hundido de bordes para que el texto se lea. */
