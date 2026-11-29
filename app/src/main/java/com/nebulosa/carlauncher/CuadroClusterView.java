@@ -9,7 +9,6 @@ import android.graphics.LinearGradient;
 import android.graphics.RadialGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
@@ -43,17 +42,6 @@ public class CuadroClusterView extends View {
     private final RectF caja = new RectF();
 
     private Bitmap escena;
-    /* v199: escena fotorrealista que corre. Se separa el cielo (quieto) de la
-       calzada (textura que avanza hacia la cámara), para que el movimiento
-       parezca el de una foto de verdad y no un dibujo. */
-    private Bitmap calzada;
-    private int filaHorizonte;
-    private float avanceCalzada;
-    /* v200: medidas reales de la calzada, para que el movimiento sea honesto. */
-    private static final float Z_CERCA = 5.0f;
-    private static final float Z_LEJOS = 90.0f;
-    private static final float ANCHO_VIA_M = 7.0f;
-    private float estela;
     /* v184: logotipo de BYD en la esquina del cuadro, tenue. */
     private Bitmap logo;
     private Bitmap coche;
@@ -128,11 +116,6 @@ public class CuadroClusterView extends View {
                     /* La calzada corre siempre; más deprisa cuanto más rápido vas. */
                     float ritmo = 0.35f + Math.min(2.0f, velocidadKmh / 90.0f);
                     distancia += ritmo * 0.55f * dt * 6.0f;
-                    /* v200: la calzada avanza en METROS de verdad: a 120 km/h se
-                       recorren 33 m por segundo. Antes iba unas quince veces más
-                       lento y la sensación de velocidad era casi nula. */
-                    float kmh = Math.max(0.0f, CuadroClusterView.this.velocidadKmh);
-                    CuadroClusterView.this.avanceCalzada += (kmh / 3.6f) * dt;
                     actualizarFisica(dt);
                 }
                 ultimo = ahora;
@@ -146,9 +129,7 @@ public class CuadroClusterView extends View {
     private void preparar() {
         setBackgroundColor(Color.TRANSPARENT);
         this.coche = cargar(R.drawable.coche_blanco_noche);
-        /* v199: foto nocturna real de autopista en lugar del dibujo anterior. */
-        this.escena = cargar(R.drawable.escena_autopista_noche);
-        prepararCalzada();
+        this.escena = cargar(R.drawable.cuadro_escena_noche);
         this.logo = cargar(R.drawable.logo_byd);
         this.t.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
         setContentDescription("Cuadro del coche: carretera, velocidad y navegación");
@@ -329,11 +310,7 @@ public class CuadroClusterView extends View {
 
         dibujarEscena(canvas, w, h);
         dibujarLogo(canvas, w, h);
-        /* v199: con la foto, la calzada ya viene dentro de la escena; las
-           rayas dibujadas encima la estropearían. */
-        if (this.calzada == null) {
-            dibujarCalzada(canvas, w, h);
-        }
+        dibujarCalzada(canvas, w, h);
         dibujarCoche(canvas, w, h);
         dibujarVelocidad(canvas, w, h);
         if (gps) {
@@ -342,10 +319,6 @@ public class CuadroClusterView extends View {
     }
 
     private void dibujarEscena(Canvas canvas, float w, float h) {
-        if (this.escena != null && this.calzada != null) {
-            dibujarEscenaFoto(canvas, w, h);
-            return;
-        }
         if (escena != null) {
             float e = Math.max(w / escena.getWidth(), h / escena.getHeight());
             float ancho = escena.getWidth() * e;
@@ -360,137 +333,6 @@ public class CuadroClusterView extends View {
         /* Oscurecer para que el texto se lea y hundir los bordes. */
         p.setShader(new LinearGradient(0, 0, 0, h,
                 new int[]{0xD9000000, 0x33000000, 0x33000000, 0xCC000000},
-                new float[]{0.0f, 0.26f, 0.60f, 1.0f}, Shader.TileMode.CLAMP));
-        canvas.drawRect(0, 0, w, h, p);
-        p.setShader(null);
-    }
-
-    /* v199: la foto se parte en cielo (quieto) y calzada. La calzada se
-       endereza a una textura donde cada fila es una distancia real, y luego se
-       reproyecta con la geometría de una cámara: así las líneas convergen
-       rectas hacia el horizonte y el asfalto se acerca de verdad, sin
-       escalones ni árboles estirados. Es foto, no dibujo. */
-    private void prepararCalzada() {
-        if (this.escena == null) {
-            return;
-        }
-        try {
-            int alto = this.escena.getHeight();
-            int ancho = this.escena.getWidth();
-            this.filaHorizonte = (int) (alto * 0.60f);
-            int fila = this.filaHorizonte;
-            int yB = alto - 1;
-            float yH = fila;
-            int tw = 512;
-            int th = 760;
-            int[] pixeles = new int[tw * th];
-            for (int j = 0; j < th; j++) {
-                /* fila de la textura: distancia real (de cerca a 90 unidades) */
-                /* v200: cada fila es una distancia real (5 m cerca, 90 m lejos). */
-                float z = Z_CERCA + ((Z_LEJOS - Z_CERCA) * (j / (float) (th - 1)));
-                float y = yH + ((yB - yH) * (Z_CERCA / z));
-                y = Math.max(yH + 0.5f, Math.min(yB, y));
-                int py = (int) y;
-                if (py < 0 || py >= alto) {
-                    continue;
-                }
-                float k = (y - yH) / (yB - yH);
-                /* bordes de la calzada medidos en la foto */
-                float centro = ancho * (0.489f + (0.087f * k));
-                float mitad = ancho * (0.0625f + (0.342f * k));
-                for (int i = 0; i < tw; i++) {
-                    float u = i / (float) (tw - 1);
-                    int px = (int) (centro + ((u - 0.5f) * 2.0f * mitad));
-                    px = Math.max(0, Math.min(ancho - 1, px));
-                    pixeles[(j * tw) + i] = this.escena.getPixel(px, py);
-                }
-            }
-            Bitmap textura = Bitmap.createBitmap(tw, th, Bitmap.Config.ARGB_8888);
-            textura.setPixels(pixeles, 0, tw, 0, 0, tw, th);
-            this.calzada = textura;
-        } catch (Throwable ignorado) {
-            this.calzada = null;
-        }
-    }
-
-    private void dibujarEscenaFoto(Canvas canvas, float w, float h) {
-        float e = Math.max(w / this.escena.getWidth(), h / this.escena.getHeight());
-        float ancho = this.escena.getWidth() * e;
-        float altoTotal = this.escena.getHeight() * e;
-        float izq = (w - ancho) * 0.5f;
-        float arr = (h - altoTotal) * 0.5f;
-        float yHorizonte = arr + (altoTotal * (this.filaHorizonte / (float) this.escena.getHeight()));
-
-        p.setShader(null);
-        p.setAlpha(255);
-        /* Cielo y lejanía: la foto quieta, que es lo que de verdad no se mueve. */
-        /* Se incluye un poco por debajo del horizonte: la carretera lejana de
-           la propia foto tapa el hueco hasta donde empieza la calzada movida. */
-        int filaCielo = Math.min(this.escena.getHeight() - 1, this.filaHorizonte + 40);
-        caja.set(izq, arr, izq + ancho,
-                arr + (altoTotal * (filaCielo / (float) this.escena.getHeight())));
-        canvas.drawBitmap(this.escena,
-                new Rect(0, 0, this.escena.getWidth(), filaCielo), caja, p);
-
-        /* Calzada: una fila de pantalla = una distancia real. */
-        int th = this.calzada.getHeight();
-        int tw = this.calzada.getWidth();
-        float altoZona = (arr + altoTotal) - yHorizonte;
-        float avance = this.avanceCalzada % (Z_LEJOS - Z_CERCA);
-        float centroPantalla = w * 0.5f;
-        /* distancia focal en píxeles: la calzada mide 0,9 anchos de pantalla a
-           5 m del morro (medido sobre la foto). */
-        float focal = 0.643f * w;
-        float estela = Math.min(0.85f, Math.max(0.0f, this.velocidadKmh / 130.0f));
-        int desde = (int) (yHorizonte + (altoZona * (Z_CERCA / Z_LEJOS))) - 6;
-        int hasta = (int) (arr + altoTotal);
-        Rect origen = new Rect();
-        for (int y = desde; y < hasta && y < h; y++) {
-            float r = (y - yHorizonte) / altoZona;
-            if (r <= 0.001f) {
-                continue;
-            }
-            /* v200: distancia real de esta fila y ancho real de la vía (7 m)
-               proyectado con la cámara: así la calzada converge como una foto y
-               el asfalto se acerca a la velocidad de verdad. */
-            float z = Z_CERCA / r;
-            float zi = Z_CERCA + (((z + avance) - Z_CERCA) % (Z_LEJOS - Z_CERCA));
-            int j = (int) ((zi - Z_CERCA) / (Z_LEJOS - Z_CERCA) * (th - 1));
-            j = Math.max(0, Math.min(th - 2, j));
-            float mitad = (focal * (ANCHO_VIA_M * 0.5f)) / z;
-            if (mitad < 0.5f) {
-                continue;
-            }
-            float deriva = this.curvaSuave * (w * 0.16f) * r * r;
-            float x0 = centroPantalla - mitad + deriva;
-            origen.set(0, j, tw, j + 1);
-            caja.set(x0, y, x0 + (mitad * 2.0f), y + 1.0f);
-            /* fundido de entrada para que no se note dónde empieza lo movido */
-            int alfa = Math.min(255, Math.max(0, (y - desde) * 18));
-            p.setAlpha(alfa);
-            canvas.drawBitmap(this.calzada, origen, caja, p);
-            /* v200: estela de movimiento en el asfalto cercano; es lo que da la
-               sensación de velocidad cuando la vista está quieta en el salpicadero. */
-            if (estela > 0.02f && r > 0.30f) {
-                int j2 = Math.max(0, Math.min(th - 2, j + Math.max(1, (int) (estela * 6.0f))));
-                origen.set(0, j2, tw, j2 + 1);
-                p.setAlpha((int) (estela * 150.0f));
-                canvas.drawBitmap(this.calzada, origen, caja, p);
-                p.setAlpha(255);
-            }
-        }
-
-        /* Empalme con el horizonte y hundido de bordes para que el texto se lea. */
-        p.setShader(new LinearGradient(0, yHorizonte - (altoZona * 0.10f), 0, yHorizonte + (altoZona * 0.18f),
-                0xFF000000, 0x00000000, Shader.TileMode.CLAMP));
-        canvas.drawRect(izq, yHorizonte - (altoZona * 0.10f), izq + ancho, yHorizonte + (altoZona * 0.18f), p);
-        /* Las afueras de la vía se hunden: nada de asfalto estirado a los lados. */
-        p.setShader(new LinearGradient(0, 0, w, 0,
-                new int[]{0xE6000000, 0x00000000, 0x00000000, 0xE6000000},
-                new float[]{0.0f, 0.30f, 0.70f, 1.0f}, Shader.TileMode.CLAMP));
-        canvas.drawRect(0, yHorizonte, w, arr + altoTotal, p);
-        p.setShader(new LinearGradient(0, 0, 0, h,
-                new int[]{0xD9000000, 0x33000000, 0x22000000, 0xCC000000},
                 new float[]{0.0f, 0.26f, 0.60f, 1.0f}, Shader.TileMode.CLAMP));
         canvas.drawRect(0, 0, w, h, p);
         p.setShader(null);

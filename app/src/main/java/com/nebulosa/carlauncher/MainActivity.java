@@ -1052,6 +1052,9 @@ public class MainActivity extends Activity {
         registrarCambiosSplit();
         crearWidgets();
         cargarFavoritos();
+        /* v201: la rejilla de accesos se rehace al volver a la app (sin esto se
+           quedaba vacía tras cambiar una app desde Ajustes). */
+        montarAccesosRapidos();
         pintarEstadoObd();
         actualizarFechaYBateria();
         aplicarBrilloAutomatico();
@@ -3910,6 +3913,43 @@ public class MainActivity extends Activity {
      * directos a aplicaciones: 4 por fila y hasta 8. Se toman de las favoritas
      * si las hay; si no, se pone RadioVM y Waze ya enlazados.
      */
+    /**
+     * v201: devuelve el paquete de la app cuyo NOMBRE visible coincide con el
+     * texto (ignorando mayúsculas). Es la forma fiable en estos coches, donde
+     * el paquete instalado no es el de la tienda habitual.
+     */
+    private String paquetePorNombre(String buscado) {
+        String objetivo = buscado.toLowerCase(Locale.ROOT).trim();
+        if (objetivo.isEmpty()) {
+            return null;
+        }
+        try {
+            Intent intencion = new Intent(Intent.ACTION_MAIN);
+            intencion.addCategory(Intent.CATEGORY_LAUNCHER);
+            List<ResolveInfo> lista = getPackageManager().queryIntentActivities(intencion, 0);
+            String parcial = null;
+            for (ResolveInfo ri : lista) {
+                if (ri == null || ri.activityInfo == null) {
+                    continue;
+                }
+                String nombre = String.valueOf(ri.loadLabel(getPackageManager())).toLowerCase(Locale.ROOT);
+                String pkg = ri.activityInfo.packageName;
+                if (pkg == null || pkg.equals(getPackageName())) {
+                    continue;
+                }
+                if (nombre.equals(objetivo)) {
+                    return pkg;
+                }
+                if (parcial == null && nombre.contains(objetivo)) {
+                    parcial = pkg;
+                }
+            }
+            return parcial;
+        } catch (Throwable ignorado) {
+            return null;
+        }
+    }
+
     private boolean instalada(String paquete) {
         try {
             getPackageManager().getApplicationInfo(paquete, 0);
@@ -4088,7 +4128,15 @@ public class MainActivity extends Activity {
                        Ahora se busca Waze de verdad (su paquete y, si el coche
                        tiene la versión «auto», el alias de navegación) y, si no
                        aparece, se avisa sin abrir nada más. */
-                    if (!lanzarPaquete(new String[]{"com.Waze", "com.waze"}, null)) {
+                    /* v201: en el coche el paquete de Waze no es el de siempre
+                       (y por eso caía en Google Maps). Se busca por el NOMBRE
+                       de la app instalada y se lanza esa. */
+                    String waze = paquetePorNombre("waze");
+                    if (waze != null) {
+                        if (!lanzarPaquete(new String[]{waze}, "No se pudo abrir Waze")) {
+                            Toast.makeText(MainActivity.this, "Waze no responde", Toast.LENGTH_LONG).show();
+                        }
+                    } else {
                         Toast.makeText(MainActivity.this, "No encuentro Waze instalado", Toast.LENGTH_LONG).show();
                     }
                 }
@@ -4100,6 +4148,18 @@ public class MainActivity extends Activity {
     private static final String APPS_RADIOVM = "radiovm";
 
     private void abrirRadioVm() {
+        /* v201: lo primero, la app cuyo nombre es RadioVM; el paquete del coche
+           no tiene por qué ser ninguno de los de la lista. */
+        String porNombre = paquetePorNombre("radiovm");
+        if (porNombre == null) {
+            porNombre = paquetePorNombre("radio");
+        }
+        if (porNombre != null) {
+            Tema.prefs(this).edit().putString(Tema.K_APP_RADIO, porNombre).apply();
+            if (lanzarPaquete(new String[]{porNombre}, "No se pudo abrir RadioVM")) {
+                return;
+            }
+        }
         String elegida = Tema.prefs(this).getString(Tema.K_APP_RADIO, "");
         if (elegida != null && !elegida.isEmpty() && lanzarPaquete(new String[]{elegida}, null)) {
             return;
