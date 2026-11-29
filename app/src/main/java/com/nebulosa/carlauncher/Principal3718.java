@@ -10,7 +10,9 @@ public final class Principal3718 {
     private static final String K3D = "escena_3d_activa";
 
     public static boolean debeOcultarCoche(Context context) {
-        return !Tema.esDracula(Tema.fondo(context));
+        /* v212: el coche blanco es protagonista de la pantalla nueva y no debe
+           desaparecer al cambiar de fondo (antes solo sobrevivía con Drácula). */
+        return false;
     }
 
     /* JADX INFO: Access modifiers changed from: private */
@@ -25,7 +27,9 @@ public final class Principal3718 {
     }
 
     public static boolean escena3DActiva(Context context) {
-        return Tema.prefs(context).getBoolean(K3D, false);
+        /* v212: la escena del coche blanco en movimiento es la pantalla de serie;
+           el botón 3D sigue sirviendo para apagarla. */
+        return Tema.prefs(context).getBoolean(K3D, true);
     }
 
     private static int dp(Context context, float f) {
