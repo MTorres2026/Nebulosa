@@ -34,9 +34,13 @@
                                 </LinearLayout>
                             </LinearLayout>
                             <LinearLayout android:id="@+id/tarjeta_energia" android:background="@drawable/card_tech" android:padding="6dp" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_gravity="center_vertical" android:layout_weight="1" android:layout_marginStart="10dp">
-                                <com.nebulosa.carlauncher.WidgetEnergia android:id="@+id/widget_energia" android:layout_width="match_parent" android:layout_height="178dp" android:contentDescription="Batería, autonomía y consumos del coche" />
+                                <com.nebulosa.carlauncher.WidgetEnergia android:id="@+id/widget_energia" android:layout_width="match_parent" android:layout_height="116dp" android:contentDescription="Batería, autonomía y consumos del coche" />
                             </LinearLayout>
                         </LinearLayout>
+                    </LinearLayout>
+                    <LinearLayout android:id="@+id/barra_accesos" android:orientation="vertical" android:background="@drawable/card_tech" android:paddingStart="8dp" android:paddingEnd="8dp" android:paddingTop="4dp" android:paddingBottom="4dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp">
+                        <TextView android:textSize="10sp" android:textStyle="bold" android:textColor="#ff5ab4f0" android:id="@+id/rotulo_accesos" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="ACCESOS DIRECTOS" />
+                        <GridLayout android:id="@+id/grid_accesos_rapidos" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="104dp" android:columnCount="4" android:rowCount="2" />
                     </LinearLayout>
                     <LinearLayout android:orientation="vertical" android:id="@+id/tarjeta_musica" android:background="@drawable/card_tech" android:padding="10dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp">
                         <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content">
@@ -90,10 +94,6 @@
                 </LinearLayout>
             </ScrollView>
             <LinearLayout android:orientation="vertical" android:clipChildren="false" android:clipToPadding="false" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="6">
-                <LinearLayout android:id="@+id/barra_accesos" android:orientation="vertical" android:background="@drawable/card_tech" android:paddingStart="8dp" android:paddingEnd="8dp" android:paddingTop="4dp" android:paddingBottom="4dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp">
-                    <TextView android:textSize="10sp" android:textStyle="bold" android:textColor="#ff5ab4f0" android:id="@+id/rotulo_accesos" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="ACCESOS DIRECTOS" />
-                    <GridLayout android:id="@+id/grid_accesos_rapidos" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="50dp" android:columnCount="8" android:rowCount="1" />
-                </LinearLayout>
                 <FrameLayout android:id="@+id/zona_paginas" android:clipChildren="false" android:clipToPadding="false" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
                     <LinearLayout android:id="@+id/tarjeta_cuadro" android:orientation="vertical" android:background="@android:color/transparent" android:padding="0dp" android:layout_width="match_parent" android:layout_height="match_parent" android:layout_marginTop="8dp">
                         <com.nebulosa.carlauncher.CuadroClusterView android:id="@+id/cuadro_cluster" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="Cuadro del coche: carretera, velocidad y navegación" />

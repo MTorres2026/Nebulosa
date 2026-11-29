@@ -3687,7 +3687,7 @@ public class MainActivity extends Activity {
         linearLayout.setOrientation(1);
         linearLayout.setPadding(dp(2), dp(1), dp(2), dp(1));
         ImageView imageView = new ImageView(this);
-        imageView.setLayoutParams(new LinearLayout.LayoutParams(dp(28), dp(28)));
+        imageView.setLayoutParams(new LinearLayout.LayoutParams(dp(26), dp(26)));
         imageView.setImageDrawable(drawable);
         if (z) {
             imageView.setColorFilter(i);
@@ -4082,8 +4082,8 @@ public class MainActivity extends Activity {
 
     private GridLayout.LayoutParams celdaDeRejilla() {
         GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
-        lp.width = dp(58);
-        lp.height = dp(52);
+        lp.width = dp(46);
+        lp.height = dp(48);
         lp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1);
         lp.setMargins(dp(2), 0, dp(2), dp(2));
         return lp;
