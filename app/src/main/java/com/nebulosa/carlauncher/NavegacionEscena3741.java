@@ -2600,4 +2600,13 @@ public class NavegacionEscena3741 {
         return (Math.toDegrees(Math.atan2(y, x)) + 360.0d) % 360.0d;
     }
 
+    private static double distancia(double[] p1, double[] p2) {
+        double dLat = Math.toRadians(p2[0] - p1[0]);
+        double dLon = Math.toRadians(p2[1] - p1[1]);
+        double a = Math.sin(dLat / 2.0d) * Math.sin(dLat / 2.0d)
+                + Math.cos(Math.toRadians(p1[0])) * Math.cos(Math.toRadians(p2[0]))
+                * Math.sin(dLon / 2.0d) * Math.sin(dLon / 2.0d);
+        return 6371000.0d * 2.0d * Math.atan2(Math.sqrt(a), Math.sqrt(1.0d - a));
+    }
+
 }
