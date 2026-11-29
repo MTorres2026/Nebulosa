@@ -3675,15 +3675,11 @@ public class MainActivity extends Activity {
 
     private LinearLayout crearCeldaFavorita(Drawable drawable, String str, boolean z, int i) {
         LinearLayout linearLayout = new LinearLayout(this);
-        linearLayout.setOrientation(0);
-        linearLayout.setGravity(17);
         linearLayout.setClickable(true);
         linearLayout.setFocusable(true);
-        /* v128: los accesos directos de arriba a la derecha ocupaban demasiado.
-           Celda 48→38 dp e icono 40→30 dp (se ven igual de bien y caben más). */
-        /* v128: con 5 o 6 accesos se aprieta un poco más para que quepan todos. */
-        /* v203: los accesos van arriba a la izquierda con su nombre debajo. El
-           icono solo no se reconocía en el coche, así que ahora se lee. */
+        linearLayout.setGravity(17);
+        /* v205: los accesos van en un cuadro con su nombre debajo; el icono solo
+           no se reconocía en el coche, así que ahora se lee. */
         linearLayout.setOrientation(1);
         linearLayout.setPadding(dp(2), dp(1), dp(2), dp(1));
         ImageView imageView = new ImageView(this);
@@ -3971,26 +3967,17 @@ public class MainActivity extends Activity {
     }
 
     private void montarAccesosRapidos() {
-        GridLayout rejilla = (GridLayout) findViewById(R.id.grid_accesos_rapidos);
-        if (rejilla == null) {
+        LinearLayout fila1 = (LinearLayout) findViewById(R.id.fila_accesos_1);
+        LinearLayout fila2 = (LinearLayout) findViewById(R.id.fila_accesos_2);
+        if (fila1 == null || fila2 == null) {
             return;
         }
-        rejilla.removeAllViews();
+        fila1.removeAllViews();
+        fila2.removeAllViews();
         int acento = Tema.colorAcento(this);
         this.accesosPintados = 0;
         this.accesosSinPermiso = false;
         try {
-            /* v203: el «+» va siempre el primero: es el sitio para añadir apps
-               nuevas, como se pidió. Después, las que el coche deja ver. */
-            LinearLayout mas = crearCeldaFavorita(getDrawable(android.R.drawable.ic_input_add), "Añadir", true, acento);
-            mas.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    m28lambda$cargarFavoritos$41$comnebulosacarlauncherMainActivity(v);
-                }
-            });
-            rejilla.addView(mas, celdaDeRejilla());
-
             List<String> validas = new ArrayList<>();
             String radio = Tema.prefs(this).getString(Tema.K_APP_RADIO, "");
             if (radio != null && radio.length() > 0 && instalada(radio)) {
@@ -4001,39 +3988,63 @@ public class MainActivity extends Activity {
                     validas.add(p);
                 }
             }
+            /* v205: seis huecos, tres arriba y tres abajo. Las apps que haya van
+               primero; el resto de huecos se quedan con su número y un «+» para
+               añadir, que es el sitio para las apps nuevas. */
             if (validas.isEmpty()) {
                 validas.addAll(appsDelCoche(6));
+                if (validas.size() > 6) {
+                    validas = new ArrayList<>(validas.subList(0, 6));
+                }
                 if (validas.isEmpty()) {
                     this.accesosSinPermiso = true;
                 }
             }
-            for (String paquete : validas) {
-                Drawable icono;
-                String nombre;
-                try {
-                    icono = getPackageManager().getApplicationIcon(paquete);
-                    nombre = String.valueOf(getPackageManager()
-                            .getApplicationInfo(paquete, 0).loadLabel(getPackageManager()));
-                } catch (Throwable ignorado) {
-                    continue;
+            for (int hueco = 0; hueco < 6; hueco++) {
+                LinearLayout fila = hueco < 3 ? fila1 : fila2;
+                LinearLayout celda;
+                if (hueco < validas.size()) {
+                    String paquete = validas.get(hueco);
+                    Drawable icono;
+                    String nombre;
+                    try {
+                        icono = getPackageManager().getApplicationIcon(paquete);
+                        nombre = String.valueOf(getPackageManager()
+                                .getApplicationInfo(paquete, 0).loadLabel(getPackageManager()));
+                    } catch (Throwable ignorado) {
+                        continue;
+                    }
+                    final String destino = paquete;
+                    celda = crearCeldaFavorita(icono, nombre, false, acento);
+                    celda.setOnClickListener(new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            lanzarPaquete(new String[]{destino}, "No se pudo abrir la app");
+                        }
+                    });
+                    celda.setOnLongClickListener(new View.OnLongClickListener() {
+                        @Override
+                        public boolean onLongClick(View v) {
+                            m28lambda$cargarFavoritos$41$comnebulosacarlauncherMainActivity(v);
+                            return true;
+                        }
+                    });
+                    this.accesosPintados++;
+                } else {
+                    /* Hueco libre: se numera para que se vea que hay sitio. */
+                    celda = crearCeldaFavorita(getDrawable(android.R.drawable.ic_input_add),
+                            "+", true, acento);
+                    celda.setOnClickListener(new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            m28lambda$cargarFavoritos$41$comnebulosacarlauncherMainActivity(v);
+                        }
+                    });
                 }
-                final String destino = paquete;
-                LinearLayout celda = crearCeldaFavorita(icono, nombre, false, acento);
-                rejilla.addView(celda, celdaDeRejilla());
-                celda.setOnClickListener(new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        lanzarPaquete(new String[]{destino}, "No se pudo abrir la app");
-                    }
-                });
-                celda.setOnLongClickListener(new View.OnLongClickListener() {
-                    @Override
-                    public boolean onLongClick(View v) {
-                        m28lambda$cargarFavoritos$41$comnebulosacarlauncherMainActivity(v);
-                        return true;
-                    }
-                });
-                this.accesosPintados++;
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
+                        LinearLayout.LayoutParams.MATCH_PARENT, 1.0f);
+                lp.setMargins(dp(2), dp(2), dp(2), dp(2));
+                fila.addView(celda, lp);
             }
         } catch (Throwable fallo) {
             TextView aviso = new TextView(this);
@@ -4041,7 +4052,7 @@ public class MainActivity extends Activity {
             aviso.setTextSize(11.0f);
             aviso.setTextColor(0xFFE0A030);
             aviso.setPadding(0, dp(4), 0, dp(4));
-            rejilla.addView(aviso);
+            fila1.addView(aviso);
         }
     }
 
@@ -4056,7 +4067,7 @@ public class MainActivity extends Activity {
             public void onClick(View v) {
                 String texto;
                 if (accesosPintados > 0) {
-                    texto = "Accesos: " + accesosPintados + " apps del coche. Mantén pulsada una para cambiarla.";
+                    texto = "Accesos: " + accesosPintados + " de 6 huecos con app. Mantén pulsada una para cambiarla.";
                 } else if (accesosSinPermiso) {
                     texto = "Este coche no deja ver su lista de apps. Usa «+» para elegir a mano las que quieras.";
                 } else {
@@ -4080,16 +4091,6 @@ public class MainActivity extends Activity {
         return n;
     }
 
-    private GridLayout.LayoutParams celdaDeRejilla() {
-        GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
-        lp.width = dp(46);
-        lp.height = dp(48);
-        lp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1);
-        lp.setMargins(dp(2), 0, dp(2), dp(2));
-        return lp;
-    }
-
-    /** Apps con actividad de lanzamiento, por orden alfabético. */
     private List<String> appsDelCoche(int maximo) {
         List<String> salida = new ArrayList<>();
         try {
