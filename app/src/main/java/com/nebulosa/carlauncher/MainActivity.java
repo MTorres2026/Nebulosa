@@ -3927,64 +3927,133 @@ public class MainActivity extends Activity {
         rejilla.removeAllViews();
         int acento = Tema.colorAcento(this);
         List<String> paquetes = new ArrayList<>(Favoritos.cargar(this));
-        /* Los dos accesos que pidió el usuario van siempre primero. */
+        /* v198: en un coche real, las favoritas guardadas suelen ser de otra
+           instalación y ya no existen. Antes la rejilla se quedaba vacía y el
+           hueco parecía roto: ahora lo que no está instalado se descarta y, si
+           no queda nada, se ponen las apps del coche (máx. 7) más «Añadir». */
+        List<String> validas = new ArrayList<>();
         String radio = Tema.prefs(this).getString(Tema.K_APP_RADIO, "");
-        if (radio != null && !radio.isEmpty() && !paquetes.contains(radio)) {
-            paquetes.add(0, radio);
+        if (radio != null && radio.length() > 0 && instalada(radio) && !validas.contains(radio)) {
+            validas.add(radio);
         }
-        /* RadioVM y Waze, siempre a mano. */
-        for (String fijo : new String[]{"com.Waze", "com.waze"}) {
-            if (paquetes.size() >= 8) {
-                break;
-            }
-            if (!paquetes.contains(fijo) && instalada(fijo)) {
-                paquetes.add(fijo);
+        for (String p : paquetes) {
+            if (p != null && !p.isEmpty() && instalada(p) && !validas.contains(p)) {
+                validas.add(p);
             }
         }
-        if (paquetes.size() < 8) {
-            paquetes.add("");
+        if (validas.isEmpty()) {
+            validas.addAll(appsDelCoche(7));
         }
-        int max = Math.min(8, paquetes.size());
-        for (int i = 0; i < max; i++) {
-            String paquete = paquetes.get(i);
-            View celda;
-            if (paquete.isEmpty()) {
-                celda = crearCeldaFavorita(getDrawable(android.R.drawable.ic_input_add), "Añadir", true, acento);
-                celda.setOnClickListener(new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        m28lambda$cargarFavoritos$41$comnebulosacarlauncherMainActivity(v);
-                    }
-                });
-            } else {
-                String etiqueta = paquete;
-                Drawable icono = null;
-                try {
-                    ApplicationInfo info = getPackageManager().getApplicationInfo(paquete, 0);
-                    icono = getPackageManager().getApplicationIcon(paquete);
-                    etiqueta = getPackageManager().getApplicationLabel(info).toString();
-                } catch (PackageManager.NameNotFoundException ignorado) {
-                    // app desinstalada: se salta
+        if (validas.isEmpty()) {
+            /* Ni una sola app lanzable: al menos se puede añadir a mano. */
+            TextView aviso = new TextView(this);
+            aviso.setText("Sin apps a la vista · toca + para elegir");
+            aviso.setTextSize(11.0f);
+            aviso.setTextColor(0xFF9FB0C4);
+            aviso.setPadding(0, dp(4), 0, dp(4));
+            rejilla.addView(aviso);
+        }
+        for (String paquete : validas) {
+            if (paquete.length() == 0) {
+                continue;
+            }
+            Drawable icono;
+            try {
+                icono = getPackageManager().getApplicationIcon(paquete);
+            } catch (Throwable ignorado) {
+                continue;
+            }
+            final String destino = paquete;
+            LinearLayout celda = crearCeldaFavorita(icono, paquete, false, acento);
+            /* v198: tamaño fijo (no 0dp con peso) para que la celda se vea
+               siempre, aunque la tarjeta no haya medido todavía. */
+            rejilla.addView(celda, celdaDeRejilla());
+            celda.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    lanzarPaquete(new String[]{destino}, "No se pudo abrir la app");
+                }
+            });
+            /* Mantener pulsado: abrir el cajón de apps para cambiarla. */
+            celda.setOnLongClickListener(new View.OnLongClickListener() {
+                @Override
+                public boolean onLongClick(View v) {
+                    m28lambda$cargarFavoritos$41$comnebulosacarlauncherMainActivity(v);
+                    return true;
+                }
+            });
+        }
+        if (!validas.isEmpty()) {
+            LinearLayout mas = crearCeldaFavorita(getDrawable(android.R.drawable.ic_input_add), "Añadir", true, acento);
+            mas.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    m28lambda$cargarFavoritos$41$comnebulosacarlauncherMainActivity(v);
+                }
+            });
+            rejilla.addView(mas, celdaDeRejilla());
+        }
+    }
+
+    private GridLayout.LayoutParams celdaDeRejilla() {
+        GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
+        lp.width = dp(44);
+        lp.height = dp(44);
+        lp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1);
+        lp.setMargins(dp(3), dp(3), dp(3), dp(3));
+        return lp;
+    }
+
+    /** Apps con actividad de lanzamiento, por orden alfabético. */
+    private List<String> appsDelCoche(int maximo) {
+        List<String> salida = new ArrayList<>();
+        try {
+            Intent intencion = new Intent(Intent.ACTION_MAIN);
+            intencion.addCategory(Intent.CATEGORY_LAUNCHER);
+            List<ResolveInfo> lista = getPackageManager().queryIntentActivities(intencion, 0);
+            List<String[]> pares = new ArrayList<>();
+            for (ResolveInfo ri : lista) {
+                if (ri == null || ri.activityInfo == null) {
                     continue;
                 }
-                final String destino = paquete;
-                celda = crearCeldaFavorita(icono, etiqueta, false, acento);
-                celda.setOnClickListener(new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        lanzarPaquete(new String[]{destino}, "No se pudo abrir " + destino);
-                    }
-                });
+                String pkg = ri.activityInfo.packageName;
+                if (pkg == null || pkg.equals(getPackageName()) || salida.contains(pkg)) {
+                    continue;
+                }
+                String nombre = String.valueOf(ri.loadLabel(getPackageManager()));
+                /* Lo primero, lo que pidió el usuario: radio y navegación. */
+                String bajo = nombre.toLowerCase(Locale.ROOT);
+                int prioridad = 3;
+                if (bajo.contains("radio")) {
+                    prioridad = 0;
+                } else if (bajo.contains("waze") || bajo.contains("mapa") || bajo.contains("maps")) {
+                    prioridad = 1;
+                } else if (bajo.contains("música") || bajo.contains("musica") || bajo.contains("spotify")) {
+                    prioridad = 2;
+                }
+                pares.add(new String[]{String.valueOf(prioridad), nombre, pkg});
             }
-            /* La celda ya viene medida (icono + nombre); la rejilla solo le da
-               una columna flexible para que se reparta en 4. */
-            GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
-            lp.width = 0;
-            lp.height = GridLayout.LayoutParams.WRAP_CONTENT;
-            lp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1, 1.0f);
-            lp.setMargins(dp(2), dp(2), dp(2), dp(2));
-            rejilla.addView(celda, lp);
+            java.util.Collections.sort(pares, new java.util.Comparator<String[]>() {
+                @Override
+                public int compare(String[] a, String[] b) {
+                    int pa = Integer.parseInt(a[0]);
+                    int pb = Integer.parseInt(b[0]);
+                    if (pa != pb) {
+                        return pa - pb;
+                    }
+                    return a[1].compareToIgnoreCase(b[1]);
+                }
+            });
+            for (String[] par : pares) {
+                if (salida.size() >= maximo) {
+                    break;
+                }
+                salida.add(par[2]);
+            }
+        } catch (Throwable ignorado) {
+            // sin lista: la rejilla se queda con lo que haya
         }
+        return salida;
     }
 
     /**
