@@ -195,6 +195,9 @@ public class MainActivity extends Activity {
     /* v195: control del «congelado» de datos. */
     private volatile long ultimoPintadoMs = 0L;
     private TextView latidoDatos;
+    /* v196: último apunte leído del log de energía (null = hay dato vivo). */
+    private MemoriaEnergia.Recuerdo recuerdoEnergia;
+    private long ultimoApunteMs = 0L;
     private boolean obdReconectado = false;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable tick = new Runnable() { // from class: com.nebulosa.carlauncher.MainActivity.2
@@ -1109,6 +1112,23 @@ public class MainActivity extends Activity {
         float f3 = f + (f2 - this.distanciaGuardadaM);
         this.distanciaGuardadaM = f2;
         Tema.prefs(this).edit().putFloat(Tema.K_DIST_TOTAL, f3).apply();
+        apuntarMemoriaEnergia(f3);
+    }
+
+    /* v196: cada vez que se cierra un tramo (o se apaga la app) se apunta en el
+       log de texto lo que quedaba de autonomía y batería. */
+    private void apuntarMemoriaEnergia(float kmTotales) {
+        try {
+            EstadoBateriaEv bat = EstadoBateriaEv.obtener(this, kmTotales);
+            float km = EstadoBateriaEv.autonomiaKm(this, bat.pct);
+            if (Float.isNaN(km) && Float.isNaN(bat.pct)) {
+                return;
+            }
+            MemoriaEnergia.apuntar(this, km, bat.pct, bat.estimada, kmTotales);
+            this.recuerdoEnergia = null;
+        } catch (Throwable ignorado) {
+            // si falla el apunte, la app sigue
+        }
     }
 
     /**
@@ -1709,6 +1729,26 @@ public class MainActivity extends Activity {
                 : "mín " + Math.round(Tema.convertirVelocidad(this, min)) + " " + unidad);
         this.viajeMax.setText(Float.isNaN(max) ? "máx —"
                 : "máx " + Math.round(Tema.convertirVelocidad(this, max)) + " " + unidad);
+    }
+
+    /* v196: el apunte del log solo vale como recuerdo si no hay dato vivo y no
+       es de hace más de 24 h (un dato de hace una semana engaña más que ayuda). */
+    private MemoriaEnergia.Recuerdo recuerdoEnergiaValido() {
+        MemoriaEnergia.Recuerdo rec = this.recuerdoEnergia;
+        if (rec == null) {
+            rec = MemoriaEnergia.leer(this);
+            this.recuerdoEnergia = rec;
+        }
+        if (rec == null || !rec.valido()) {
+            return null;
+        }
+        if (System.currentTimeMillis() - rec.cuandoMs > 24L * 60L * 60L * 1000L) {
+            return null;
+        }
+        /* v196: lo recorrido desde el apunte se descuenta del recuerdo. */
+        float metrosTotales = Tema.prefs(this).getFloat(Tema.K_DIST_TOTAL, 0.0f)
+                + (this.distanciaM - this.distanciaGuardadaM);
+        return MemoriaEnergia.ajustar(this, rec, metrosTotales);
     }
 
     private void ajustarFilaDatosTarjeta() {
@@ -2480,8 +2520,16 @@ public class MainActivity extends Activity {
                 textView.setText("Batería");
             }
             if (Float.isNaN(bat.pct)) {
-                this.valAutonomia.setText("--");
-                this.valCombustible.setText("-- %");
+                /* v196: sin ancla no se inventa nada, pero sí se recuerda lo
+                   último que había cuando se paró, marcado como guardado. */
+                MemoriaEnergia.Recuerdo rec = recuerdoEnergiaValido();
+                if (rec != null) {
+                    this.valAutonomia.setText(rec.textoKm(this));
+                    this.valCombustible.setText(rec.textoPct());
+                } else {
+                    this.valAutonomia.setText("--");
+                    this.valCombustible.setText("-- %");
+                }
             } else {
                 this.valCombustible.setText((bat.estimada ? "~" : "") + Math.round(bat.pct) + " %");
                 float kmAutonomia = EstadoBateriaEv.autonomiaKm(this, bat.pct);
@@ -2642,6 +2690,11 @@ public class MainActivity extends Activity {
                 : (Float.isNaN(bat.pct)
                     ? "Sin OBD y sin referencia: escribe el porcentaje que marca el coche y Nebulosa descontará lo que conduzcas."
                     : "Estimado a partir de tu última referencia (" + Math.round(bat.pct) + " % ahora). Escribe el porcentaje real del coche para recalibrar."));
+        MemoriaEnergia.Recuerdo guardado = MemoriaEnergia.leer(this);
+        if (guardado != null && guardado.valido()) {
+            estado.append("\n\nGuardado " + guardado.antiguedad() + ": " + guardado.textoKm(this)
+                    + " · " + guardado.textoPct() + ". Se recupera al arrancar si no hay dato nuevo.");
+        }
         estado.setTextColor(0xFF9FB0C4);
         estado.setTextSize(13.0f);
         cajaDialogo.addView(estado);
@@ -2654,6 +2707,15 @@ public class MainActivity extends Activity {
         etSoc.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         etSoc.setHint("p. ej. 68");
         cajaDialogo.addView(etSoc);
+
+        TextView etKmTxt = new TextView(this);
+        etKmTxt.setText("Kilómetros que marca el coche (opcional)");
+        etKmTxt.setTextSize(13.0f);
+        cajaDialogo.addView(etKmTxt);
+        final EditText etKm = new EditText(this);
+        etKm.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        etKm.setHint("p. ej. 312");
+        cajaDialogo.addView(etKm);
 
         TextView etConsumoTxt = new TextView(this);
         etConsumoTxt.setText("Consumo medio (kWh/100 km)");
@@ -2697,6 +2759,23 @@ public class MainActivity extends Activity {
                                 // se queda el consumo anterior
                             }
                         }
+                        String km = etKm.getText() == null ? "" : etKm.getText().toString().trim().replace(',', '.');
+                        float kmManual = Float.NaN;
+                        if (km.length() > 0) {
+                            try {
+                                kmManual = Float.parseFloat(km);
+                            } catch (NumberFormatException ignorado) {
+                                kmManual = Float.NaN;
+                            }
+                        }
+                        float kmTot = Tema.prefs(MainActivity.this).getFloat(Tema.K_DIST_TOTAL, 0.0f);
+                        EstadoBateriaEv batAhora = EstadoBateriaEv.obtener(MainActivity.this, kmTot);
+                        float pctApunte = batAhora.pct;
+                        float kmApunte = Float.isNaN(kmManual) ? EstadoBateriaEv.autonomiaKm(MainActivity.this, pctApunte) : kmManual;
+                        /* v196: el apunte se escribe ya, con el dato recién metido. */
+                        MemoriaEnergia.apuntar(MainActivity.this, kmApunte, pctApunte, batAhora.estimada, kmTot);
+                        recuerdoEnergia = null;
+                        Toast.makeText(MainActivity.this, "Guardado en el log de energía", Toast.LENGTH_SHORT).show();
                         pintarEnergia();
                         publicarFichaGps();
                         Toast.makeText(MainActivity.this, "Batería actualizada", Toast.LENGTH_SHORT).show();
@@ -2721,6 +2800,17 @@ public class MainActivity extends Activity {
                 + (this.distanciaM - this.distanciaGuardadaM);
         EstadoBateriaEv bat = EstadoBateriaEv.obtener(this, metrosTotales);
         float autonomia = EstadoBateriaEv.autonomiaKm(this, bat.pct);
+        /* v196: sin dato vivo, el widget enseña el último apunte guardado. */
+        float socWidget = bat.pct;
+        boolean estimadoWidget = bat.estimada;
+        if (Float.isNaN(socWidget)) {
+            MemoriaEnergia.Recuerdo rec = recuerdoEnergiaValido();
+            if (rec != null && !Float.isNaN(rec.pct)) {
+                socWidget = rec.pct;
+                autonomia = rec.km;
+                estimadoWidget = true;
+            }
+        }
         float ref = Tema.consumoEvWhKm(this);
         float obs = Tema.prefs(this).getFloat(Tema.K_EV_CALIB_OBS,
                 Tema.prefs(this).getFloat(Tema.K_EV_CONSUMO_OBS, Float.NaN));
@@ -2728,11 +2818,11 @@ public class MainActivity extends Activity {
         boolean mph = Tema.usarMph(this);
         float viaje = consumoViajeWhKm();
         if (this.widgetEnergia != null) {
-            this.widgetEnergia.setDatos(bat.pct, bat.estimada, autonomia, ref, obs, viaje,
+            this.widgetEnergia.setDatos(socWidget, estimadoWidget, autonomia, ref, obs, viaje,
                     costes[0], costes[1], costes[2] > 0.5d, mph);
         }
         if (this.widgetEnergiaCaja != null) {
-            this.widgetEnergiaCaja.setDatos(bat.pct, bat.estimada, autonomia, ref, obs, viaje,
+            this.widgetEnergiaCaja.setDatos(socWidget, estimadoWidget, autonomia, ref, obs, viaje,
                     costes[0], costes[1], costes[2] > 0.5d, mph);
         }
     }
@@ -3038,7 +3128,9 @@ public class MainActivity extends Activity {
             texto = "datos de demo (no reales)";
             tv.setTextColor(0xFFE0A030);
         } else if (!obd.conectado) {
-            texto = "sin OBD · pulsa Despertar";
+            MemoriaEnergia.Recuerdo rec = recuerdoEnergiaValido();
+            texto = rec == null ? "sin OBD · pulsa Despertar"
+                    : "guardado " + rec.antiguedad() + " · último valor";
             tv.setTextColor(0xFF8A9AAE);
         } else {
             long ms = SystemClock.elapsedRealtime() - this.ultimoPintadoMs;
@@ -3381,6 +3473,13 @@ public class MainActivity extends Activity {
         if (obd.demo) {
             this.ultimoPintadoMs = ahora;
             return;
+        }
+        /* v196: cada 5 min se deja apuntado el estado, por si el coche corta la
+           corriente de golpe sin pasar por onStop. */
+        if (ahora - this.ultimoApunteMs > 300000L) {
+            this.ultimoApunteMs = ahora;
+            apuntarMemoriaEnergia(Tema.prefs(this).getFloat(Tema.K_DIST_TOTAL, 0.0f)
+                    + (this.distanciaM - this.distanciaGuardadaM));
         }
         boolean enlaceMuerto = obd.conectado && ahora - this.ultimoPintadoMs > 20000L;
         boolean enlaceCaido = !obd.conectado && ahora - this.ultimoPintadoMs > 60000L;
