@@ -260,7 +260,7 @@ public class FondoNebulosaView extends View {
             this.sombra.setShader(null);
             return;
         }
-        int[] iArr = Tema.FONDOS[this.preset];
+        int[] iArr = Tema.paleta(this.preset);
         if (this.gradRespaldo == null) {
             this.gradRespaldo = new LinearGradient(0.0f, 0.0f, width, height, new int[]{iArr[0], iArr[1], iArr[2]}, new float[]{0.0f, 0.55f, 1.0f}, Shader.TileMode.CLAMP);
         }
