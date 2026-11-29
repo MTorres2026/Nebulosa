@@ -597,9 +597,9 @@ public class MainActivity extends Activity {
         engancharTicker();
         this.fondo = (FondoNebulosaView) findViewById(R.id.fondo);
         ObdManager.get().iniciarContexto(this);
-        /* v194: el velocímetro redondo de la izquierda se ha quitado (el coche
-           ya lleva el suyo). Se admite que no exista. */
-        this.gaugeVel = (GaugeView) findViewById(R.id.gauge_vel);
+        /* v194: el velocímetro redondo de la izquierda se ha quitado del
+           layout (el coche ya lleva el suyo), así que no hay vista que buscar. */
+        this.gaugeVel = null;
         this.widgetsGrid = (GridLayout) findViewById(R.id.widgets_grid);
         this.obdEstado = (TextView) findViewById(R.id.obd_estado);
         this.bateriaTxt = (TextView) findViewById(R.id.bateria_txt);
@@ -658,7 +658,6 @@ public class MainActivity extends Activity {
             });
         }
         engancharAccesosDirectos();
-        montarAccesosRapidos();
         this.panelVelocidadDigital = findViewById(R.id.panel_velocidad_digital);
         this.velocidadDigitalTxt = (TextView) findViewById(R.id.velocidad_digital);
         this.velocidadUnidadTxt = (TextView) findViewById(R.id.velocidad_unidad);
@@ -3288,14 +3287,10 @@ public class MainActivity extends Activity {
        cuadro se queda limpio. Se reconstruye al final de onCreate y de
        onActivityResult para no duplicar iconos. */
     private void montarPanelFavoritos() {
-        LinearLayout panel = (LinearLayout) findViewById(R.id.panel_energia);
-        if (panel == null) {
-            return;
-        }
-        panel.removeAllViews();
-        this.favGridDer = panel;
-        this.panelFavDer = panel;
-        cargarFavoritos();
+        /* v194: el hueco de favoritas es ahora la rejilla de accesos del centro. */
+        this.favGridDer = null;
+        this.panelFavDer = null;
+        montarAccesosRapidos();
     }
 
     private void cargarFavoritos() {
@@ -3639,6 +3634,15 @@ public class MainActivity extends Activity {
      * directos a aplicaciones: 4 por fila y hasta 8. Se toman de las favoritas
      * si las hay; si no, se pone RadioVM y Waze ya enlazados.
      */
+    private boolean instalada(String paquete) {
+        try {
+            getPackageManager().getApplicationInfo(paquete, 0);
+            return true;
+        } catch (Throwable ignorado) {
+            return false;
+        }
+    }
+
     private void montarAccesosRapidos() {
         GridLayout rejilla = (GridLayout) findViewById(R.id.grid_accesos_rapidos);
         if (rejilla == null) {
@@ -3651,6 +3655,15 @@ public class MainActivity extends Activity {
         String radio = Tema.prefs(this).getString(Tema.K_APP_RADIO, "");
         if (radio != null && !radio.isEmpty() && !paquetes.contains(radio)) {
             paquetes.add(0, radio);
+        }
+        /* RadioVM y Waze, siempre a mano. */
+        for (String fijo : new String[]{"com.Waze", "com.waze"}) {
+            if (paquetes.size() >= 8) {
+                break;
+            }
+            if (!paquetes.contains(fijo) && instalada(fijo)) {
+                paquetes.add(fijo);
+            }
         }
         if (paquetes.size() < 8) {
             paquetes.add("");

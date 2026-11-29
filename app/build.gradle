@@ -21,7 +21,7 @@ android {
         minSdk 24
         targetSdk 34
         versionCode 194
-        versionName "3.7.132-gps45"
+        versionName "3.7.132-gps45b"
     }
 
     compileOptions {
