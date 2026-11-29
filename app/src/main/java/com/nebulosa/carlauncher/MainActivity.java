@@ -196,6 +196,7 @@ public class MainActivity extends Activity {
     private volatile long ultimoPintadoMs = 0L;
     private TextView latidoDatos;
     private int accesosPintados;
+    private boolean accesosSinPermiso;
     /* v196: último apunte leído del log de energía (null = hay dato vivo). */
     private MemoriaEnergia.Recuerdo recuerdoEnergia;
     private long ultimoApunteMs = 0L;
@@ -3681,19 +3682,27 @@ public class MainActivity extends Activity {
         /* v128: los accesos directos de arriba a la derecha ocupaban demasiado.
            Celda 48→38 dp e icono 40→30 dp (se ven igual de bien y caben más). */
         /* v128: con 5 o 6 accesos se aprieta un poco más para que quepan todos. */
-        int celda = this.favoritosCompactos ? dp(33) : dp(38);
-        int icono = this.favoritosCompactos ? dp(26) : dp(30);
-        linearLayout.setPadding(dp(2), dp(2), dp(2), dp(2));
-        LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(celda, celda);
-        layoutParams.setMargins(dp(3), 0, dp(3), 0);
-        linearLayout.setLayoutParams(layoutParams);
+        /* v203: los accesos van arriba a la izquierda con su nombre debajo. El
+           icono solo no se reconocía en el coche, así que ahora se lee. */
+        linearLayout.setOrientation(1);
+        linearLayout.setPadding(dp(2), dp(1), dp(2), dp(1));
         ImageView imageView = new ImageView(this);
-        imageView.setLayoutParams(new LinearLayout.LayoutParams(icono, icono));
+        imageView.setLayoutParams(new LinearLayout.LayoutParams(dp(28), dp(28)));
         imageView.setImageDrawable(drawable);
         if (z) {
             imageView.setColorFilter(i);
         }
         linearLayout.addView(imageView);
+        TextView nombre = new TextView(this);
+        nombre.setText(str == null ? "" : recortarNombre(str));
+        nombre.setTextSize(9.5f);
+        nombre.setTextColor(z ? i : 0xFFDCE6F2);
+        nombre.setGravity(17);
+        nombre.setSingleLine(true);
+        nombre.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        nombre.setPadding(dp(1), dp(2), dp(1), 0);
+        linearLayout.addView(nombre, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
         return linearLayout;
     }
 
@@ -3968,68 +3977,11 @@ public class MainActivity extends Activity {
         }
         rejilla.removeAllViews();
         int acento = Tema.colorAcento(this);
-        /* v202: se comprueba que la rejilla se pinta de verdad. Si algo falla,
-           en pantalla queda un aviso en vez de un hueco vacío. */
         this.accesosPintados = 0;
+        this.accesosSinPermiso = false;
         try {
-        List<String> paquetes = new ArrayList<>(Favoritos.cargar(this));
-        /* v198: en un coche real, las favoritas guardadas suelen ser de otra
-           instalación y ya no existen. Antes la rejilla se quedaba vacía y el
-           hueco parecía roto: ahora lo que no está instalado se descarta y, si
-           no queda nada, se ponen las apps del coche (máx. 7) más «Añadir». */
-        List<String> validas = new ArrayList<>();
-        String radio = Tema.prefs(this).getString(Tema.K_APP_RADIO, "");
-        if (radio != null && radio.length() > 0 && instalada(radio) && !validas.contains(radio)) {
-            validas.add(radio);
-        }
-        for (String p : paquetes) {
-            if (p != null && !p.isEmpty() && instalada(p) && !validas.contains(p)) {
-                validas.add(p);
-            }
-        }
-        if (validas.isEmpty()) {
-            validas.addAll(appsDelCoche(7));
-        }
-        if (validas.isEmpty()) {
-            /* Ni una sola app lanzable: al menos se puede añadir a mano. */
-            TextView aviso = new TextView(this);
-            aviso.setText("Sin apps a la vista · toca + para elegir");
-            aviso.setTextSize(11.0f);
-            aviso.setTextColor(0xFF9FB0C4);
-            aviso.setPadding(0, dp(4), 0, dp(4));
-            rejilla.addView(aviso);
-        }
-        for (String paquete : validas) {
-            if (paquete.length() == 0) {
-                continue;
-            }
-            Drawable icono;
-            try {
-                icono = getPackageManager().getApplicationIcon(paquete);
-            } catch (Throwable ignorado) {
-                continue;
-            }
-            final String destino = paquete;
-            LinearLayout celda = crearCeldaFavorita(icono, paquete, false, acento);
-            /* v198: tamaño fijo (no 0dp con peso) para que la celda se vea
-               siempre, aunque la tarjeta no haya medido todavía. */
-            rejilla.addView(celda, celdaDeRejilla());
-            celda.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    lanzarPaquete(new String[]{destino}, "No se pudo abrir la app");
-                }
-            });
-            /* Mantener pulsado: abrir el cajón de apps para cambiarla. */
-            celda.setOnLongClickListener(new View.OnLongClickListener() {
-                @Override
-                public boolean onLongClick(View v) {
-                    m28lambda$cargarFavoritos$41$comnebulosacarlauncherMainActivity(v);
-                    return true;
-                }
-            });
-        }
-        if (!validas.isEmpty()) {
+            /* v203: el «+» va siempre el primero: es el sitio para añadir apps
+               nuevas, como se pidió. Después, las que el coche deja ver. */
             LinearLayout mas = crearCeldaFavorita(getDrawable(android.R.drawable.ic_input_add), "Añadir", true, acento);
             mas.setOnClickListener(new View.OnClickListener() {
                 @Override
@@ -4038,10 +3990,52 @@ public class MainActivity extends Activity {
                 }
             });
             rejilla.addView(mas, celdaDeRejilla());
-            this.accesosPintados = validas.size();
-        }
+
+            List<String> validas = new ArrayList<>();
+            String radio = Tema.prefs(this).getString(Tema.K_APP_RADIO, "");
+            if (radio != null && radio.length() > 0 && instalada(radio)) {
+                validas.add(radio);
+            }
+            for (String p : new ArrayList<>(Favoritos.cargar(this))) {
+                if (p != null && !p.isEmpty() && instalada(p) && !validas.contains(p)) {
+                    validas.add(p);
+                }
+            }
+            if (validas.isEmpty()) {
+                validas.addAll(appsDelCoche(6));
+                if (validas.isEmpty()) {
+                    this.accesosSinPermiso = true;
+                }
+            }
+            for (String paquete : validas) {
+                Drawable icono;
+                String nombre;
+                try {
+                    icono = getPackageManager().getApplicationIcon(paquete);
+                    nombre = String.valueOf(getPackageManager()
+                            .getApplicationInfo(paquete, 0).loadLabel(getPackageManager()));
+                } catch (Throwable ignorado) {
+                    continue;
+                }
+                final String destino = paquete;
+                LinearLayout celda = crearCeldaFavorita(icono, nombre, false, acento);
+                rejilla.addView(celda, celdaDeRejilla());
+                celda.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        lanzarPaquete(new String[]{destino}, "No se pudo abrir la app");
+                    }
+                });
+                celda.setOnLongClickListener(new View.OnLongClickListener() {
+                    @Override
+                    public boolean onLongClick(View v) {
+                        m28lambda$cargarFavoritos$41$comnebulosacarlauncherMainActivity(v);
+                        return true;
+                    }
+                });
+                this.accesosPintados++;
+            }
         } catch (Throwable fallo) {
-            /* v202: si la lista de apps falla, el usuario tiene que verlo. */
             TextView aviso = new TextView(this);
             aviso.setText("No se pudieron leer las apps · pulsa + para elegir");
             aviso.setTextSize(11.0f);
@@ -4060,20 +4054,38 @@ public class MainActivity extends Activity {
         rotulo.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                String texto = accesosPintados > 0
-                        ? "Accesos directos: " + accesosPintados + " apps detectadas. Mantén pulsada una para cambiarla."
-                        : "No hay apps detectadas. Pulsa + para elegir una a mano.";
+                String texto;
+                if (accesosPintados > 0) {
+                    texto = "Accesos: " + accesosPintados + " apps del coche. Mantén pulsada una para cambiarla.";
+                } else if (accesosSinPermiso) {
+                    texto = "Este coche no deja ver su lista de apps. Usa «+» para elegir a mano las que quieras.";
+                } else {
+                    texto = "Sin apps detectadas. Usa «+» para elegir a mano.";
+                }
                 Toast.makeText(MainActivity.this, texto, Toast.LENGTH_LONG).show();
             }
         });
     }
 
+    /** v203: nombre legible en una celda pequeña (12 caracteres y sin la cola). */
+    private String recortarNombre(String bruto) {
+        String n = bruto == null ? "" : bruto.trim();
+        int corte = n.indexOf('\n');
+        if (corte > 0) {
+            n = n.substring(0, corte);
+        }
+        if (n.length() > 12) {
+            n = n.substring(0, 11) + "…";
+        }
+        return n;
+    }
+
     private GridLayout.LayoutParams celdaDeRejilla() {
         GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
-        lp.width = dp(44);
-        lp.height = dp(44);
+        lp.width = dp(58);
+        lp.height = dp(52);
         lp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1);
-        lp.setMargins(dp(3), dp(3), dp(3), dp(3));
+        lp.setMargins(dp(2), 0, dp(2), dp(2));
         return lp;
     }
 
