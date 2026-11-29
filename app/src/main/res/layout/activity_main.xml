@@ -19,9 +19,9 @@
                             <!-- v205: cuadro de accesos a la izquierda, autonomía a su derecha -->
                             <LinearLayout android:id="@+id/barra_accesos" android:orientation="vertical" android:background="@drawable/card_tech" android:padding="6dp" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="3" android:layout_gravity="center_vertical">
                                 <TextView android:textSize="10sp" android:textStyle="bold" android:textColor="#ff5ab4f0" android:id="@+id/rotulo_accesos" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="ACCESOS DIRECTOS" />
-                                <LinearLayout android:id="@+id/grid_accesos_rapidos" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="100dp">
-                                    <LinearLayout android:id="@+id/fila_accesos_1" android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
-                                    <LinearLayout android:id="@+id/fila_accesos_2" android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+                                <LinearLayout android:id="@+id/grid_accesos_rapidos" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="120dp">
+                                    <LinearLayout android:id="@+id/fila_accesos_1" android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="60dp" />
+                                    <LinearLayout android:id="@+id/fila_accesos_2" android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="60dp" />
                                 </LinearLayout>
                             </LinearLayout>
                             <!-- v205: el círculo de la autonomía, pequeño, a la derecha del cuadro -->

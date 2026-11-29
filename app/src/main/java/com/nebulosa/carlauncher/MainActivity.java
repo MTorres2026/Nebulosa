@@ -4041,8 +4041,9 @@ public class MainActivity extends Activity {
                         }
                     });
                 }
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
-                        LinearLayout.LayoutParams.MATCH_PARENT, 1.0f);
+                /* v206: tamaño fijo, nunca 0dp con peso: con el contenedor sin
+                   medir, las celdas salían invisibles (el fallo de v194-v198). */
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(48), dp(54));
                 lp.setMargins(dp(2), dp(2), dp(2), dp(2));
                 fila.addView(celda, lp);
             }
