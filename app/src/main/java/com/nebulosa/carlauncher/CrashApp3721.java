@@ -12,6 +12,8 @@ public final class CrashApp3721 extends Application {
     @Override // android.app.Application
     public void onCreate() {
         super.onCreate();
+        /* v125: botón «Inicio» en todas las pantallas. */
+        InicioGlobal.instalar(this);
         final Thread.UncaughtExceptionHandler defaultUncaughtExceptionHandler = Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() { // from class: com.nebulosa.carlauncher.CrashApp3721.1
             @Override // java.lang.Thread.UncaughtExceptionHandler

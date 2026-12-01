@@ -1,7 +1,5 @@
 # Nebulosa
 
-**v87 (versionCode 87 / 3.8.0-gps24):** pantalla principal dividida: accesos directos 3×2 + cuadro de batería manual con registro (izquierda arriba), música debajo, coche a la derecha. Ver `CHANGELOG-v87.md`.
-
 **v86 (versionCode 86 / 3.7.43-gps23):** favoritas en barra superior, botón Mapas con elección completo/dividido, navegación general dividida con maniobras grandes y anillo ECO/HIGH. — Código fuente recuperado
 
 > **Estado (7-nov-2026):** el proyecto **compila** y genera un APK firmado

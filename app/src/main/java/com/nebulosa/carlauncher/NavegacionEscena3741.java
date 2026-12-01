@@ -58,6 +58,8 @@ public class NavegacionEscena3741 {
     private boolean buscando;
     private final RectF chipCasa;
     private final RectF chipRecientes;
+    /* v128: acceso rápido a cargadores cerca del coche. */
+    private final RectF chipCargadores;
     private final RectF chipTrabajo;
     private final RectF compactoR;
     private final Context ctx;
@@ -83,6 +85,10 @@ public class NavegacionEscena3741 {
     private int limiteVia;
     private final RectF mapR;
     private final MiniMapaRuta3741 mapa;
+    /* v140: caja del mapa en coordenadas de pantalla (la lee PantallaConduccionView). */
+    final RectF rectMapaVisible = new RectF();
+    /* v140: si el mapa 3D de MapLibre está encima, no se pintan las teselas. */
+    boolean mapaExternoActivo;
     private int mapaModo;
     private int nocheModo;
     private final RectF offR;
@@ -118,6 +124,7 @@ public class NavegacionEscena3741 {
         this.chipCasa = new RectF();
         this.chipTrabajo = new RectF();
         this.chipRecientes = new RectF();
+        this.chipCargadores = new RectF();
         this.senalR = new RectF();
         this.repetirR = new RectF();
         this.powerR = new RectF();
@@ -162,7 +169,14 @@ public class NavegacionEscena3741 {
                 }
                 NavegacionEscena3741.this.vozParada = false;
                 NavegacionEscena3741.this.gps.tick();
-                NavegacionEscena3741.this.voz.procesar(NavegacionEscena3741.this.gps, NavegacionEscena3741.this.velocidad, NavegacionEscena3741.this.limiteVia, NavegacionEscena3741.this.radarM);
+                /* v119: sin ruta activa la voz se calla (antes avisaba de límites y
+                   radares sin ir a ningún sitio y parecía que te mandaba órdenes). */
+                if (NavegacionEscena3741.this.gps.tieneDestino()) {
+                    NavegacionEscena3741.this.voz.procesar(NavegacionEscena3741.this.gps, NavegacionEscena3741.this.velocidad, NavegacionEscena3741.this.limiteVia, NavegacionEscena3741.this.radarM);
+                } else if (!NavegacionEscena3741.this.vozParada) {
+                    NavegacionEscena3741.this.vozParada = true;
+                    NavegacionEscena3741.this.voz.reset();
+                }
                 if (NavegacionEscena3741.this.gps.llegado() && !NavegacionEscena3741.this.arrivedHandled) {
                     NavegacionEscena3741.this.arrivedHandled = true;
                     NavegacionEscena3741.this.destinos.limpiarActivo();
@@ -191,10 +205,125 @@ public class NavegacionEscena3741 {
         this.gpsApagado = sharedPreferences.getBoolean("nav11_gps_off", false);
         vozNavegacion3742.setExcesoConfig(this.excesoMargen, this.excesoHold);
         paint.setTypeface(Typeface.DEFAULT_BOLD);
-        RutaEvApi.Lugar lugarActivo = destinosNavegacion3742.activo();
-        if (lugarActivo != null) {
-            gpsConduccion3718.setDestino(lugarActivo.lat, lugarActivo.lon, lugarActivo.nombre);
+        /* v119: al abrir la app NO se arranca la ruta del último destino (antes se
+           restauraba solo, y la voz empezaba a dar órdenes hacia un sitio que el
+           usuario no había elegido). Se guarda como propuesta y se retoma solo si
+           se pulsa «Iniciar la marcha». */
+        this.ultimoDestino = destinosNavegacion3742.activo();
+    }
+
+    /** Destino guardado de la última vez, sin arrancar: se ofrece, no se impone. */
+    private RutaEvApi.Lugar ultimoDestino;
+
+    public RutaEvApi.Lugar ultimoDestino() {
+        return this.ultimoDestino;
+    }
+
+    /** Retoma el último destino (solo desde el botón «Iniciar la marcha»). */
+    public boolean retomarUltimoDestino() {
+        RutaEvApi.Lugar lugar = this.ultimoDestino;
+        if (lugar == null) {
+            return false;
         }
+        this.gps.setDestino(lugar.lat, lugar.lon, lugar.nombre);
+        this.destinos.guardarReciente(lugar);
+        this.destinos.activo(lugar);
+        this.voz.reset();
+        this.arrivedHandled = false;
+        this.repintar.run();
+        return true;
+    }
+
+    /* v123: curvatura de la ruta por delante, para que la animación de la
+       carretera dibuje las curvas de verdad. -1 = izquierda, +1 = derecha. */
+    private float curvaturaValor;
+    private long curvaturaMs;
+    private int curvaturaIndice;
+
+    public float curvatura() {
+        long ahora = System.currentTimeMillis();
+        if (ahora - this.curvaturaMs < 400L) {
+            return this.curvaturaValor;
+        }
+        this.curvaturaMs = ahora;
+        this.curvaturaValor = calcularCurvatura();
+        return this.curvaturaValor;
+    }
+
+    private float calcularCurvatura() {
+        try {
+            if (this.gps == null || !this.gps.tieneDestino()) {
+                this.curvaturaIndice = 0;
+                return 0.0f;
+            }
+            ArrayList<double[]> puntos = this.gps.ruta();
+            Location aqui = this.gps.ultima();
+            if (puntos == null || puntos.size() < 4 || aqui == null) {
+                return 0.0f;
+            }
+            /* Punto de la ruta más cercano al coche, buscando alrededor del
+               último encontrado (no se recorre toda la ruta cada vez). */
+            int centro = Math.max(0, Math.min(this.curvaturaIndice, puntos.size() - 1));
+            int desde = Math.max(0, centro - 60);
+            int hasta = Math.min(puntos.size() - 1, centro + 300);
+            int mejor = centro;
+            double mejorDist = Double.MAX_VALUE;
+            double lat = aqui.getLatitude();
+            double lon = aqui.getLongitude();
+            for (int i = desde; i <= hasta; i++) {
+                double[] punto = puntos.get(i);
+                double dLat = punto[0] - lat;
+                double dLon = (punto[1] - lon) * Math.cos(Math.toRadians(lat));
+                double d2 = (dLat * dLat) + (dLon * dLon);
+                if (d2 < mejorDist) {
+                    mejorDist = d2;
+                    mejor = i;
+                }
+            }
+            this.curvaturaIndice = mejor;
+            /* 300 m por delante desde ahí. */
+            double recorrido = 0.0d;
+            int finalIndice = mejor;
+            while (finalIndice + 1 < puntos.size() && recorrido < 300.0d) {
+                recorrido += distancia(puntos.get(finalIndice), puntos.get(finalIndice + 1));
+                finalIndice++;
+            }
+            int a = Math.max(0, mejor - 2);
+            int b = Math.min(puntos.size() - 1, mejor + 2);
+            int c = Math.max(0, finalIndice - 2);
+            int d = Math.min(puntos.size() - 1, finalIndice);
+            double ahora = rumbo(puntos.get(a), puntos.get(b));
+            double alli = rumbo(puntos.get(c), puntos.get(d));
+            double delta = alli - ahora;
+            while (delta > 180.0d) {
+                delta -= 360.0d;
+            }
+            while (delta < -180.0d) {
+                delta += 360.0d;
+            }
+            /* 70° de giro = curvatura máxima en pantalla. */
+            return (float) Math.max(-1.0d, Math.min(1.0d, delta / 70.0d));
+        } catch (Throwable ignorado) {
+            return 0.0f;
+        }
+    }
+
+    private static double distancia(double[] p1, double[] p2) {
+        double dLat = Math.toRadians(p2[0] - p1[0]);
+        double dLon = Math.toRadians(p2[1] - p1[1]);
+        double a = Math.sin(dLat / 2.0d) * Math.sin(dLat / 2.0d)
+                + Math.cos(Math.toRadians(p1[0])) * Math.cos(Math.toRadians(p2[0]))
+                * Math.sin(dLon / 2.0d) * Math.sin(dLon / 2.0d);
+        return 6371000.0d * 2.0d * Math.atan2(Math.sqrt(a), Math.sqrt(1.0d - a));
+    }
+
+    private static double rumbo(double[] p1, double[] p2) {
+        double radianes = Math.toRadians(p2[1] - p1[1]);
+        double y = Math.sin(radianes) * Math.cos(Math.toRadians(p2[0]));
+        double x = Math.cos(Math.toRadians(p1[0])) * Math.sin(Math.toRadians(p2[0]))
+                - Math.sin(Math.toRadians(p1[0])) * Math.cos(Math.toRadians(p2[0]))
+                * Math.cos(radianes);
+        return (Math.toDegrees(Math.atan2(y, x)) + 360.0d) % 360.0d;
     }
 
     public GpsConduccion3718 gps() {
@@ -499,6 +628,10 @@ public class NavegacionEscena3741 {
                 abrirFavorito("trabajo");
                 return true;
             }
+            if (this.chipCargadores.contains(f, f2)) {
+                abrirCargadores();
+                return true;
+            }
             if (this.chipRecientes.contains(f, f2)) {
                 buscarDestino();
                 return true;
@@ -510,6 +643,123 @@ public class NavegacionEscena3741 {
             return true;
         }
         return false;
+    }
+
+    /* v128: «Cargadores» del panel de inicio. Busca los que hay a menos de 5 km
+       (OpenStreetMap) y los ofrece para poner ruta. No depende de que tengan
+       nombre: los del parking de un supermercado también salen. */
+    private void abrirCargadores() {
+        Location aqui = null;
+        try {
+            if (this.gps != null) {
+                aqui = this.gps.ultima();
+            }
+        } catch (Throwable ignorado) {
+            aqui = null;
+        }
+        if (aqui == null) {
+            toast("Todavía no sé dónde estás: espera a que el GPS coja señal");
+            return;
+        }
+        final double lat = aqui.getLatitude();
+        final double lon = aqui.getLongitude();
+        toast("Buscando cargadores cerca…");
+        this.io.execute(new Runnable() {
+            @Override
+            public void run() {
+                /* v128: nunca se queda en «no hay». Se busca a 5 km y, si no hay
+                   nada, se va ampliando (10, 20, 40 km) hasta encontrar alguno. */
+                int[] radios = {5000, 10000, 20000, 40000};
+                List<RutaEvApi.PuntoCercano> lista = null;
+                String fallo = null;
+                int usado = 0;
+                for (int i = 0; i < radios.length; i++) {
+                    usado = radios[i];
+                    try {
+                        List<RutaEvApi.PuntoCercano> prueba =
+                                RutaEvApi.buscarCercanos(lat, lon, "cargador", radios[i]);
+                        if (prueba != null && !prueba.isEmpty()) {
+                            lista = prueba;
+                            break;
+                        }
+                    } catch (Exception e) {
+                        fallo = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+                    }
+                    if (i + 1 < radios.length) {
+                        final int siguiente = radios[i + 1];
+                        NavegacionEscena3741.this.handler.post(new Runnable() {
+                            @Override
+                            public void run() {
+                                toast("No hay cerca: amplío a " + (siguiente / 1000) + " km…");
+                            }
+                        });
+                    }
+                }
+                final List<RutaEvApi.PuntoCercano> resultado = lista;
+                final String error = fallo;
+                final int radioUsado = usado;
+                NavegacionEscena3741.this.handler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        mostrarCargadores(resultado, error, radioUsado);
+                    }
+                });
+            }
+        });
+    }
+
+    private static String nombreCargador(RutaEvApi.PuntoCercano punto) {
+        if (punto.nombre != null && punto.nombre.trim().length() > 0) {
+            return punto.nombre.trim();
+        }
+        return "Cargador";
+    }
+
+    private static String distanciaTexto(float metros) {
+        if (metros < 0.0f) {
+            return "";
+        }
+        if (metros < 1000.0f) {
+            return Math.round(metros) + " m";
+        }
+        return String.format(Locale.US, "%.1f km", metros / 1000.0f);
+    }
+
+    private void mostrarCargadores(final List<RutaEvApi.PuntoCercano> lista, String fallo, int radioM) {
+        if (lista == null || lista.isEmpty()) {
+            toast(fallo != null
+                    ? "No he podido consultar el mapa (" + fallo + ")"
+                    : "No hay ningún cargador en 40 km a la redonda");
+            return;
+        }
+        String titulo = radioM > 6000
+                ? "Cargadores cerca · hasta " + (radioM / 1000) + " km"
+                : "Cargadores cerca";
+        int tope = Math.min(10, lista.size());
+        CharSequence[] opciones = new CharSequence[tope];
+        for (int i = 0; i < tope; i++) {
+            RutaEvApi.PuntoCercano punto = lista.get(i);
+            String detalle = punto.detalle == null || punto.detalle.trim().length() == 0
+                    ? "" : " · " + punto.detalle.trim();
+            opciones[i] = "⚡ " + nombreCargador(punto) + " · "
+                    + distanciaTexto(punto.distanciaM) + detalle;
+        }
+        try {
+            new AlertDialog.Builder(this.ui)
+                    .setTitle(titulo)
+                    .setItems(opciones, new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface dialogo, int i) {
+                            RutaEvApi.PuntoCercano punto = lista.get(i);
+                            seleccionar(DestinosNavegacion3742.lugar(
+                                    punto.lat, punto.lon, nombreCargador(punto), "Cargador"));
+                        }
+                    })
+                    .setNegativeButton("Cerrar", (DialogInterface.OnClickListener) null)
+                    .show();
+        } catch (Throwable ignorado) {
+            // sin pantalla donde enseñarlo
+        }
     }
 
     private void abrirFavorito(String str) {
@@ -538,7 +788,10 @@ public class NavegacionEscena3741 {
         if (this.modoManiobraGrande) {
             fMin = Math.min(f * 0.58f, Math.max(320.0f * fDp, f * 0.45f));
         } else if (i != 1) {
-            fMin = Math.min(240.0f * fDp, Math.max(fDp * 180.0f, 0.26f * f));
+            /* v172: el cuadro del GPS 3D a la derecha era demasiado pequeño.
+               Ahora ocupa al menos un 50 % más: ancho hasta 360 dp (antes 240)
+               y alto hasta 375 dp (antes 250). */
+            fMin = Math.min(360.0f * fDp, Math.max(fDp * 240.0f, 0.39f * f));
         } else {
             fMin = Math.min(fDp * 180.0f, Math.max(140.0f * fDp, 0.2f * f));
         }
@@ -548,9 +801,10 @@ public class NavegacionEscena3741 {
         if (z) {
             fMin2 = fDp * 66.0f;
         } else if (this.mapaModo == 1) {
-            fMin2 = Math.min(180.0f * fDp, Math.max(130.0f * fDp, (f2 - f5) - (70.0f * fDp)));
+            /* v172: modo «Pequeño» también un poco más grande. */
+            fMin2 = Math.min(240.0f * fDp, Math.max(170.0f * fDp, (f2 - f5) - (70.0f * fDp)));
         } else {
-            fMin2 = Math.min(250.0f * fDp, Math.max(170.0f * fDp, (f2 - f5) - (70.0f * fDp)));
+            fMin2 = Math.min(375.0f * fDp, Math.max(220.0f * fDp, (f2 - f5) - (70.0f * fDp)));
         }
         this.mapR.set(f4, f5, fMin + f4, fMin2 + f5);
         float f6 = fDp * 28.0f;
@@ -564,6 +818,7 @@ public class NavegacionEscena3741 {
             this.chipCasa.setEmpty();
             this.chipTrabajo.setEmpty();
             this.chipRecientes.setEmpty();
+        this.chipCargadores.setEmpty();
             float f7 = this.panel.top + (44.0f * fDp);
             float f8 = fDp * 40.0f;
             if (!this.modoManiobraGrande || this.gps.ruta().isEmpty() || this.gps.llegado()) {
@@ -686,9 +941,13 @@ public class NavegacionEscena3741 {
         }
         float f21 = fDp * 16.0f;
         glass(canvas, this.mapR, f21);
-        if (!z) {
-            float f22 = 8.0f * fDp;
-            this.mapa.dibujar(canvas, new RectF(this.mapR.left + f22, this.mapR.top + (42.0f * fDp), this.mapR.right - f22, this.mapR.bottom - (26.0f * fDp)), this.gps, this.acento);
+        float f22 = 8.0f * fDp;
+        /* v140: la zona del mapa se guarda para que el mapa 3D de verdad
+           (MapLibre) se coloque justo encima de esta caja. */
+        this.rectMapaVisible.set(this.mapR.left + f22, this.mapR.top + (42.0f * fDp),
+                this.mapR.right - f22, this.mapR.bottom - (26.0f * fDp));
+        if (!z && !this.mapaExternoActivo) {
+            this.mapa.dibujar(canvas, this.rectMapaVisible, this.gps, this.acento);
         }
         float f23 = 60.0f * fDp;
         float f24 = 48.0f * fDp;
@@ -824,17 +1083,25 @@ public class NavegacionEscena3741 {
         RutaEvApi.Lugar lugarFavorito = this.destinos.favorito("casa");
         RutaEvApi.Lugar lugarFavorito2 = this.destinos.favorito("trabajo");
         float fChip = chip(canvas, chip(canvas, f4, f2, f3, this.chipCasa, 0, lugarFavorito != null ? "Casa" : "+ Casa", lugarFavorito != null) + f5, f2, f3, this.chipTrabajo, 1, lugarFavorito2 != null ? "Trabajo" : "+ Trabajo", lugarFavorito2 != null) + f5;
+        /* v128: «Cargadores» va antes que «Recientes»; si no cabe, se cae
+           Recientes (a Cargadores se llega igual desde las ayudas). */
+        if ((96.0f * f) + fChip < this.panel.right - (12.0f * f)) {
+            fChip = chip(canvas, fChip, f2, f3, this.chipCargadores, 3, "Cargadores", false) + f5;
+        } else {
+            this.chipCargadores.setEmpty();
+        }
         if ((90.0f * f) + fChip < this.panel.right - (12.0f * f)) {
             chip(canvas, fChip, f2, f3, this.chipRecientes, 2, "Recientes", false);
         } else {
             this.chipRecientes.setEmpty();
+        this.chipCargadores.setEmpty();
         }
     }
 
     private float chip(Canvas canvas, float f, float f2, float f3, RectF rectF, int i, String str, boolean z) {
         float fDp = dp();
         this.t.setTextSize(12.0f * fDp);
-        rectF.set(f, f2, (14.0f * fDp) + (6.0f * fDp) + this.t.measureText(str) + (18.0f * fDp) + f, f2 + f3);
+        rectF.set(f, f2, (14.0f * fDp) + (6.0f * fDp) + this.t.measureText(str) + (14.0f * fDp) + f, f2 + f3);
         this.p.setColor(z ? -15326406 : -15656404);
         float f4 = f3 / 2.0f;
         canvas.drawRoundRect(rectF, f4, f4, this.p);
@@ -847,16 +1114,33 @@ public class NavegacionEscena3741 {
         float f6 = f2 + f4;
         int i2 = z ? this.acento : -7035976;
         if (i == 0) {
-            casaIcon(canvas, f5, f6, fDp * 7.0f, i2);
+            casaIcon(canvas, f5, f6, fDp * 4.6f, i2);
         } else if (i == 1) {
-            maletinIcon(canvas, f5, f6, fDp * 7.0f, i2);
+            maletinIcon(canvas, f5, f6, fDp * 4.6f, i2);
+        } else if (i == 3) {
+            rayoIcon(canvas, f5, f6, fDp * 4.6f, i2);
         } else {
-            relojIcon(canvas, f5, f6, fDp * 7.0f, i2);
+            relojIcon(canvas, f5, f6, fDp * 4.6f, i2);
         }
         this.t.setTextAlign(Paint.Align.LEFT);
         this.t.setColor(z ? -1906448 : -4799791);
-        canvas.drawText(str, f + (fDp * 26.0f), f6 + (this.t.getTextSize() * 0.35f), this.t);
+        canvas.drawText(str, f + (fDp * 23.0f), f6 + (this.t.getTextSize() * 0.35f), this.t);
         return rectF.right;
+    }
+
+    /* v128: rayo del chip «Cargadores». */
+    private void rayoIcon(Canvas canvas, float f, float f2, float f3, int i) {
+        this.p.setColor(i);
+        this.p.setStyle(Paint.Style.FILL);
+        this.icono.reset();
+        this.icono.moveTo(f + (0.25f * f3), f2 - f3);
+        this.icono.lineTo(f - (0.55f * f3), f2 + (0.1f * f3));
+        this.icono.lineTo(f - (0.05f * f3), f2 + (0.1f * f3));
+        this.icono.lineTo(f - (0.3f * f3), f2 + f3);
+        this.icono.lineTo(f + (0.55f * f3), f2 - (0.15f * f3));
+        this.icono.lineTo(f + (0.05f * f3), f2 - (0.15f * f3));
+        this.icono.close();
+        canvas.drawPath(this.icono, this.p);
     }
 
     private void casaIcon(Canvas canvas, float f, float f2, float f3, int i) {
@@ -1153,6 +1437,9 @@ public class NavegacionEscena3741 {
         float fDp = dp();
         this.panel.setEmpty();
         this.mapR.setEmpty();
+        /* GPS apagado: la caja del mapa ya no existe. Sin esto, rectMapaVisible
+           conservaba la última posición y el mapa 3D seguía pintado encima. */
+        this.rectMapaVisible.setEmpty();
         this.vozR.setEmpty();
         this.vistaR.setEmpty();
         this.senalR.setEmpty();
@@ -1162,6 +1449,7 @@ public class NavegacionEscena3741 {
         this.chipCasa.setEmpty();
         this.chipTrabajo.setEmpty();
         this.chipRecientes.setEmpty();
+        this.chipCargadores.setEmpty();
         float f3 = 14.0f * fDp;
         this.offR.set(f3, f3, (212.0f * fDp) + f3, (48.0f * fDp) + f3);
         glass(canvas, this.offR, 16.0f * fDp);
@@ -1332,6 +1620,11 @@ public class NavegacionEscena3741 {
         LinearLayout.LayoutParams layoutParams6 = new LinearLayout.LayoutParams(0, -2, 1.0f);
         layoutParams6.leftMargin = i2;
         linearLayout4.addView(buttonQuickButton2, layoutParams6);
+        Button buttonCargadores = quickButton("Cargadores", false);
+        LinearLayout.LayoutParams layoutParamsCarga = new LinearLayout.LayoutParams(0, -2, 1.0f);
+        layoutParamsCarga.leftMargin = i2;
+        linearLayout4.addView(buttonCargadores, layoutParamsCarga);
+        layoutParams5.topMargin = i5;
         linearLayout.addView(linearLayout4, layoutParams5);
         buttonQuickButton.setOnClickListener(new View.OnClickListener() { // from class: com.nebulosa.carlauncher.NavegacionEscena3741$$ExternalSyntheticLambda11
             @Override // android.view.View.OnClickListener
@@ -1343,6 +1636,12 @@ public class NavegacionEscena3741 {
             @Override // android.view.View.OnClickListener
             public final void onClick(View view) {
                 NavegacionEscena3741.this.m9x2da35c65(lugarFavorito2, view);
+            }
+        });
+        buttonCargadores.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                NavegacionEscena3741.this.abrirCargadores();
             }
         });
         ScrollView scrollView = new ScrollView(this.ui);
@@ -2194,6 +2493,73 @@ public class NavegacionEscena3741 {
         dialog.dismiss();
     }
 
+    /* v108: cancelar la ruta activa desde el panel. */
+    public void cancelarDestino() {
+        try {
+            borrarRuta();
+        } catch (Throwable unused) {
+        }
+    }
+
+    /* v108: Casa y Trabajo (un toque para ir, pulsación larga para guardar). */
+    public RutaEvApi.Lugar favorito(String clave) {
+        try {
+            return this.destinos.favorito(clave);
+        } catch (Throwable unused) {
+            return null;
+        }
+    }
+
+    public boolean guardarFavoritoAqui(String clave) {
+        try {
+            Location ubicacion = this.gps.ultima();
+            if (ubicacion == null) {
+                return false;
+            }
+            String nombre = "casa".equals(clave) ? "Casa" : "Trabajo";
+            this.destinos.setFavorito(clave, DestinosNavegacion3742.lugar(
+                    ubicacion.getLatitude(), ubicacion.getLongitude(), nombre, ""));
+            return true;
+        } catch (Throwable unused) {
+            return false;
+        }
+    }
+
+    /* v99: últimos destinos para el buscador del panel. */
+    public java.util.List<RutaEvApi.Lugar> recientes() {
+        try {
+            return this.destinos.recientes();
+        } catch (Throwable unused) {
+            return new java.util.ArrayList<RutaEvApi.Lugar>();
+        }
+    }
+
+    /* v98: voz y velocidad para el panel. */
+    public boolean vozSilenciada() {
+        try {
+            return this.voz.silenciado();
+        } catch (Throwable unused) {
+            return false;
+        }
+    }
+
+    public boolean alternarVoz() {
+        try {
+            return this.voz.toggleSilencio();
+        } catch (Throwable unused) {
+            return false;
+        }
+    }
+
+    public float velocidadKmh() {
+        return this.velocidad;
+    }
+
+    /* v97: desde el panel flotante se elige destino sin usar el diálogo. */
+    public void elegirDestino(RutaEvApi.Lugar lugar) {
+        seleccionar(lugar);
+    }
+
     private void seleccionar(RutaEvApi.Lugar lugar) {
         if (lugar == null) {
             return;
@@ -2517,96 +2883,4 @@ public class NavegacionEscena3741 {
         }
         return String.format(Locale.US, "%.0f m", Double.valueOf(d));
     }
-    /* v123: curvatura de la ruta por delante, para que la animación de la
-       carretera dibuje las curvas de verdad. -1 = izquierda, +1 = derecha. */
-    private float curvaturaValor;
-    private long curvaturaMs;
-    private int curvaturaIndice;
-
-    public float curvatura() {
-        long ahora = System.currentTimeMillis();
-        if (ahora - this.curvaturaMs < 400L) {
-            return this.curvaturaValor;
-        }
-        this.curvaturaMs = ahora;
-        this.curvaturaValor = calcularCurvatura();
-        return this.curvaturaValor;
-    }
-
-    private float calcularCurvatura() {
-        try {
-            if (this.gps == null || !this.gps.tieneDestino()) {
-                this.curvaturaIndice = 0;
-                return 0.0f;
-            }
-            ArrayList<double[]> puntos = this.gps.ruta();
-            Location aqui = this.gps.ultima();
-            if (puntos == null || puntos.size() < 4 || aqui == null) {
-                return 0.0f;
-            }
-            /* Punto de la ruta más cercano al coche, buscando alrededor del
-               último encontrado (no se recorre toda la ruta cada vez). */
-            int centro = Math.max(0, Math.min(this.curvaturaIndice, puntos.size() - 1));
-            int desde = Math.max(0, centro - 60);
-            int hasta = Math.min(puntos.size() - 1, centro + 300);
-            int mejor = centro;
-            double mejorDist = Double.MAX_VALUE;
-            double lat = aqui.getLatitude();
-            double lon = aqui.getLongitude();
-            for (int i = desde; i <= hasta; i++) {
-                double[] punto = puntos.get(i);
-                double dLat = punto[0] - lat;
-                double dLon = (punto[1] - lon) * Math.cos(Math.toRadians(lat));
-                double d2 = (dLat * dLat) + (dLon * dLon);
-                if (d2 < mejorDist) {
-                    mejorDist = d2;
-                    mejor = i;
-                }
-            }
-            this.curvaturaIndice = mejor;
-            /* 300 m por delante desde ahí. */
-            double recorrido = 0.0d;
-            int finalIndice = mejor;
-            while (finalIndice + 1 < puntos.size() && recorrido < 300.0d) {
-                recorrido += distancia(puntos.get(finalIndice), puntos.get(finalIndice + 1));
-                finalIndice++;
-            }
-            int a = Math.max(0, mejor - 2);
-            int b = Math.min(puntos.size() - 1, mejor + 2);
-            int c = Math.max(0, finalIndice - 2);
-            int d = Math.min(puntos.size() - 1, finalIndice);
-            double ahora = rumbo(puntos.get(a), puntos.get(b));
-            double alli = rumbo(puntos.get(c), puntos.get(d));
-            double delta = alli - ahora;
-            while (delta > 180.0d) {
-                delta -= 360.0d;
-            }
-            while (delta < -180.0d) {
-                delta += 360.0d;
-            }
-            /* 70° de giro = curvatura máxima en pantalla. */
-            return (float) Math.max(-1.0d, Math.min(1.0d, delta / 70.0d));
-        } catch (Throwable ignorado) {
-            return 0.0f;
-        }
-    }
-
-    private static double rumbo(double[] p1, double[] p2) {
-        double radianes = Math.toRadians(p2[1] - p1[1]);
-        double y = Math.sin(radianes) * Math.cos(Math.toRadians(p2[0]));
-        double x = Math.cos(Math.toRadians(p1[0])) * Math.sin(Math.toRadians(p2[0]))
-                - Math.sin(Math.toRadians(p1[0])) * Math.cos(Math.toRadians(p2[0]))
-                * Math.cos(radianes);
-        return (Math.toDegrees(Math.atan2(y, x)) + 360.0d) % 360.0d;
-    }
-
-    private static double distancia(double[] p1, double[] p2) {
-        double dLat = Math.toRadians(p2[0] - p1[0]);
-        double dLon = Math.toRadians(p2[1] - p1[1]);
-        double a = Math.sin(dLat / 2.0d) * Math.sin(dLat / 2.0d)
-                + Math.cos(Math.toRadians(p1[0])) * Math.cos(Math.toRadians(p2[0]))
-                * Math.sin(dLon / 2.0d) * Math.sin(dLon / 2.0d);
-        return 6371000.0d * 2.0d * Math.atan2(Math.sqrt(a), Math.sqrt(1.0d - a));
-    }
-
 }

@@ -251,6 +251,15 @@ public final class AccesosSplit {
         return false;
     }
 
+    /* v100: icono de un acceso para los diálogos de Split. */
+    static Drawable iconoEntrada(Context context, Entrada entrada) {
+        try {
+            return icono(context, entrada);
+        } catch (Throwable unused) {
+            return null;
+        }
+    }
+
     public static void rellenarTarjeta(final Activity activity, LinearLayout linearLayout, int i, int i2, final Runnable runnable) {
         if (Build.VERSION.SDK_INT < 25) {
             anadirTexto(activity, linearLayout, "La pantalla dividida necesita Android 7.1 o superior.", i2, 12.5f);
@@ -632,6 +641,12 @@ public final class AccesosSplit {
     }
 
     static boolean lambda$crearCelda$4(Activity activity, Entrada entrada, Runnable runnable, View view) {
+        mostrarOpciones(activity, entrada, runnable);
+        return true;
+    }
+
+    /* v100: la misma hoja de opciones, accesible desde el diálogo de Split. */
+    static boolean mostrarOpcionesPublico(Activity activity, Entrada entrada, Runnable runnable) {
         mostrarOpciones(activity, entrada, runnable);
         return true;
     }

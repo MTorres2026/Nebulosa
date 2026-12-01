@@ -54,7 +54,10 @@ public final class EstadoBateriaEv {
                 .putFloat(Tema.K_EV_SOC_ANCLA, pct)
                 .putFloat(Tema.K_EV_SOC_ANCLA_M, p.getFloat(Tema.K_DIST_TOTAL, 0.0f))
                 .putLong(Tema.K_EV_SOC_ANCLA_TS, System.currentTimeMillis())
-                .apply();
+                .commit();
+        /* v213: el % puesto a mano va al log de batería al momento. */
+        RegistroBateria.guardar(context, pct, autonomiaKm(context, pct),
+                p.getFloat(Tema.K_DIST_TOTAL, 0.0f), "manual");
     }
 
     /* Autonomía = SOC × capacidad / consumo. NaN si no hay SOC. */

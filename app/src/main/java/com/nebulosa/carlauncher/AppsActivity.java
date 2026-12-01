@@ -33,12 +33,21 @@ public class AppsActivity extends Activity {
     private EditText buscador;
     private final List<AppEntry> todas = new ArrayList();
     private final List<AppEntry> visibles = new ArrayList();
+    /* v192: si se entra desde un botón (RadioVM…), el toque guarda la app para
+       ese botón en lugar de abrirla. */
+    private String elegirPara = "";
 
     @Override // android.app.Activity
     protected void onCreate(Bundle bundle) {
         super.onCreate(bundle);
         getWindow().addFlags(128);
         setContentView(R.layout.activity_apps);
+        String para = getIntent() == null ? null : getIntent().getStringExtra("elegir_para");
+        this.elegirPara = para == null ? "" : para;
+        if (this.elegirPara.length() > 0) {
+            Toast.makeText(this, "Toca la app que abrirá el botón " + this.elegirPara.toUpperCase(java.util.Locale.getDefault()),
+                    Toast.LENGTH_LONG).show();
+        }
         GridView gridView = (GridView) findViewById(R.id.gridApps);
         this.buscador = (EditText) findViewById(R.id.buscador);
         findViewById(R.id.btnVolver).setOnClickListener(new View.OnClickListener() { // from class: com.nebulosa.carlauncher.AppsActivity.1
@@ -90,6 +99,12 @@ public class AppsActivity extends Activity {
 
     void m19lambda$onCreate$1$comnebulosacarlauncherAppsActivity(AdapterView adapterView, View view, int i, long j) {
         AppEntry appEntry = this.visibles.get(i);
+        if (this.elegirPara.length() > 0) {
+            Tema.prefs(this).edit().putString(Tema.K_APP_RADIO, appEntry.paquete).apply();
+            Toast.makeText(this, appEntry.etiqueta + " asignada al botón", Toast.LENGTH_SHORT).show();
+            finish();
+            return;
+        }
         Intent launchIntentForPackage = getPackageManager().getLaunchIntentForPackage(appEntry.paquete);
         if (launchIntentForPackage != null) {
             startActivity(launchIntentForPackage);
