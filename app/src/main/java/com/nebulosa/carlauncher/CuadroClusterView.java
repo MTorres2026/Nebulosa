@@ -815,7 +815,11 @@ public class CuadroClusterView extends View {
         canvas.drawText(modo, caja.centerX(), caja.centerY() + (altoChip * 0.16f), t);
         t.setTextAlign(Paint.Align.LEFT);
 
-        /* Batería y autonomía, en una línea fina debajo. */
+        /* Batería y autonomía, en una línea fina debajo. En coordenadas
+           propias: el bloque del número ya no las define aquí. */
+        float x = w * 0.055f;
+        float y = h * 0.20f;
+        t.setTextAlign(Paint.Align.LEFT);
         t.setTextSize(h * 0.075f);
         t.setColor(0xFFD5DEE8);
         String bateria = Float.isNaN(bateriaPct) ? "" : Math.round(bateriaPct) + " %";
