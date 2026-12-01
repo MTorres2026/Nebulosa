@@ -1141,6 +1141,13 @@ public class MainActivity extends Activity {
 
     private void aplicarTema() {
         aplicarEscenaDelFondo();
+        /* v218: los datos de autonomía/batería van solo en la tarjeta de la
+           izquierda; la fila del centro se queda oculta siempre. */
+        View filaDatosCentro = findViewById(R.id.val_autonomia);
+        if (filaDatosCentro != null && filaDatosCentro.getParent() instanceof View
+                && ((View) filaDatosCentro.getParent()).getParent() instanceof View) {
+            ((View) ((View) filaDatosCentro.getParent()).getParent()).setVisibility(View.GONE);
+        }
         this.fondo.setPreset(Tema.fondo(this));
         boolean zEsClaro = Tema.esClaro(this);
         this.claro = zEsClaro;
@@ -1343,18 +1350,27 @@ public class MainActivity extends Activity {
         mostrarEscenaCarretera(true);
     }
 
+    /* v218: el panel de velocidad suelto se retiró de la pantalla: el cuadro ya
+       lleva su velocidad y había tres velocímetros a la vez. */
     private void sincronizarPanelVelocidad(boolean z, float f) {
         View view = this.panelVelocidadDigital;
         if (view == null) {
             return;
         }
-        view.setVisibility(z ? 0 : 8);
-        view.setAlpha(f);
+        view.setVisibility(8);
     }
 
     private void mostrarEscenaCarretera(boolean z) {
         FondoNebulosaView fondoNebulosaView;
         if (ocultarCocheFondosNormales3717() || (fondoNebulosaView = this.fondo) == null || this.carreteraAnimada == null) {
+            return;
+        }
+        /* v218: el coche grande dibujado («de mala manera») ya no se pinta encima
+           del cuadro. El cuadro es la pantalla: su escena, sus km/h y su ficha de
+           GPS. Aquí solo queda oculto para no tapar nada. */
+        if (z) {
+            this.carreteraAnimada.setVisibility(8);
+            sincronizarPanelVelocidad(false, 0.0f);
             return;
         }
         if (this.escenaCarreteraActiva == z) {
@@ -1724,23 +1740,10 @@ public class MainActivity extends Activity {
                 : "máx " + Math.round(Tema.convertirVelocidad(this, max)) + " " + unidad);
     }
 
+    /* v218: la fila de autonomía/batería del centro ya no se pinta (los mismos
+       datos están en la tarjeta de la izquierda). El método se queda vacío para
+       no volver a mostrarla al llegar datos nuevos. */
     private void ajustarFilaDatosTarjeta() {
-        try {
-            if (this.valAutonomia == null) {
-                return;
-            }
-            String autonomia = String.valueOf(this.valAutonomia.getText()).trim();
-            String voltaje = this.valVoltaje == null ? "" : String.valueOf(this.valVoltaje.getText()).trim();
-            String combustible = this.valCombustible == null ? "" : String.valueOf(this.valCombustible.getText()).trim();
-            boolean vacio = autonomia.startsWith("--") && voltaje.startsWith("--") && combustible.startsWith("--");
-            View columna = (View) this.valAutonomia.getParent();
-            View fila = columna == null ? null : (View) columna.getParent();
-            if (fila != null) {
-                fila.setVisibility(vacio ? View.GONE : View.VISIBLE);
-            }
-        } catch (Throwable ignorado) {
-            // si la estructura cambia, se queda como está
-        }
     }
 
     /* v138: las alas llevan SIEMPRE datos reales. Primero los del coche (OBD:
@@ -3968,8 +3971,12 @@ public class MainActivity extends Activity {
         /* v217: consumo en kWh/100 km (el coche es eléctrico; en litros no tenía
            ningún sentido). Es el consumo de referencia configurado, marcado con
            «~» porque es una estimación y no una medición del viaje. */
-        float kwh100 = Tema.consumoEvWhKm(this) / 10.0f;
-        cluster.setConsumo(String.format(java.util.Locale.getDefault(), "~ %.1f kWh/100", kwh100));
+        if (Tema.esEv(this)) {
+            float kwh100 = Tema.consumoEvWhKm(this) / 10.0f;
+            cluster.setConsumo(String.format(java.util.Locale.getDefault(), "~ %.1f kWh/100 km", kwh100));
+        } else {
+            cluster.setConsumo("");
+        }
         /* v184: la caja de energía se refresca junto al cuadro. */
         pintarEnergia();
 
