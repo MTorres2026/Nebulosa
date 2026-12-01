@@ -21,18 +21,6 @@
                                     <TextView android:textSize="12sp" android:textColor="#ffb6c2d1" android:id="@+id/fuente_vel" android:visibility="gone" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="GPS" />
                                 </LinearLayout>
                                 <LinearLayout android:id="@+id/panel_energia" android:orientation="horizontal" android:gravity="center_vertical" android:baselineAligned="false" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" />
-                                <!-- v220: apuntar la carga del coche, un toque. -->
-                                <Button
-                                    android:id="@+id/btn_apuntar_carga"
-                                    android:layout_width="match_parent"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginTop="4dp"
-                                    android:minHeight="44dp"
-                                    android:textSize="13sp"
-                                    android:paddingLeft="10dp"
-                                    android:paddingRight="10dp"
-                                    android:contentDescription="Apuntar cuánta batería tiene el coche tras cargar"
-                                    android:text="⚡ Cargado: apuntar %"/>
                                 <!-- v213: el velocímetro redondo se oculta (el código lo sigue alimentando) y en su hueco van 6 accesos directos (3 x 2). -->
                                 <com.nebulosa.carlauncher.GaugeView android:id="@+id/gauge_vel" android:visibility="gone" android:layout_gravity="center_horizontal" android:layout_width="240dp" android:layout_height="240dp" />
                                 <LinearLayout android:id="@+id/grid_accesos_inicio" android:orientation="vertical" android:layout_gravity="center_horizontal" android:layout_marginTop="6dp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minWidth="234dp" android:minHeight="168dp" />

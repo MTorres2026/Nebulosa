@@ -94,42 +94,6 @@
             android:hint="p. ej. 142350"
             android:singleLine="true"
             android:inputType="numberDecimal"/>
-        <!-- v220: carga rápida desde la pantalla de inicio (un toque, sin formulario). -->
-        <TextView
-            android:textSize="13sp"
-            android:textColor="@color/texto_secundario"
-            android:id="@+id/lbl_carga_rapida"
-            android:visibility="gone"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:text="Carga rápida: solo el % del coche"/>
-        <LinearLayout
-            android:orientation="horizontal"
-            android:id="@+id/fila_carga_rapida"
-            android:visibility="gone"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp">
-            <EditText
-                android:textSize="18sp"
-                android:textColor="@color/texto"
-                android:textColorHint="@color/texto_secundario"
-                android:id="@+id/campo_carga_pct"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:hint="p. ej. 85"
-                android:singleLine="true"
-                android:inputType="numberDecimal"/>
-            <Button
-                android:id="@+id/btn_carga_rapida"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="10dp"
-                android:minHeight="52dp"
-                android:text="Apuntar carga"/>
-        </LinearLayout>
         <Button
             android:id="@+id/btn_guardar_rep"
             android:layout_width="match_parent"

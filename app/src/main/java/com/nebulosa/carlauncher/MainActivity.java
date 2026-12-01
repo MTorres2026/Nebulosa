@@ -656,17 +656,6 @@ public class MainActivity extends Activity {
                 }
             });
         }
-        /* v220: «Cargado: apuntar %» — abre el diálogo con el % ya escrito. */
-        View btnCarga = findViewById(R.id.btn_apuntar_carga);
-        if (btnCarga != null) {
-            btnCarga.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    dialogoEnergia();
-                }
-            });
-            btnCarga.setVisibility(Tema.esEv(this) ? View.VISIBLE : View.GONE);
-        }
         this.cuadroCluster = (CuadroClusterView) findViewById(R.id.cuadro_cluster);
         if (this.cuadroCluster != null) {
             this.cuadroCluster.setOyente(new CuadroClusterView.Oyente() {

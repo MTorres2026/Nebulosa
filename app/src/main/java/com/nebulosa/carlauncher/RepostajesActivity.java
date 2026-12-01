@@ -62,27 +62,6 @@ public class RepostajesActivity extends Activity {
             ((Button) findViewById(R.id.btn_guardar_rep)).setText("Guardar carga");
             this.spTipoCarga.setVisibility(View.VISIBLE);
             this.spTipoCarga.setAdapter(new ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, TIPOS_CARGA));
-            /* v220: la clave es apuntar el % cada vez que se carga, sin formulario. */
-            findViewById(R.id.lbl_carga_rapida).setVisibility(View.VISIBLE);
-            findViewById(R.id.fila_carga_rapida).setVisibility(View.VISIBLE);
-            final EditText campoPct = (EditText) findViewById(R.id.campo_carga_pct);
-            final float actual = EstadoBateriaEv.obtener(this).pct;
-            if (!Float.isNaN(actual)) {
-                campoPct.setText(String.valueOf(Math.round(actual)));
-                campoPct.setSelection(campoPct.getText().length());
-            }
-            findViewById(R.id.btn_carga_rapida).setOnClickListener(new View.OnClickListener() {
-                @Override // android.view.View.OnClickListener
-                public void onClick(View view) {
-                    float pct = leerNumero(campoPct);
-                    if (pct < 0.0f || pct > 100.0f) {
-                        Toast.makeText(RepostajesActivity.this, "Escribe el % que marca el coche (0-100)", Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    apuntarCargaRapida(pct);
-                    campoPct.setText("");
-                }
-            });
         }
         findViewById(R.id.btn_volver_r).setOnClickListener(new View.OnClickListener() {
             @Override // android.view.View.OnClickListener
@@ -164,60 +143,6 @@ public class RepostajesActivity extends Activity {
         this.campoOdometro.setText("");
         pintar();
         Toast.makeText(this, this.esEv ? "Carga guardada" : "Repostaje guardado", 0).show();
-    }
-
-    /**
-     * v220: «he cargado, el coche marca N %». Reancla la batería (lo mismo que el
-     * diálogo de energía, pero sin preguntar nada más) y deja la carga en el
-     * histórico con los kWh y el coste estimados: los km que faltaban desde la
-     * carga anterior, por el consumo de referencia.
-     */
-    private void apuntarCargaRapida(float pct) {
-        float metros = Tema.prefs(this).getFloat(Tema.K_DIST_TOTAL, 0.0f);
-        RegistroBateria.Apunte anterior = RegistroBateria.ultimo(this);
-        float kwhEstimados = 0.0f;
-        if (anterior != null && !Float.isNaN(anterior.metrosTotales) && metros > anterior.metrosTotales) {
-            kwhEstimados = ((metros - anterior.metrosTotales) / 1000.0f)
-                    * (Tema.consumoEvWhKm(this) / 1000.0f);
-        }
-        /* Precio: el de la última carga apuntada; si no hay, 0 (sin inventar). */
-        float precioKwh = ultimoPrecioKwh();
-        if (kwhEstimados > 0.05f) {
-            /* Mismo formato que una carga manual: E;millis;kWh;€/kWh;odómetro;tipo(0=casa). */
-            this.registros.add("E;" + System.currentTimeMillis() + ";" + kwhEstimados + ";"
-                    + precioKwh + ";0;0");
-            Collections.sort(this.registros);
-            persistir();
-        }
-        EstadoBateriaEv.fijarAncla(this, pct);
-        pintarEnergiaTrasCarga();
-        Toast.makeText(this, "Carga apuntada: " + Math.round(pct) + " %"
-                + (kwhEstimados > 0.05f ? " · ~" + String.format(this.es, "%.1f", kwhEstimados) + " kWh" : ""),
-                Toast.LENGTH_LONG).show();
-    }
-
-    /* v220: €/kWh de la última carga del histórico; 0 si no hay ninguna. */
-    private float ultimoPrecioKwh() {
-        for (int i = this.registros.size() - 1; i >= 0; i--) {
-            String reg = this.registros.get(i);
-            if (reg != null && reg.startsWith("E;")) {
-                String[] partes = reg.split(";");
-                if (partes.length >= 4) {
-                    try {
-                        return Float.parseFloat(partes[3]);
-                    } catch (NumberFormatException ignorado) {
-                        return 0.0f;
-                    }
-                }
-            }
-        }
-        return 0.0f;
-    }
-
-    /* v220: el resumen y el log de batería se refrescan al apuntar la carga. */
-    private void pintarEnergiaTrasCarga() {
-        cargar();
-        pintar();
     }
 
     private void pintar() {
