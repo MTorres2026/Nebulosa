@@ -89,6 +89,9 @@ public class CuadroClusterView extends View {
     private boolean calculando;
     private float curvaObjetivo;
     private float curvaSuave;
+    /* v223: qué velocímetro se dibuja en el cuadro. 0 = el número blanco de
+       siempre; 1 = esfera con aguja. Uno u otro, nunca los dos. */
+    private int estiloVelocimetro = ESTILO_NUMERO;
     /* v222: estelas de velocidad sobre el asfalto de la foto. Son lo que da la
        sensación de avance sin mover ni un píxel del fondo. */
     private float estelasFase;
@@ -206,6 +209,15 @@ public class CuadroClusterView extends View {
             this.consumoMostrar = limpio;
             invalidate();
         }
+    }
+
+    /** v223: número blanco grande (el de siempre). */
+    public static final int ESTILO_NUMERO = 0;
+    /** v223: esfera con aguja, dibujada en el mismo hueco. */
+    public static final int ESTILO_ESFERA = 1;
+
+    public void setEstiloVelocimetro(int estilo) {
+        this.estiloVelocimetro = estilo == ESTILO_ESFERA ? ESTILO_ESFERA : ESTILO_NUMERO;
     }
 
     public void setMarcha(String marcha, String modo) {
@@ -651,6 +663,19 @@ public class CuadroClusterView extends View {
     }
 
     private void dibujarVelocidad(Canvas canvas, float w, float h) {
+        if (this.estiloVelocimetro == ESTILO_ESFERA) {
+            dibujarEsfera(canvas, w, h);
+        } else {
+            dibujarNumero(canvas, w, h);
+        }
+
+        /* v215: la marcha y el modo ya no se pegan al número (lo tapaban);
+           se colocan arriba a la derecha, en la zona libre del cielo. */
+        dibujarChips(canvas, w, h);
+    }
+
+    /* v223: el número blanco grande de siempre, tal cual estaba. */
+    private void dibujarNumero(Canvas canvas, float w, float h) {
         float x = w * 0.055f;
         float y = h * 0.20f;
         t.setTextAlign(Paint.Align.LEFT);
@@ -661,9 +686,79 @@ public class CuadroClusterView extends View {
         t.setTextSize(h * 0.085f);
         t.setColor(SUAVE);
         canvas.drawText(unidad, x + anchoNum + (w * 0.012f), y, t);
+    }
 
-        /* v215: la marcha y el modo ya no se pegan al número (lo tapaban);
-           se colocan arriba a la derecha, en la zona libre del cielo. */
+    /**
+     * v223: esfera con aguja en el MISMO hueco del número (no encima). Se calcula
+     * siempre con el lado más corto y se ancla arriba a la izquierda, así que es
+     * redonda aunque la caja sea ancha. La cifra va dentro, blanca: la aguja da
+     * el contexto, el número sigue siendo el dato.
+     */
+    private void dibujarEsfera(Canvas canvas, float w, float h) {
+        float r = Math.min(w * 0.10f, h * 0.19f);
+        if (r < 6.0f) {
+            return;
+        }
+        float cx = w * 0.055f + r;
+        float cy = h * 0.035f + r;
+
+        /* Disco: fondo oscuro para que se lea sobre el cielo de la foto. */
+        p.setStyle(Paint.Style.FILL);
+        p.setShader(new RadialGradient(cx, cy - (r * 0.25f), r * 1.25f,
+                0xF0101A26, 0xE6070C12, Shader.TileMode.CLAMP));
+        canvas.drawCircle(cx, cy, r, p);
+        p.setShader(null);
+
+        /* Aro exterior y marcas cada 20 km/h hasta 160. */
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(Math.max(1.2f, r * 0.055f));
+        p.setColor(0x552E9BE6);
+        canvas.drawCircle(cx, cy, r * 0.985f, p);
+
+        int maxKmh = 160;
+        float inicio = 135.0f;
+        float barrido = 270.0f;
+        for (int v = 0; v <= maxKmh; v += 20) {
+            float ang = (float) Math.toRadians(inicio + (barrido * (v / (float) maxKmh)));
+            boolean mayor = (v % 40 == 0);
+            float r1 = r * (mayor ? 0.82f : 0.87f);
+            float r2 = r * 0.94f;
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(Math.max(1.0f, r * (mayor ? 0.035f : 0.022f)));
+            p.setColor(mayor ? 0x99C8D4E2 : 0x66C8D4E2);
+            canvas.drawLine(cx + (r1 * (float) Math.cos(ang)), cy + (r1 * (float) Math.sin(ang)),
+                    cx + (r2 * (float) Math.cos(ang)), cy + (r2 * (float) Math.sin(ang)), p);
+        }
+
+        /* Aguja: se mueve con la velocidad, con un pequeño rebote del balanceo. */
+        float fraccion = Math.max(0.0f, Math.min(1.0f, this.velocidadKmh / (float) maxKmh));
+        float angAguja = (float) Math.toRadians(inicio + (barrido * fraccion));
+        float largo = r * 0.70f;
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeCap(Paint.Cap.ROUND);
+        p.setStrokeWidth(Math.max(1.6f, r * 0.060f));
+        p.setColor(0xFFFF6B5C);
+        canvas.drawLine(cx - (r * 0.10f * (float) Math.cos(angAguja)),
+                cy - (r * 0.10f * (float) Math.sin(angAguja)),
+                cx + (largo * (float) Math.cos(angAguja)),
+                cy + (largo * (float) Math.sin(angAguja)), p);
+        /* Eje. */
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(0xFFE7EEF7);
+        canvas.drawCircle(cx, cy, Math.max(1.4f, r * 0.070f), p);
+
+        /* La cifra, dentro de la esfera y debajo del eje (la aguja no la tapa). */
+        t.setTextAlign(Paint.Align.CENTER);
+        t.setColor(BLANCO);
+        t.setTextSize(r * 0.62f);
+        canvas.drawText(String.valueOf(Math.round(velocidadKmh)), cx, cy + (r * 0.62f), t);
+        t.setTextSize(r * 0.23f);
+        t.setColor(SUAVE);
+        canvas.drawText(unidad, cx, cy + (r * 0.86f), t);
+        t.setTextAlign(Paint.Align.LEFT);
+    }
+
+    private void dibujarChips(Canvas canvas, float w, float h) {
         float altoChip = h * 0.13f;
         float yChip = h * 0.035f;
         float anchoMarcha = (altoChip * 0.78f);

@@ -14,45 +14,39 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 /**
- * v129: elegir qué velocímetro se ve en la pantalla principal.
+ * v223: elegir qué velocímetro se ve EN EL CUADRO (el que de verdad se pinta).
  *
- * Guarda un número en las preferencias (`gauge_estilo`): 0…4 son los cinco
- * diseños y −1 significa «aleatorio» (uno distinto cada vez que se abre).
+ * Dos opciones y solo dos: el número blanco grande de siempre, o una esfera con
+ * aguja en su mismo hueco. Nunca las dos a la vez. Se guarda en
+ * `cuadro_velocimetro`.
+ *
+ * Antes esta pantalla ofrecía siete diseños, pero alimentaba un velocímetro que
+ * está oculto desde la v213: la opción existía y no se veía en ninguna parte.
  */
 final class SelectorVelocimetro {
 
-    private static final String CLAVE = "gauge_estilo";
+    /* v223: la clave que elige el velocímetro DEL CUADRO (el que se ve de verdad).
+       La antigua `gauge_estilo` pintaba un velocímetro oculto desde la v213. */
+    static final String CLAVE_CUADRO = "cuadro_velocimetro";
 
-    static final String[] NOMBRES = {
-            "Cluster completo",
-            "Minimalista lineal",
-            "Sobrio digital",
-            "Analógico clásico",
-            "Compacto (widget)",
-            "Cluster con alas",
-            "Aleatorio"
+    static final String[] NOMBRES_CUADRO = {
+            "Número grande (el de siempre)",
+            "Esfera con aguja"
     };
 
-    private static final int ESTILOS = 6;
+
+    /** v223: 0 = número blanco, 1 = esfera con aguja. */
+    static int estiloCuadro(Context contexto) {
+        return Tema.prefs(contexto).getInt(CLAVE_CUADRO, CuadroClusterView.ESTILO_NUMERO)
+                == CuadroClusterView.ESTILO_ESFERA
+                ? CuadroClusterView.ESTILO_ESFERA : CuadroClusterView.ESTILO_NUMERO;
+    }
+
+    private static String nombreCuadro(Context contexto) {
+        return NOMBRES_CUADRO[estiloCuadro(contexto)];
+    }
 
     private SelectorVelocimetro() {
-    }
-
-    /** Estilo que hay que pintar ahora mismo (resuelve el aleatorio). */
-    static int estiloActual(Context contexto) {
-        int guardado = Tema.prefs(contexto).getInt(CLAVE, 0);
-        if (guardado < 0) {
-            return (int) (Math.random() * ESTILOS);
-        }
-        return Math.max(0, Math.min(GaugeView.ESTILO_ALAS, guardado));
-    }
-
-    private static String nombreGuardado(Context contexto) {
-        int guardado = Tema.prefs(contexto).getInt(CLAVE, 0);
-        if (guardado < 0) {
-            return NOMBRES[6];
-        }
-        return NOMBRES[Math.max(0, Math.min(ESTILOS - 1, guardado))];
     }
 
     /** Pone la fila «Velocímetro» en Ajustes, la primera de la lista. */
@@ -72,7 +66,7 @@ final class SelectorVelocimetro {
 
             Button boton = new Button(actividad);
             boton.setAllCaps(false);
-            boton.setText("🔵 Velocímetro: " + nombreGuardado(actividad));
+            boton.setText("🔵 Velocímetro: " + nombreCuadro(actividad));
             boton.setTextSize(15.0f);
             boton.setGravity(Gravity.CENTER_VERTICAL);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -107,7 +101,11 @@ final class SelectorVelocimetro {
         return null;
     }
 
-    /** Diálogo con una miniatura de verdad por estilo. */
+    /**
+     * v223: diálogo con las dos opciones que de verdad se pintan en el cuadro.
+     * La antigua lista de siete estilos no servía: alimentaba un velocímetro
+     * oculto desde la v213.
+     */
     private static void abrir(final Activity actividad, final Button boton) {
         float densidad = actividad.getResources().getDisplayMetrics().density;
         final AlertDialog[] hueco = new AlertDialog[1];
@@ -117,34 +115,27 @@ final class SelectorVelocimetro {
         int relleno = Math.round(10.0f * densidad);
         contenedor.setPadding(relleno, relleno, relleno, relleno);
 
-        for (int i = 0; i < ESTILOS; i++) {
+        for (int i = 0; i < NOMBRES_CUADRO.length; i++) {
             final int estilo = i;
             LinearLayout fila = new LinearLayout(actividad);
             fila.setOrientation(LinearLayout.HORIZONTAL);
             fila.setGravity(Gravity.CENTER_VERTICAL);
             fila.setPadding(relleno, relleno, relleno, relleno);
 
+            /* Miniatura: el número grande o la esfera, en cuadrado. */
             GaugeView muestra = new GaugeView(actividad);
             int tam = Math.round(96.0f * densidad);
-            /* El estilo con alas solo se entiende en ancho: miniatura apaisada. */
-            if (estilo == GaugeView.ESTILO_ALAS) {
-                muestra.setLayoutParams(new LinearLayout.LayoutParams(
-                        Math.round(168.0f * densidad), tam));
-            } else {
-                muestra.setLayoutParams(new LinearLayout.LayoutParams(tam, tam));
-            }
-            muestra.setEstilo(estilo);
+            muestra.setLayoutParams(new LinearLayout.LayoutParams(tam, tam));
+            muestra.setEstilo(estilo == CuadroClusterView.ESTILO_ESFERA
+                    ? GaugeView.ESTILO_ANALOGICO : GaugeView.ESTILO_SOBRIO);
             muestra.setColorAcento(Tema.colorAcento(actividad));
             muestra.setColoresTexto(0xFFEAF1F8, 0xFFB7C6D6);
             muestra.setRango(0.0f, 160.0f, 130.0f);
             muestra.setEtiqueta("", "km/h", 0);
             muestra.setValor(78.0f);
-            if (estilo == GaugeView.ESTILO_ALAS) {
-                muestra.setAlas("Autonomía", "320 km", "Batería 80 %", "Límite", "90", "Radar 500 m");
-            }
 
             TextView nombre = new TextView(actividad);
-            nombre.setText((estilo + 1) + ". " + NOMBRES[estilo]);
+            nombre.setText(NOMBRES_CUADRO[i]);
             nombre.setTextSize(15.0f);
             nombre.setTypeface(Typeface.DEFAULT_BOLD);
             nombre.setTextColor(0xFFEAF1F8);
@@ -159,8 +150,9 @@ final class SelectorVelocimetro {
             fila.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    Tema.prefs(actividad).edit().putInt(CLAVE, estilo).apply();
-                    boton.setText("🔵 Velocímetro: " + NOMBRES[estilo]);
+                    Tema.prefs(actividad).edit().putInt(CLAVE_CUADRO, estilo).apply();
+                    boton.setText("🔵 Velocímetro: " + NOMBRES_CUADRO[estilo]);
+                    actividad.setResult(Activity.RESULT_OK);
                     if (hueco[0] != null) {
                         hueco[0].dismiss();
                     }
@@ -169,29 +161,11 @@ final class SelectorVelocimetro {
             contenedor.addView(fila);
         }
 
-        TextView aleatorio = new TextView(actividad);
-        aleatorio.setText((ESTILOS + 1) + ". Aleatorio: uno distinto cada vez");
-        aleatorio.setTextSize(15.0f);
-        aleatorio.setTextColor(0xFF7FD4FF);
-        aleatorio.setPadding(relleno, relleno * 2, relleno, relleno);
-        aleatorio.setClickable(true);
-        aleatorio.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                Tema.prefs(actividad).edit().putInt(CLAVE, -1).apply();
-                boton.setText("🔵 Velocímetro: " + NOMBRES[6]);
-                if (hueco[0] != null) {
-                    hueco[0].dismiss();
-                }
-            }
-        });
-        contenedor.addView(aleatorio);
-
         ScrollView desplazable = new ScrollView(actividad);
         desplazable.addView(contenedor);
 
         hueco[0] = new AlertDialog.Builder(actividad)
-                .setTitle("Selecciona tu velocímetro")
+                .setTitle("Velocímetro del cuadro")
                 .setView(desplazable)
                 .setNegativeButton("Cerrar", (DialogInterface.OnClickListener) null)
                 .create();

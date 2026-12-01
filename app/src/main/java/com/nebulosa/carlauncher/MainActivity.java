@@ -1858,8 +1858,10 @@ public class MainActivity extends Activity {
         this.gaugeVel.setRango(0.0f, zUsarMph ? 160.0f : 260.0f, zUsarMph ? 124.0f : 200.0f);
         this.gaugeVel.setZonasVelocidad(true);
         this.gaugeVel.setEtiqueta("Velocidad", Tema.unidadVelocidad(this), 0);
-        /* v129: el estilo elegido en Ajustes (o aleatorio). */
-        this.gaugeVel.setEstilo(SelectorVelocimetro.estiloActual(this));
+        /* v223: el GaugeView de la tarjeta está oculto desde la v213 (su hueco
+           lo ocupan los accesos). El velocímetro elegido ahora se pinta en el
+           cuadro, así que aquí no hay nada que alimentar. */
+        this.gaugeVel.setEstilo(GaugeView.ESTILO_CLUSTER);
         /* v137: el ancho depende del estilo (alas = todo el ancho). */
         ViewGroup.LayoutParams lpGauge = this.gaugeVel.getLayoutParams();
         if (lpGauge != null) {
@@ -3978,6 +3980,8 @@ public class MainActivity extends Activity {
         if (cluster == null) {
             return;
         }
+        /* v223: el velocímetro del cuadro es el que se elige en Ajustes. */
+        cluster.setEstiloVelocimetro(SelectorVelocimetro.estiloCuadro(this));
         cluster.setVelocidad(Tema.convertirVelocidad(this, this.velocidadActualKmh), Tema.unidadVelocidad(this));
         cluster.setAcento(Tema.colorAcento(this));
         String autonomia = this.valAutonomia == null ? "" : String.valueOf(this.valAutonomia.getText()).trim();
