@@ -554,11 +554,16 @@ public class CuadroClusterView extends View {
         t.setColor(SUAVE);
         canvas.drawText(unidad, x + anchoNum + (w * 0.012f), y, t);
 
-        /* v178: junto al velocímetro, la marcha y el modo (D · ECO/HIGH). */
-        float cxChip = x + anchoNum + (w * 0.05f);
-        float altoChip = h * 0.15f;
-        float yChip = y - altoChip + (h * 0.012f);
+        /* v215: la marcha y el modo ya no se pegan al número (lo tapaban);
+           se colocan arriba a la derecha, en la zona libre del cielo. */
+        float altoChip = h * 0.13f;
+        float yChip = h * 0.035f;
         float anchoMarcha = (altoChip * 0.78f);
+        t.setTextSize(altoChip * 0.44f);
+        float anchoModoChip = t.measureText(modo) + (altoChip * 0.70f);
+        float xModoDerecha = w * 0.985f;
+        float xModo = xModoDerecha - anchoModoChip;
+        float cxChip = xModo - (w * 0.012f) - anchoMarcha;
         p.setStyle(Paint.Style.FILL);
         p.setColor(0xCC0E1620);
         caja.set(cxChip, yChip, cxChip + anchoMarcha, yChip + altoChip);
@@ -572,10 +577,9 @@ public class CuadroClusterView extends View {
         t.setColor(BLANCO);
         canvas.drawText(marcha, caja.centerX(), caja.centerY() + (altoChip * 0.22f), t);
 
-        float xModo = caja.right + (w * 0.012f);
         t.setTextSize(altoChip * 0.44f);
-        float anchoModo = t.measureText(modo) + (altoChip * 0.44f);
-        caja.set(xModo, yChip, xModo + anchoModo, yChip + altoChip);
+        float anchoModo = Math.max(anchoModoChip, t.measureText(modo) + (altoChip * 0.44f));
+        caja.set(xModoDerecha - anchoModo, yChip, xModoDerecha, yChip + altoChip);
         p.setStyle(Paint.Style.FILL);
         p.setColor(0xCC0E1620);
         canvas.drawRoundRect(caja, altoChip * 0.22f, altoChip * 0.22f, p);

@@ -73,6 +73,8 @@ public class MainActivity extends Activity {
             "fm.radiovm", "radiovm"
     };
     private static final String PAQUETE_WAZE = "com.Waze";
+    /* v215: el paquete real de Waze en el coche se guarda la primera vez. */
+    private static final String K_APP_WAZE = "app_waze";
     private static final int REQ_UBICACION = 42;
     /* v90: permiso «mostrar sobre otras apps» para el panel flotante. */
     private static final int REQ_OVERLAY_NAV = 4720;
@@ -3726,22 +3728,52 @@ public class MainActivity extends Activity {
             waze.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    if (!lanzarPaquete(new String[]{PAQUETE_WAZE}, null)) {
-                        /* Si Waze no responde con su paquete, se intenta por el
-                           enlace público de navegación. */
-                        if (!lanzarPaquete(new String[]{"com.google.android.apps.maps"}, null)) {
-                            Toast.makeText(MainActivity.this, "Waze no está instalado", Toast.LENGTH_SHORT).show();
-                        }
+                    /* v215: se busca por el NOMBRE «Waze» antes que por paquete, y
+                       si no está se avisa: no se abre Google Maps por su cuenta. */
+                    String waze = paquetePorNombre("waze");
+                    if (waze != null) {
+                        Tema.prefs(MainActivity.this).edit().putString(K_APP_WAZE, waze).apply();
+                    } else {
+                        waze = Tema.prefs(MainActivity.this).getString(K_APP_WAZE, PAQUETE_WAZE);
+                    }
+                    if (!lanzarPaquete(new String[]{waze}, null)) {
+                        Toast.makeText(MainActivity.this, "No encuentro Waze: mantén pulsado para elegir la app",
+                                Toast.LENGTH_LONG).show();
                     }
                 }
             });
+            /* v215: mantener pulsado abre la lista para asignar la app de navegación. */
+            waze.setOnLongClickListener(new View.OnLongClickListener() {
+                @Override
+                public boolean onLongClick(View v) {
+                    elegirAppNavegacion();
+                    return true;
+                }
+            });
         }
+    }
+
+    /** Deja elegir a mano qué app abre el botón de navegación. */
+    private void elegirAppNavegacion() {
+        Toast.makeText(this, "Elige la app de navegación (Waze)", Toast.LENGTH_LONG).show();
+        startActivity(new Intent(this, (Class<?>) AppsActivity.class));
     }
 
     /** Apps que pueden ser «RadioVM» según la versión instalada. */
     private static final String APPS_RADIOVM = "radiovm";
 
     private void abrirRadioVm() {
+        /* v215: primero la app que se llame RadioVM; el paquete cambia según el coche. */
+        String porNombre = paquetePorNombre("radiovm");
+        if (porNombre == null) {
+            porNombre = paquetePorNombre("radio");
+        }
+        if (porNombre != null) {
+            Tema.prefs(this).edit().putString(Tema.K_APP_RADIO, porNombre).apply();
+            if (lanzarPaquete(new String[]{porNombre}, null)) {
+                return;
+            }
+        }
         String elegida = Tema.prefs(this).getString(Tema.K_APP_RADIO, "");
         if (elegida != null && !elegida.isEmpty() && lanzarPaquete(new String[]{elegida}, null)) {
             return;
@@ -3794,6 +3826,44 @@ public class MainActivity extends Activity {
             }
         }
         return null;
+    }
+
+    /**
+     * v215: devuelve el paquete de la app cuyo NOMBRE visible coincide con el
+     * texto (sin distinguir mayúsculas). En estos coches el paquete instalado no
+     * es el de la tienda habitual: por eso buscar «com.Waze» acababa abriendo
+     * Google Maps y RadioVM decía no estar instalada.
+     */
+    private String paquetePorNombre(String buscado) {
+        String objetivo = buscado == null ? "" : buscado.toLowerCase(java.util.Locale.ROOT).trim();
+        if (objetivo.length() == 0) {
+            return null;
+        }
+        try {
+            Intent intencion = new Intent(Intent.ACTION_MAIN);
+            intencion.addCategory(Intent.CATEGORY_LAUNCHER);
+            List<ResolveInfo> lista = getPackageManager().queryIntentActivities(intencion, 0);
+            String parcial = null;
+            for (ResolveInfo ri : lista) {
+                if (ri == null || ri.activityInfo == null) {
+                    continue;
+                }
+                String pkg = ri.activityInfo.packageName;
+                if (pkg == null || pkg.equals(getPackageName())) {
+                    continue;
+                }
+                String nombre = String.valueOf(ri.loadLabel(getPackageManager())).toLowerCase(java.util.Locale.ROOT);
+                if (nombre.equals(objetivo)) {
+                    return pkg;
+                }
+                if (parcial == null && nombre.contains(objetivo)) {
+                    parcial = pkg;
+                }
+            }
+            return parcial;
+        } catch (Throwable ignorado) {
+            return null;
+        }
     }
 
     private boolean lanzarPaquete(String[] strArr, String str) {
