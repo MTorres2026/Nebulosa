@@ -91,11 +91,23 @@ public class CuadroClusterView extends View {
     private float curvaSuave;
 
     private final RectF cajaCerrar = new RectF();
+    /* v219: zonas táctiles de la batería y del consumo, para corregirlos ahí mismo. */
+    private final RectF cajaBateria = new RectF();
+    private final RectF cajaConsumo = new RectF();
+    /* v219: «ref» cuando el % no es una lectura del coche sino tu última
+       referencia guardada (se descuenta lo conducido desde entonces). */
+    private String marcaBateria = "";
 
     public interface Oyente {
         void alTocar();
 
         void alCerrarGps();
+
+        /** Toca la línea de batería/autonomía: corregir el porcentaje. */
+        void alTocarBateria();
+
+        /** Toca el chip de consumo: corregir el consumo medio. */
+        void alTocarConsumo();
     }
 
     private Oyente oyente;
@@ -199,6 +211,11 @@ public class CuadroClusterView extends View {
         this.autonomia = autonomia == null ? "" : autonomia;
     }
 
+    /* v219: además del %, una marca corta («ref») para dejar claro de dónde sale. */
+    public void setMarcaBateria(String marca) {
+        this.marcaBateria = marca == null ? "" : marca;
+    }
+
     public void setGps(boolean visible, String flecha, String distancia, String via,
                        String destino, String tiempo, String restante, String llegada,
                        float bateriaLlegada, int progreso, boolean calculando) {
@@ -291,6 +308,16 @@ public class CuadroClusterView extends View {
             if (oyente != null) {
                 oyente.alCerrarGps();
             }
+            return true;
+        }
+        /* v219: tocar el % de batería o el consumo los abre para corregirlos;
+           el resto del cuadro sigue llevando a Mapas. */
+        if (oyente != null && !cajaBateria.isEmpty() && cajaBateria.contains(e.getX(), e.getY())) {
+            oyente.alTocarBateria();
+            return true;
+        }
+        if (oyente != null && !cajaConsumo.isEmpty() && cajaConsumo.contains(e.getX(), e.getY())) {
+            oyente.alTocarConsumo();
             return true;
         }
         if (oyente != null) {
@@ -577,10 +604,14 @@ public class CuadroClusterView extends View {
         float cxChip = xModo - (w * 0.012f) - anchoMarcha;
         /* v216: consumo estimado (L/100 km) a la izquierda de la marcha, en el
            mismo renglón. Si no hay dato, no se pinta: nada de números falsos. */
+        if (consumoMostrar.length() == 0) {
+            cajaConsumo.setEmpty();
+        }
         if (consumoMostrar.length() > 0) {
             t.setTextSize(altoChip * 0.40f);
             float anchoConsumo = t.measureText(consumoMostrar) + (altoChip * 0.55f);
             float xConsumo = cxChip - (w * 0.010f) - anchoConsumo;
+            cajaConsumo.set(xConsumo, yChip, xConsumo + anchoConsumo, yChip + altoChip);
             p.setStyle(Paint.Style.FILL);
             p.setColor(0xCC0E1620);
             caja.set(xConsumo, yChip, xConsumo + anchoConsumo, yChip + altoChip);
@@ -629,6 +660,18 @@ public class CuadroClusterView extends View {
         }
         if (linea.length() > 0) {
             canvas.drawText(linea, x, y + (h * 0.13f), t);
+            float anchoLinea = t.measureText(linea);
+            /* v219: la línea entera responde al toque (se toca fácil en el coche). */
+            cajaBateria.set(x - (w * 0.02f), y + (h * 0.03f),
+                    x + anchoLinea + (w * 0.02f), y + (h * 0.22f));
+            if (this.marcaBateria.length() > 0) {
+                t.setTextSize(h * 0.062f);
+                canvas.drawText(marcaBateria, cajaBateria.right + (w * 0.012f), y + (h * 0.13f), t);
+                cajaBateria.right += t.measureText(marcaBateria) + (w * 0.012f);
+                t.setTextSize(h * 0.075f);
+            }
+        } else {
+            cajaBateria.setEmpty();
         }
 
         /* Chip del límite, abajo a la derecha. */

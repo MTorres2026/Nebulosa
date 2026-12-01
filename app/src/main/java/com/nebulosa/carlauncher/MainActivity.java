@@ -675,6 +675,16 @@ public class MainActivity extends Activity {
                     gpsMinimizadoDescartado = true;
                     publicarFichaGps();
                 }
+
+                @Override
+                public void alTocarBateria() {
+                    dialogoEnergia();
+                }
+
+                @Override
+                public void alTocarConsumo() {
+                    dialogoEnergia();
+                }
             });
         }
         engancharAccesosDirectos();
@@ -1048,6 +1058,10 @@ public class MainActivity extends Activity {
     @Override // android.app.Activity
     protected void onResume() {
         super.onResume();
+        publicarFichaGps();
+        /* v219: al volver de Ajustes o de corregir la batería, el cuadro se
+           repinta al momento con lo guardado (sin esperar a un GPS nuevo). */
+        pintarEnergia();
         publicarFichaGps();
         aplicarPantallaEncendida();
         aplicarTema();
@@ -2671,7 +2685,13 @@ public class MainActivity extends Activity {
         cajaDialogo.addView(etSocTxt);
         final EditText etSoc = new EditText(this);
         etSoc.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        etSoc.setHint("p. ej. 68");
+        etSoc.setHint("p. ej. 85");
+        /* v219: sale ya relleno con lo que hay guardado; si no cambias nada, no
+           se pisa nada (solo se guarda lo que escribas). */
+        if (!Float.isNaN(bat.pct)) {
+            etSoc.setText(String.valueOf(Math.round(bat.pct)));
+            etSoc.setSelection(etSoc.getText().length());
+        }
         cajaDialogo.addView(etSoc);
 
         TextView etConsumoTxt = new TextView(this);
@@ -2682,6 +2702,15 @@ public class MainActivity extends Activity {
         etConsumo.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         etConsumo.setText(String.format(this.es, "%.1f", Tema.consumoEvWhKm(this) / 100.0f));
         cajaDialogo.addView(etConsumo);
+
+        /* v219: tranquilidad explícita: esto queda grabado en el dispositivo. */
+        TextView guardado = new TextView(this);
+        guardado.setText("Se guarda en este dispositivo y no se borra al cerrar la app:"
+                + " al arrancar, Nebulosa descuenta lo que hayas conducido desde ese 85 %.");
+        guardado.setTextColor(0xFF9FB0C4);
+        guardado.setTextSize(11.5f);
+        guardado.setPadding(0, dp(4), 0, 0);
+        cajaDialogo.addView(guardado);
 
         TextView capTxt = new TextView(this);
         capTxt.setText("Batería útil: " + String.format(this.es, "%.1f kWh", Tema.capacidadEvKwh(this))
@@ -3964,8 +3993,21 @@ public class MainActivity extends Activity {
                 pct = Float.NaN;
             }
         }
-        cluster.setBateria(pct, autonomia);
+
         cluster.setLimite(this.limiteViaKmh);
+        /* v219: batería y autonomía se leen del coche (o de tu referencia), no de
+           las etiquetas de la tarjeta: así el cuadro funciona aunque no haya
+           todavía una lectura de GPS que dispare su refresco. */
+        float metrosTotales = Tema.prefs(this).getFloat(Tema.K_DIST_TOTAL, 0.0f)
+                + (this.distanciaM - this.distanciaGuardadaM);
+        EstadoBateriaEv estadoBat = EstadoBateriaEv.obtener(this, metrosTotales);
+        float pctReal = estadoBat.pct;
+        float kmAut = EstadoBateriaEv.autonomiaKm(this, pctReal);
+        String autoReal = Float.isNaN(kmAut) ? ""
+                : (Tema.usarMph(this) ? Math.round(kmAut * 0.621371f) + " mi"
+                    : Math.round(kmAut) + " km");
+        cluster.setBateria(pctReal, autoReal);
+        cluster.setMarcaBateria(Float.isNaN(pctReal) || !estadoBat.estimada ? "" : "ref");
         /* Marcha y modo como en el cuadro del coche: en marcha, HIGH; parado, ECO. */
         cluster.setMarcha("D", this.velocidadActualKmh > 0.7f ? "HIGH" : "ECO");
         /* v217: consumo en kWh/100 km (el coche es eléctrico; en litros no tenía
