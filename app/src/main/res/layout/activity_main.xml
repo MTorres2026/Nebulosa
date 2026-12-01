@@ -67,7 +67,37 @@
                             <TextView android:id="@+id/viaje_min" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textSize="11sp" android:textColor="#ff9fb0c4" android:text="mín —" />
                             <TextView android:id="@+id/viaje_max" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textSize="11sp" android:textColor="#ff9fb0c4" android:text="máx —" />
                         </LinearLayout>
-                        <TextView android:textSize="12sp" android:textColor="#ffeaf1f8" android:id="@+id/viaje_stats" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="—" />
+                        <!-- v225: el resumen del viaje, en celdas con cifra grande y etiqueta
+                             debajo. Antes era un párrafo corrido y no se leía de un vistazo. -->
+                        <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp">
+                                <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginEnd="6dp">
+                                    <TextView android:textSize="19sp" android:textStyle="bold" android:textColor="#ffeaf1f8" android:id="@+id/viaje_dist" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="—" android:maxLines="1" />
+                                    <TextView android:textSize="10sp" android:textStyle="bold" android:textColor="#ff5ab4f0" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="DISTANCIA" android:maxLines="1" />
+                                </LinearLayout>
+                                <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginEnd="6dp">
+                                    <TextView android:textSize="19sp" android:textStyle="bold" android:textColor="#ffeaf1f8" android:id="@+id/viaje_tiempo" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="—" android:maxLines="1" />
+                                    <TextView android:textSize="10sp" android:textStyle="bold" android:textColor="#ff5ab4f0" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="EN MARCHA" android:maxLines="1" />
+                                </LinearLayout>
+                                <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginEnd="6dp">
+                                    <TextView android:textSize="19sp" android:textStyle="bold" android:textColor="#ffeaf1f8" android:id="@+id/viaje_media" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="—" android:maxLines="1" />
+                                    <TextView android:id="@+id/viaje_etiqueta_media" android:textSize="10sp" android:textStyle="bold" android:textColor="#ff5ab4f0" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="MEDIA" android:maxLines="1" />
+                                </LinearLayout>
+                        </LinearLayout>
+                        <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp">
+                                <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginEnd="6dp">
+                                    <TextView android:textSize="19sp" android:textStyle="bold" android:textColor="#ffeaf1f8" android:id="@+id/viaje_consumo" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="—" android:maxLines="1" />
+                                    <TextView android:textSize="10sp" android:textStyle="bold" android:textColor="#ff5ab4f0" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="CONSUMO" android:maxLines="1" />
+                                </LinearLayout>
+                                <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginEnd="6dp">
+                                    <TextView android:textSize="19sp" android:textStyle="bold" android:textColor="#ffeaf1f8" android:id="@+id/viaje_total" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="—" android:maxLines="1" />
+                                    <TextView android:textSize="10sp" android:textStyle="bold" android:textColor="#ff5ab4f0" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="TOTAL COCHE" android:maxLines="1" />
+                                </LinearLayout>
+                                <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginEnd="6dp">
+                                    <TextView android:textSize="19sp" android:textStyle="bold" android:textColor="#ffeaf1f8" android:id="@+id/viaje_0100" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="—" android:maxLines="1" />
+                                    <TextView android:textSize="10sp" android:textStyle="bold" android:textColor="#ff5ab4f0" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="0–100" android:maxLines="1" />
+                                </LinearLayout>
+                        </LinearLayout>
+                        <TextView android:textSize="11sp" android:textColor="#ff9fb0c4" android:id="@+id/viaje_nota" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="" />
                         <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp">
                             <Button android:id="@+id/btn_guardar_viaje" android:layout_width="0dp" android:layout_height="wrap_content" android:text="Guardar viaje" android:layout_weight="1" android:layout_marginEnd="4dp" style="@style/Widget.Nebulosa.Button.Primary" />
                             <Button android:id="@+id/btn_historial" android:layout_width="0dp" android:layout_height="wrap_content" android:text="Historial" android:layout_weight="1" android:layout_marginStart="4dp" android:layout_marginEnd="4dp" />

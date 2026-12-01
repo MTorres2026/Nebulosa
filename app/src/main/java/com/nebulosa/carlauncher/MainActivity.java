@@ -142,7 +142,13 @@ public class MainActivity extends Activity {
     private TextView valAutonomia;
     private TextView valCombustible;
     private TextView valVoltaje;
-    private TextView viajeStats;
+    /* v225: celdas del resumen de viaje (cifra grande + etiqueta). */
+    private TextView viajeDist;
+    private TextView viajeTiempo;
+    private TextView viajeMedia;
+    private TextView viajeConsumo;
+    private TextView viajeTotal;
+    private TextView viaje0100;
     private GridLayout widgetsGrid;
     private final Locale es = new Locale("es", "ES");
     private final List<CarreteraAnimadaView> carreterasWidget = new ArrayList();
@@ -703,7 +709,12 @@ public class MainActivity extends Activity {
             pantallaConduccionView.setNavegacion(navegacionEscena3741);
         }
         configurarEscenaAnimada();
-        this.viajeStats = (TextView) findViewById(R.id.viaje_stats);
+        this.viajeDist = (TextView) findViewById(R.id.viaje_dist);
+        this.viajeTiempo = (TextView) findViewById(R.id.viaje_tiempo);
+        this.viajeMedia = (TextView) findViewById(R.id.viaje_media);
+        this.viajeConsumo = (TextView) findViewById(R.id.viaje_consumo);
+        this.viajeTotal = (TextView) findViewById(R.id.viaje_total);
+        this.viaje0100 = (TextView) findViewById(R.id.viaje_0100);
         this.viajeMin = (TextView) findViewById(R.id.viaje_min);
         this.viajeMax = (TextView) findViewById(R.id.viaje_max);
         this.pagTxt = (TextView) findViewById(R.id.pag_txt);
@@ -2599,7 +2610,7 @@ public class MainActivity extends Activity {
         String strConstruirResumenViaje = construirResumenViaje(f2);
         ponerTexto("w_viaje", strConstruirResumenViaje);
         if (this.pagina == 2) {
-            this.viajeStats.setText(strConstruirResumenViaje.replace("\n", "   ·   "));
+            pintarResumenViaje(f2);
             this.grafica.setDatos(this.muestras, Tema.colorAcento(this), this.claro);
             pintarRangoViaje();
         }
@@ -2882,6 +2893,74 @@ public class MainActivity extends Activity {
             sb.append("  ·  Últ. 5 km: ").append(Float.isNaN(wh5) ? "n/d" : Math.round(wh5) + " Wh/km");
         }
         return sb.toString();
+    }
+
+    /**
+     * v225: el resumen del viaje, celda a celda. Cada dato va con su cifra
+     * grande y su etiqueta debajo; lo que no hay se queda en «—», nunca a cero
+     * ni inventado.
+     */
+    private void pintarResumenViaje(float metrosTotalesCoche) {
+        if (this.viajeDist == null) {
+            return;
+        }
+        this.viajeDist.setText(Tema.fmtDistancia(this, this.distanciaM));
+        this.viajeTiempo.setText(formatoTiempo(this.tiempoMovimientoMs));
+        long j = this.tiempoMovimientoMs;
+        float media = j > 0 ? (this.distanciaM / 1000.0f) / (j / 3600000.0f) : 0.0f;
+        this.viajeMedia.setText(String.valueOf(Math.round(Tema.convertirVelocidad(this, media))));
+        /* La unidad va en la etiqueta: la cifra se queda sola y grande. */
+        TextView etiquetaMedia = (TextView) findViewById(R.id.viaje_etiqueta_media);
+        if (etiquetaMedia != null) {
+            etiquetaMedia.setText("MEDIA " + Tema.unidadVelocidad(this).toUpperCase(java.util.Locale.getDefault()));
+        }
+        this.viajeTotal.setText(Tema.fmtDistancia(this, metrosTotalesCoche));
+
+        /* 0–100: marca o guion. Sin dato, no se pone un número falso. */
+        if (this.viaje0100 != null) {
+            long ultimo = this.ultimo0100Ms;
+            long record = Tema.prefs(this).getLong(Tema.K_RECORD_0100, -1L);
+            if (ultimo > 0L) {
+                this.viaje0100.setText(String.format(this.es, "%.1f s", ultimo / 1000.0f));
+            } else if (record > 0L) {
+                this.viaje0100.setText(String.format(this.es, "%.1f s", record / 1000.0f));
+            } else {
+                this.viaje0100.setText("—");
+            }
+        }
+
+        /* Consumo del viaje; si no hay, guion. En eléctrico, en kWh/100 km. */
+        if (this.viajeConsumo != null) {
+            float whKm = Tema.esEv(this) ? consumoViajeWhKm() : Float.NaN;
+            if (Float.isNaN(whKm)) {
+                this.viajeConsumo.setText("—");
+            } else if (Tema.esEv(this)) {
+                this.viajeConsumo.setText(String.format(this.es, "%.1f kWh", whKm / 10.0f));
+            } else {
+                this.viajeConsumo.setText(Math.round(whKm) + " Wh");
+            }
+        }
+
+        /* Nota fina: récord, últimos 5 km o aviso de que aún no hay datos. */
+        TextView nota = (TextView) findViewById(R.id.viaje_nota);
+        if (nota != null) {
+            long record = Tema.prefs(this).getLong(Tema.K_RECORD_0100, -1L);
+            float wh5 = Tema.esEv(this) ? consumoUltimos5kmWhKm() : Float.NaN;
+            StringBuilder sb = new StringBuilder();
+            if (record > 0L) {
+                sb.append(String.format(this.es, "Récord 0–100: %.1f s", record / 1000.0f));
+            }
+            if (!Float.isNaN(wh5)) {
+                if (sb.length() > 0) {
+                    sb.append("   ·   ");
+                }
+                sb.append(String.format(this.es, "Últ. 5 km: %.1f kWh/100 km", wh5 / 10.0f));
+            }
+            if (sb.length() == 0) {
+                sb.append("Aún sin datos suficientes para el consumo de este viaje.");
+            }
+            nota.setText(sb.toString());
+        }
     }
 
     private void pintarMarchas() {
