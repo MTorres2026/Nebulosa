@@ -51,7 +51,9 @@ final class AyudasConduccion {
 
     private final Activity actividad;
     private NavegacionEscena3741 escena;
-    private final MapaNav3D mapa;
+    /* v216: el mapa 3D se ha retirado; se guarda como Object y se llama a
+       ponerPuntos por reflexión (si algún día vuelve el mapa, esto sigue igual). */
+    private final Object mapa;
     private final FrameLayout contenedor;
 
     private final LinearLayout filaBotones;
@@ -107,7 +109,7 @@ final class AyudasConduccion {
     private long ultimaConsulta;
     private boolean consultando;
 
-    AyudasConduccion(Activity actividad, MapaNav3D mapa, FrameLayout contenedor) {
+    AyudasConduccion(Activity actividad, Object mapa, FrameLayout contenedor) {
         this.actividad = actividad;
         this.mapa = mapa;
         this.contenedor = contenedor;
@@ -138,6 +140,19 @@ final class AyudasConduccion {
     /** La escena de navegación nace más tarde en onCreate: se engancha aquí. */
     void setEscena(NavegacionEscena3741 escena) {
         this.escena = escena;
+    }
+
+    /** v216: llama a ponerPuntos() del mapa si sigue existiendo. */
+    private void ponerPuntosEnMapa(String tipo, String datos) {
+        if (this.mapa == null) {
+            return;
+        }
+        try {
+            this.mapa.getClass().getMethod("ponerPuntos", String.class, String.class)
+                    .invoke(this.mapa, tipo, datos);
+        } catch (Throwable ignorado) {
+            // sin mapa 3D no hay nada que pintar
+        }
     }
 
     /** Pone los botones y la lista encima del mapa. */
@@ -267,7 +282,7 @@ final class AyudasConduccion {
         tipoActivo = "";
         ultimos = new ArrayList<RutaEvApi.PuntoCercano>();
         if (anterior.length() > 0 && mapa != null && !estaEnAuto(anterior)) {
-            mapa.ponerPuntos(anterior, "");
+            ponerPuntosEnMapa(anterior, "");
         }
         panel.setVisibility(View.GONE);
         pintarBotones();
@@ -544,7 +559,7 @@ final class AyudasConduccion {
                 : nombreAuto(tipo) + ": se apagan (los enciendes con el botón)",
                 Toast.LENGTH_SHORT).show();
         if (!auto.activo && tipoActivo.length() == 0 && mapa != null) {
-            mapa.ponerPuntos(tipo, "");
+            ponerPuntosEnMapa(tipo, "");
         }
     }
 
@@ -744,7 +759,7 @@ final class AyudasConduccion {
                     .append(punto.lon).append(',').append(punto.lat).append("]}}");
         }
         sb.append("]}");
-        mapa.ponerPuntos(tipo, primero ? "" : sb.toString());
+        ponerPuntosEnMapa(tipo, primero ? "" : sb.toString());
     }
 
     private void pintarLista(final String tipo, List<RutaEvApi.PuntoCercano> lista) {

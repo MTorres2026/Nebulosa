@@ -3965,6 +3965,13 @@ public class MainActivity extends Activity {
         cluster.setLimite(this.limiteViaKmh);
         /* Marcha y modo como en el cuadro del coche: en marcha, HIGH; parado, ECO. */
         cluster.setMarcha("D", this.velocidadActualKmh > 0.7f ? "HIGH" : "ECO");
+        /* v216: consumo en el chip ámbar. Es una ESTIMACIÓN a partir del consumo de
+           referencia configurado (Wh/km) pasado a L/100 km equivalentes; se marca
+           con «~» para no presentarlo como una medición. */
+        float whKm = Tema.consumoEvWhKm(this);
+        float kwh100 = whKm / 10.0f;
+        float litros100 = kwh100 / 8.9f;
+        cluster.setConsumo(String.format(java.util.Locale.getDefault(), "~ %.1f L/100", litros100));
         /* v184: la caja de energía se refresca junto al cuadro. */
         pintarEnergia();
 

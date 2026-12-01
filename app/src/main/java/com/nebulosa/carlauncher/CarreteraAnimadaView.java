@@ -58,30 +58,18 @@ public class CarreteraAnimadaView extends View {
     private float velocidadKmh;
 
     private Bitmap spriteActual() {
-        Bitmap bitmapFrameGalopeActual;
+        /* v216: sin sprites de carroza en el APK (se retiraron para aligerar).
+           Siempre el coche: el blanco de noche en la pantalla tech, el BYD en el
+           resto. Si faltara el blanco, se cae al BYD y nunca queda en blanco. */
         if (esNocheCarretera()) {
             if (this.spriteBlanco == null) {
-                this.spriteBlanco = cargarRecurso(R.drawable.coche_blanco_noche);
+                this.spriteBlanco = cargarRecursoSeguro(R.drawable.coche_blanco_noche);
             }
             if (this.spriteBlanco != null) {
                 return this.spriteBlanco;
             }
         }
-        if (!this.integradaDracula) {
-            return this.vehiculoAnimado != 1 ? this.spriteByd : this.spriteCarrozaTrasera;
-        }
-        this.vehiculoAnimado = 1;
-        if (this.modoTrasero) {
-            if (this.spriteCarrozaTrasera == null) {
-                this.spriteCarrozaTrasera = cargarRecurso(R.drawable.carroza_trasera_transparente);
-            }
-            return this.spriteCarrozaTrasera;
-        }
-        if (this.velocidadKmh > 0.7f && (bitmapFrameGalopeActual = frameGalopeActual()) != null) {
-            return bitmapFrameGalopeActual;
-        }
-        Bitmap bitmap = this.spriteCarrozaParada;
-        return bitmap == null ? this.spriteCarrozaTrasera : bitmap;
+        return this.spriteByd != null ? this.spriteByd : this.spriteBlanco;
     }
 
     @Override // android.view.View
@@ -304,6 +292,18 @@ public class CarreteraAnimadaView extends View {
         return this.fondo == Tema.FONDO_TECH;
     }
 
+    /**
+     * v216: carga un dibujo del APK. Devuelve null si el recurso no existe (los
+     * sprites de la carroza se han retirado del paquete), sin romper nada.
+     */
+    private Bitmap cargarRecursoSeguro(int i) {
+        try {
+            return cargarRecurso(i);
+        } catch (Throwable sinRecurso) {
+            return null;
+        }
+    }
+
     private Bitmap cargarRecurso(int i) {
         try {
             BitmapFactory.Options options = new BitmapFactory.Options();
@@ -335,25 +335,10 @@ public class CarreteraAnimadaView extends View {
         if (!z2) {
             this.modoTrasero = false;
         }
-        if (i2 == 1) {
-            if (z2 && this.modoTrasero) {
-                if (this.spriteCarrozaTrasera == null) {
-                    this.spriteCarrozaTrasera = cargarRecurso(R.drawable.carroza_trasera_transparente);
-                }
-            } else if (z2) {
-                if (this.spriteCarrozaParada == null) {
-                    this.spriteCarrozaParada = cargarRecurso(R.drawable.carroza_oblicua_parada);
-                }
-                int[] iArr = {R.drawable.carroza_oblicua_galope_0, R.drawable.carroza_oblicua_galope_1, R.drawable.carroza_oblicua_galope_2, R.drawable.carroza_oblicua_galope_3, R.drawable.carroza_oblicua_galope_4, R.drawable.carroza_oblicua_galope_5};
-                for (int i3 = 0; i3 < 6; i3++) {
-                    Bitmap[] bitmapArr = this.spriteCarrozaGalopeFrames;
-                    if (bitmapArr[i3] == null) {
-                        bitmapArr[i3] = cargarRecurso(iArr[i3]);
-                    }
-                }
-            } else if (this.spriteCarrozaTrasera == null) {
-                this.spriteCarrozaTrasera = cargarRecurso(R.drawable.carroza_trasera_transparente);
-            }
+        /* v216: la carroza (pesada) se retiró del APK. Solo se intenta cargar si el
+           escenario la pide; al no existir el recurso, se queda el coche blanco. */
+        if (i2 == 1 && z2) {
+            this.vehiculoAnimado = 0;   // v216: sin carroza, siempre el coche blanco
         }
         this.spriteCoche = spriteActual();
         iniciarBucle();
@@ -373,28 +358,11 @@ public class CarreteraAnimadaView extends View {
             return;
         }
         this.modoTrasero = z;
-        if (z && this.spriteCarrozaTrasera == null) {
-            this.spriteCarrozaTrasera = cargarRecurso(R.drawable.carroza_trasera_transparente);
-        }
         this.spriteCoche = spriteActual();
         iniciarBucle();
         invalidate();
     }
 
-    private Bitmap frameGalopeActual() {
-        int length = this.spriteCarrozaGalopeFrames.length;
-        if (length == 0) {
-            return null;
-        }
-        int iFloor = (int) (((long) Math.floor(Math.abs(this.distanciaVisual) * 1.45d)) % ((long) length));
-        for (int i = 0; i < length; i++) {
-            Bitmap bitmap = this.spriteCarrozaGalopeFrames[(iFloor + i) % length];
-            if (bitmap != null) {
-                return bitmap;
-            }
-        }
-        return null;
-    }
 
     public void setColores(int i, boolean z) {
         this.acento = i;

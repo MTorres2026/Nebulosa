@@ -71,6 +71,8 @@ public class CuadroClusterView extends View {
     private float bateriaPct = Float.NaN;
     private String marcha = "D";
     private String modo = "ECO";
+    /* v216: consumo instantáneo para el chip superior (vacío = sin dato). */
+    private String consumoMostrar = "";
     private String autonomia = "";
 
     /* Ficha del GPS. */
@@ -176,6 +178,15 @@ public class CuadroClusterView extends View {
 
     public void setLimite(int limiteKmh) {
         this.limiteKmh = limiteKmh;
+    }
+
+    /** v216: texto del consumo («7,4 L/100 km»). Vacío para no pintar nada. */
+    public void setConsumo(String texto) {
+        String limpio = limpio(texto);
+        if (!limpio.equals(this.consumoMostrar)) {
+            this.consumoMostrar = limpio;
+            invalidate();
+        }
     }
 
     public void setMarcha(String marcha, String modo) {
@@ -564,6 +575,24 @@ public class CuadroClusterView extends View {
         float xModoDerecha = w * 0.985f;
         float xModo = xModoDerecha - anchoModoChip;
         float cxChip = xModo - (w * 0.012f) - anchoMarcha;
+        /* v216: consumo estimado (L/100 km) a la izquierda de la marcha, en el
+           mismo renglón. Si no hay dato, no se pinta: nada de números falsos. */
+        if (consumoMostrar.length() > 0) {
+            t.setTextSize(altoChip * 0.40f);
+            float anchoConsumo = t.measureText(consumoMostrar) + (altoChip * 0.55f);
+            float xConsumo = cxChip - (w * 0.010f) - anchoConsumo;
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(0xCC0E1620);
+            caja.set(xConsumo, yChip, xConsumo + anchoConsumo, yChip + altoChip);
+            canvas.drawRoundRect(caja, altoChip * 0.22f, altoChip * 0.22f, p);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(Math.max(1.0f, h * 0.004f));
+            p.setColor(0x55FFC46B);
+            canvas.drawRoundRect(caja, altoChip * 0.22f, altoChip * 0.22f, p);
+            t.setTextAlign(Paint.Align.CENTER);
+            t.setColor(0xFFFFC46B);
+            canvas.drawText(consumoMostrar, caja.centerX(), caja.centerY() + (altoChip * 0.16f), t);
+        }
         p.setStyle(Paint.Style.FILL);
         p.setColor(0xCC0E1620);
         caja.set(cxChip, yChip, cxChip + anchoMarcha, yChip + altoChip);

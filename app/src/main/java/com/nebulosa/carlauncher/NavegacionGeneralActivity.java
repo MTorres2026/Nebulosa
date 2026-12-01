@@ -56,7 +56,9 @@ public class NavegacionGeneralActivity extends Activity {
     private boolean registrada;
     private MapaRutaView mapa;
     /* v91: mapa 3D real (MapLibre). Si arranca, tapa al mapa dibujado a mano. */
-    private MapaNav3D mapa3d;
+    /* v216: el mapa 3D ya no existe; el campo se mantiene a null para no reescribir
+       los sitios que lo consultan (todos comprueban null antes de usarlo). */
+    private Object mapa3d;
     private AyudasConduccion ayudas;
 
     /* v116: la maniobra grande solo se enseña cuando queda poco (por defecto
@@ -1266,21 +1268,10 @@ public class NavegacionGeneralActivity extends Activity {
             }
         }
         mapa = (MapaRutaView) findViewById(R.id.mapa_nav);
-        if (!soloPanel) {
-            try {
-                FrameLayout caja = (FrameLayout) findViewById(R.id.contenedor_mapa_interno);
-                if (caja != null) {
-                    MapaNav3D candidato = new MapaNav3D(this, caja);
-                    if (candidato.iniciar(savedInstanceState)) {
-                        mapa3d = candidato;
-                    } else {
-                        candidato.destruir();
-                    }
-                }
-            } catch (Throwable t) {
-                mapa3d = null;
-            }
-        }
+        /* v216: fuera el mapa 3D vectorial (MapLibre). Es el 90 % del peso del APK
+           y el usuario no lo usa: la navegación va con el mapa OSM de siempre, que
+           no necesita ninguna biblioteca externa. */
+        mapa3d = null;
         /* v111: botones de ayudas a la conducción encima del mapa 3D. */
         try {
             FrameLayout cajaAyudas = (FrameLayout) findViewById(R.id.contenedor_mapa_nav);
@@ -1370,9 +1361,6 @@ public class NavegacionGeneralActivity extends Activity {
                     mapa.centrarEnCoche();
                 } catch (Throwable unused) {
                 }
-                if (mapa3d != null) {
-                    mapa3d.centrar();
-                }
                 Toast.makeText(NavegacionGeneralActivity.this, "Mapa centrado en el coche", 0).show();
             }
         });
@@ -1386,9 +1374,6 @@ public class NavegacionGeneralActivity extends Activity {
                         mapa.zoomMas();
                     } catch (Throwable unused) {
                     }
-                    if (mapa3d != null) {
-                        mapa3d.zoom(1);
-                    }
                 }
             });
         }
@@ -1401,9 +1386,6 @@ public class NavegacionGeneralActivity extends Activity {
                         mapa.zoomMenos();
                     } catch (Throwable unused) {
                     }
-                    if (mapa3d != null) {
-                        mapa3d.zoom(-1);
-                    }
                 }
             });
         }
@@ -1412,10 +1394,8 @@ public class NavegacionGeneralActivity extends Activity {
             btn3d.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    if (mapa3d != null) {
-                        mapa3d.alternar2d3d();
-                        ((Button) v).setText(mapa3d.en3d() ? "3D" : "2D");
-                    }
+                    /* v216: sin mapa 3D, el botón queda en 2D. */
+                    ((Button) v).setText("2D");
                 }
             });
         }
@@ -1506,9 +1486,6 @@ public class NavegacionGeneralActivity extends Activity {
                 }
             } catch (Throwable ignorado) {
             }
-            if (mapa3d != null) {
-                mapa3d.setApagado(true);
-            }
             /* Oculta todo el contenido del mapa (MapaRutaView + MapView de
                MapLibre + botones de zoom) de golpe. */
             View contenedorInterno = findViewById(R.id.contenedor_mapa_interno);
@@ -1594,25 +1571,12 @@ public class NavegacionGeneralActivity extends Activity {
         mapa.setRutaNavegacion(gps.ruta(), gps.ultima(),
                 gps.tieneDestino() ? gps.destLat() : Double.NaN,
                 gps.tieneDestino() ? gps.destLon() : Double.NaN);
-        if (mapa3d != null) {
-            mapa3d.setApagado(false);
-            mapa3d.reanudar();
-            mapa3d.actualizar(gps.ruta(), gps.ultima(),
-                    gps.tieneDestino() ? gps.destLat() : Double.NaN,
-                    gps.tieneDestino() ? gps.destLon() : Double.NaN,
-                    siguiendo());
-            if (mapa3d.listo() && mapa.getVisibility() != View.GONE) {
-                /* El 3D ya pinta: el mapa a mano se oculta (queda de respaldo). */
-                mapa.setVisibility(View.GONE);
-            }
-        }
+        /* v216: el mapa 3D se retiró; el mapa propio ya se refresca con el GPS. */
     }
 
     /* v91: true si el mapa que se está viendo sigue al coche (3D o propio). */
     private boolean siguiendo() {
-        if (mapa3d != null && mapa3d.listo()) {
-            return mapa3d.siguiendo();
-        }
+        /* v216: sin mapa 3D, manda el mapa propio. */
         return mapa != null && mapa.siguiendo();
     }
 
@@ -1672,9 +1636,6 @@ public class NavegacionGeneralActivity extends Activity {
         try {
             mapa.iniciarNavegacion();
         } catch (Throwable unused) {
-        }
-        if (mapa3d != null) {
-            mapa3d.iniciarNavegacion();
         }
         /* v118: al iniciar la marcha se enciende la voz y se quitan de en medio
            las listas de ayudas, para dejar la pantalla limpia. */
@@ -1745,9 +1706,7 @@ public class NavegacionGeneralActivity extends Activity {
         handler.removeCallbacks(refresco);
         handler.post(refresco);
         actualizarPanel();
-        if (mapa3d != null) {
-            mapa3d.reanudar();
-        }
+        /* v216: sin mapa 3D. */
         if (soloPanel) {
             comprobarPantallaDividida();
         }
@@ -1832,9 +1791,7 @@ public class NavegacionGeneralActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
-        if (mapa3d != null) {
-            mapa3d.pausar();
-        }
+        /* v216: sin mapa 3D. */
         if (flotante) {
             /* Detrás del GPS: el panel flotante tiene que seguir actualizándose,
                así que no se para el bucle ni se suelta el GPS. */
@@ -1857,13 +1814,7 @@ public class NavegacionGeneralActivity extends Activity {
         }
         handler.removeCallbacks(refresco);
         desregistrarGps();
-        if (mapa3d != null) {
-            try {
-                mapa3d.destruir();
-            } catch (Throwable unused) {
-            }
-            mapa3d = null;
-        }
+        /* v216: sin mapa 3D. */
         quitarPanelFlotante();
         if (escena != null) {
             try {

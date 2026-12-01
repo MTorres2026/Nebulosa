@@ -47,7 +47,7 @@ public class PantallaConduccionView extends View {
     private float velocidad;
     private boolean visibleFrame;
     /* v140: mapa 3D de verdad encima del panel (MapLibre). */
-    private MiniMapa3D mapa3d;
+    /* v216: sin mini mapa vectorial. */
     private long ultimoMapa3d;
     /* Handler para destruir el mapa 3D fuera del ciclo de dibujo (evita NPE
        al destruir el MapView mientras Android está renderizando). */
@@ -155,25 +155,16 @@ public class PantallaConduccionView extends View {
         super.onVisibilityChanged(changedView, visibility);
         /* v144: si esta pantalla deja de verse, la caja del mapa 3D se va con
            ella: si no, se queda flotando encima de la pantalla de inicio. */
-        if (visibility != 0 && this.mapa3d != null) {
+        if (visibility != 0) {
             cerrarMapa3d();
         }
     }
 
+    /* v216: sin mapa 3D; solo hay que avisar a la escena. */
     private void cerrarMapa3d() {
-        try {
-            if (this.mapa3d != null) {
-                this.mapa3d.destruir();
-            }
-        } catch (Throwable ignorado) {
-        }
-        this.mapa3d = null;
         this.ultimoMapa3d = 0L;
-        try {
-            if (this.navegacion != null) {
-                this.navegacion.mapaExternoActivo = false;
-            }
-        } catch (Throwable ignorado) {
+        if (this.navegacion != null) {
+            this.navegacion.mapaExternoActivo = false;
         }
     }
 
@@ -446,78 +437,12 @@ public class PantallaConduccionView extends View {
         this.canvas = null;
     }
 
-    /* v140: coloca y alimenta el mapa 3D del panel. Si MapLibre no arranca,
-       `mapa3d` es null y todo sigue como antes (mapa dibujado a mano). */
+    /* v216: el mapa 3D vectorial (MapLibre) se ha retirado: era el 90 % del peso
+       del APK y no se usaba. El panel sigue dibujando su mapa a mano, como antes
+       de la v140, y no hay nada que colocar encima. */
     private void actualizarMapa3d(Canvas canvas) {
-        try {
-            /* GPS apagado: el mapa 3D se oculta y se destruye (su caja se va con
-               él). Al encender, `mapa3d` es null y la rama de abajo lo recrea en
-               cuanto la escena vuelva a dar el rectángulo del mapa. */
-            if (this.navegacion != null && this.navegacion.gpsApagado()) {
-                if (this.mapa3d != null) {
-                    try {
-                        this.mapa3d.visible(false);
-                    } catch (Throwable ignorado) {
-                    }
-                    /* Destruir fuera del ciclo de dibujo: hacerlo aquí mismo
-                       causa NullPointerException en el árbol de vistas de
-                       Android. Lo diferimos al siguiente frame. */
-                    mapaDestruirHandler.removeCallbacks(destruirMapa3dRunnable);
-                    mapaDestruirHandler.post(destruirMapa3dRunnable);
-                }
-                return;
-            }
-            /* GPS encendido: cancelar destrucción pendiente si la hubiera. */
-            mapaDestruirHandler.removeCallbacks(destruirMapa3dRunnable);
-            if (this.mapa3d == null) {
-                if (this.navegacion == null || !(getContext() instanceof Activity)) {
-                    return;
-                }
-                RectF donde = this.navegacion.rectMapaVisible;
-                if (donde.width() < dp(60.0f) || donde.height() < dp(40.0f)) {
-                    return;
-                }
-                /* v146: la caja NO puede colgar de `raiz`, porque esta pantalla
-                   se sube al frente en cada fotograma (`bringToFront`) y la
-                   dejaría debajo. Va en el contenedor de la ventana, hermana de
-                   `raiz`, donde nada la tapa. Mismo origen de coordenadas. */
-                ViewGroup anfitrion = null;
-                try {
-                    View contenido = getRootView().findViewById(android.R.id.content);
-                    if (contenido instanceof ViewGroup) {
-                        anfitrion = (ViewGroup) contenido;
-                    }
-                } catch (Throwable ignorado) {
-                }
-                if (anfitrion == null && (getParent() instanceof ViewGroup)) {
-                    anfitrion = (ViewGroup) getParent();
-                }
-                if (anfitrion == null) {
-                    return;
-                }
-                this.mapa3d = new MiniMapa3D((Activity) getContext());
-                this.mapa3d.iniciar(anfitrion, donde);
-                this.ultimoMapa3d = 0L;
-            }
-            /* v141: primero se le da la posición; solo se enseña cuando el mapa
-               tiene estilo y destino. Si no, el panel sigue con el mapa de
-               siempre en vez de quedarse en negro. */
-            long ahora = SystemClock.uptimeMillis();
-            if (ahora - this.ultimoMapa3d >= 700) {
-                this.ultimoMapa3d = ahora;
-                this.mapa3d.actualizar(this.gps);
-            }
-            if (this.navegacion != null) {
-                this.mapa3d.colocar(this.navegacion.rectMapaVisible);
-            }
-            boolean ver = isShown() && getVisibility() == 0 && this.navegacion != null
-                    && this.mapa3d.listo();
-            this.mapa3d.visible(ver);
-            if (this.navegacion != null) {
-                this.navegacion.mapaExternoActivo = ver;
-            }
-        } catch (Throwable ignorado) {
-            // sin mapa 3D, el panel se queda como estaba
+        if (this.navegacion != null) {
+            this.navegacion.mapaExternoActivo = false;
         }
     }
 
