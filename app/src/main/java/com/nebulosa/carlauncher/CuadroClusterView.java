@@ -89,6 +89,10 @@ public class CuadroClusterView extends View {
     private boolean calculando;
     private float curvaObjetivo;
     private float curvaSuave;
+    /* v222: estelas de velocidad sobre el asfalto de la foto. Son lo que da la
+       sensación de avance sin mover ni un píxel del fondo. */
+    private float estelasFase;
+    private float estelasIntensidad;
 
     private final RectF cajaCerrar = new RectF();
     /* v219: zonas táctiles de la batería y del consumo, para corregirlos ahí mismo. */
@@ -131,6 +135,8 @@ public class CuadroClusterView extends View {
                     float ritmo = 0.35f + Math.min(2.0f, velocidadKmh / 90.0f);
                     distancia += ritmo * 0.55f * dt * 6.0f;
                     actualizarFisica(dt);
+                    /* v222: las estelas se encienden con la velocidad. */
+                    actualizarEstelas(dt);
                 }
                 ultimo = ahora;
                 postInvalidateOnAnimation();
@@ -144,6 +150,7 @@ public class CuadroClusterView extends View {
         setBackgroundColor(Color.TRANSPARENT);
         this.coche = cargar(R.drawable.coche_blanco_noche);
         this.escena = cargar(R.drawable.cuadro_escena_noche);
+
         this.logo = cargar(R.drawable.logo_byd);
         this.t.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
         setContentDescription("Cuadro del coche: carretera, velocidad y navegación");
@@ -348,6 +355,7 @@ public class CuadroClusterView extends View {
 
         dibujarEscena(canvas, w, h);
         dibujarLogo(canvas, w, h);
+        dibujarEstelas(canvas, w, h);
         dibujarCalzada(canvas, w, h);
         dibujarCoche(canvas, w, h);
         dibujarVelocidad(canvas, w, h);
@@ -356,11 +364,73 @@ public class CuadroClusterView extends View {
         }
     }
 
+    /**
+     * v222: estelas de velocidad. En vez de mover la foto (que dejaría una
+     * costura o un salto), se pintan unas rayas finas sobre el asfalto que
+     * corren hacia el coche, siguiendo las líneas de la foto. Solo aparecen con
+     * velocidad: parado no se pinta ni una.
+     */
+    private void actualizarEstelas(float dt) {
+        float kmh = Math.max(0.0f, this.velocidadKmh);
+        /* Arranque suave: por debajo de 5 km/h no se nota nada. */
+        float objetivo = kmh < 5.0f ? 0.0f : Math.min(1.0f, (kmh - 5.0f) / 55.0f);
+        this.estelasIntensidad += (objetivo - this.estelasIntensidad) * Math.min(1.0f, dt * 3.0f);
+        /* Avance proporcional a la velocidad: más rápido, más chispazos. */
+        this.estelasFase += dt * (0.25f + (kmh / 60.0f));
+        if (this.estelasFase > 1.0f) {
+            this.estelasFase -= 1.0f;
+        }
+    }
+
+    /* Rayas de velocidad sobre el asfalto, con la misma perspectiva que la foto:
+       nacen al fondo (estrechas y juntas) y se abren hacia el coche. */
+    private void dibujarEstelas(Canvas canvas, float w, float h) {
+        if (this.estelasIntensidad < 0.02f) {
+            return;
+        }
+        float horizonte = h * 0.50f;
+        float base = h * 0.90f;
+        float centro = w * 0.5f;
+        int cuantas = 7;
+        p.setShader(null);
+        for (int i = 0; i < cuantas; i++) {
+            /* Cada raya recorre su propio tramo, desfasadas entre sí. */
+            float t = (i / (float) cuantas) + this.estelasFase;
+            t = t - (float) Math.floor(t);
+            float nace = 0.06f + (t * 0.75f);
+            float muere = nace + 0.22f;
+            if (muere > 1.0f) {
+                muere = 1.0f;
+            }
+            float lado = (i % 2 == 0) ? 1.0f : -1.0f;
+            float separacion = 0.055f + (0.030f * ((i / 2) % 3));
+            float x1 = centro + (lado * w * separacion * (0.10f + nace));
+            float x2 = centro + (lado * w * separacion * (0.10f + muere));
+            float y1 = horizonte + ((base - horizonte) * potencia(nace));
+            float y2 = horizonte + ((base - horizonte) * potencia(muere));
+            /* Se difuminan al nacer y al morir, para que no aparezcan de golpe. */
+            float alfa = (1.0f - Math.abs((t * 2.0f) - 1.0f)) * 130.0f * this.estelasIntensidad;
+            if (alfa <= 2.0f) {
+                continue;
+            }
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeCap(Paint.Cap.ROUND);
+            p.setColor(Color.argb((int) Math.min(200.0f, alfa), 235, 240, 248));
+            p.setStrokeWidth(Math.max(1.0f, h * 0.005f * (0.3f + nace)));
+            canvas.drawLine(x1, y1, x2, y2, p);
+        }
+        p.setAlpha(255);
+    }
+
     private void dibujarEscena(Canvas canvas, float w, float h) {
         if (escena != null) {
             float e = Math.max(w / escena.getWidth(), h / escena.getHeight());
             float ancho = escena.getWidth() * e;
             float alto = escena.getHeight() * e;
+            /* v222: la FOTO se queda quieta, a propósito. Moverla obligaría a
+               cortarla en el horizonte (se vería una costura) o a repetir el
+               movimiento con un salto. En su lugar, la sensación de velocidad
+               la dan las estelas (ver dibujarEstelas). */
             caja.set((w - ancho) * 0.5f, (h - alto) * 0.5f, (w + ancho) * 0.5f, (h + alto) * 0.5f);
             canvas.drawBitmap(escena, null, caja, p);
         } else {
