@@ -21,7 +21,7 @@ android {
         minSdk 24
         targetSdk 34
         versionCode 216
-        versionName "3.7.153-ligera"
+        versionName "3.7.153-ligera2"
     }
 
     compileOptions {
@@ -62,7 +62,6 @@ android {
 }
 
 dependencies {
-    // v91: mapa 3D vectorial de navegación (MapLibre, código abierto).
-    // Sin clave de API: los estilos vienen de OpenFreeMap (datos de OpenStreetMap).
-    implementation 'org.maplibre.gl:android-sdk:11.11.0'
+    // v216: sin MapLibre. El mapa de navegación es el dibujado a mano sobre
+    // teselas OSM (MapaRutaView): ninguna biblioteca externa, ningún .so nativo.
 }
